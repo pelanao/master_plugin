@@ -1,11 +1,9 @@
 {
-	"id": "leech", 
-	"name": "Daniel's master plugin",
-	"version": "21.0.0",
+	"id": "D_master_plugin", 
+	"name": "Master Plugin",
+	"version": "1.0.0",
 	"minAppVersion": "1.0.0",
 	"description": "refresh pull.",
-	"author": "Obsidian",
-	"authorUrl": "https://obsidian.md",
-	"fundingUrl": "https://obsidian.md/pricing",
+	"author": "DGG",
 	"isDesktopOnly": false
 }
