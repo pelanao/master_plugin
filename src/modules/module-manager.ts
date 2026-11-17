@@ -3,9 +3,19 @@ import type { ModuleState } from '../settings';
 import type { FeatureModule } from './feature-module';
 import { MODULES } from './index';
 
-/** Creates the registered modules and turns them on and off. */
+/**
+ * Creates the registered modules and turns them on and off.
+ *
+ * A module runs only while both the master switch and its own switch are
+ * on. Turning the master switch off pauses every module but keeps each
+ * one's own choice for when it's turned back on.
+ */
 export class ModuleManager {
 	readonly all: FeatureModule<object>[];
+	/** Modules currently loaded as children of the plugin. */
+	private readonly running = new Set<FeatureModule<object>>();
+	/** Called after any switch changes. */
+	private readonly listeners: (() => void)[] = [];
 
 	constructor(private readonly plugin: MasterPlugin) {
 		this.all = MODULES.map((ModuleClass) => new ModuleClass(plugin));
@@ -19,21 +29,37 @@ export class ModuleManager {
 		}
 	}
 
-	/** Load saved settings into each module and start the enabled ones. */
+	/** Load saved settings into each module and start the ones that should run. */
 	loadAll(): void {
 		for (const module of this.all) {
-			const state = this.state(module);
 			module.settings = Object.assign(
 				{},
 				module.defaultSettings,
-				state.settings,
+				this.state(module).settings,
 			);
-			if (state.enabled) this.plugin.addChild(module);
 		}
+		this.sync();
 	}
 
+	get masterEnabled(): boolean {
+		return this.plugin.settings.enabled;
+	}
+
+	async setMasterEnabled(enabled: boolean): Promise<void> {
+		if (this.masterEnabled === enabled) return;
+		this.plugin.settings.enabled = enabled;
+		this.sync();
+		await this.plugin.saveSettings();
+	}
+
+	/** The module's own switch, regardless of the master switch. */
 	isEnabled(module: FeatureModule<object>): boolean {
 		return this.state(module).enabled;
+	}
+
+	/** Whether the module is actually running right now. */
+	isRunning(module: FeatureModule<object>): boolean {
+		return this.running.has(module);
 	}
 
 	async setEnabled(
@@ -42,17 +68,37 @@ export class ModuleManager {
 	): Promise<void> {
 		if (this.isEnabled(module) === enabled) return;
 		this.state(module).enabled = enabled;
-		if (enabled) {
-			this.plugin.addChild(module);
-		} else {
-			this.plugin.removeChild(module);
-		}
+		this.sync();
 		await this.plugin.saveSettings();
 	}
 
 	async saveModuleSettings(module: FeatureModule<object>): Promise<void> {
 		this.state(module).settings = { ...module.settings };
 		await this.plugin.saveSettings();
+	}
+
+	/** Run `listener` whenever the master switch or a module's switch changes. */
+	onChange(listener: () => void): void {
+		this.listeners.push(listener);
+	}
+
+	/** Start or stop modules so exactly the ones that should run are running. */
+	private sync(): void {
+		this.syncRunning();
+		for (const listener of this.listeners) listener();
+	}
+
+	private syncRunning(): void {
+		for (const module of this.all) {
+			const shouldRun = this.masterEnabled && this.isEnabled(module);
+			if (shouldRun && !this.running.has(module)) {
+				this.running.add(module);
+				this.plugin.addChild(module);
+			} else if (!shouldRun && this.running.has(module)) {
+				this.running.delete(module);
+				this.plugin.removeChild(module);
+			}
+		}
 	}
 
 	/** Saved state for a module, created from its defaults on first use. */

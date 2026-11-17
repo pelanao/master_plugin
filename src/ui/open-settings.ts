@@ -20,10 +20,18 @@ const SIDEBAR_SCROLL_AREA = '.vertical-tab-header-group-container';
  * sidebar scrolled so the plugin's entry is in view.
  */
 export function openPluginSettings(plugin: Plugin): void {
-	const setting = (plugin.app as App & { setting?: SettingsWindow }).setting;
+	openSettingsTab(plugin.app, plugin.manifest.id);
+}
+
+/**
+ * Open the settings window (if it isn't already) on the tab with
+ * `tabId`, and scroll the sidebar to that tab's entry.
+ */
+export function openSettingsTab(app: App, tabId: string): void {
+	const setting = (app as App & { setting?: SettingsWindow }).setting;
 	if (!setting) return;
-	setting.open();
-	const navEl = setting.openTabById(plugin.manifest.id)?.navEl;
+	setting.open(); // Does nothing if the window is already open.
+	const navEl = setting.openTabById(tabId)?.navEl;
 	if (!navEl) return;
 
 	// Obsidian finishes setting up the window (focus, layout) after

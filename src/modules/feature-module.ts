@@ -27,6 +27,8 @@ export abstract class FeatureModule<
 	abstract readonly name: string;
 	/** One-line description shown in the settings tab. */
 	abstract readonly description: string;
+	/** Lucide icon name for the module's entry in the settings sidebar. */
+	readonly icon: string = 'puzzle';
 	/** Whether the module starts enabled on a fresh install. */
 	readonly enabledByDefault: boolean = false;
 	/** Default values for this module's own settings. */
@@ -44,8 +46,9 @@ export abstract class FeatureModule<
 	}
 
 	/**
-	 * Optional: render this module's settings. Called inside the plugin's
-	 * settings tab, under the module's toggle, only while the module is on.
+	 * Optional: render this module's settings. Called inside the module's
+	 * own settings page (nested under Master Plugin in the settings sidebar),
+	 * below its on/off switch. Shown whether or not the module is running.
 	 */
 	displaySettings?(containerEl: HTMLElement): void;
 

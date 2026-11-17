@@ -1,11 +1,38 @@
 /*
+ * Keep the rat ribbon button at the bottom of the ribbon. Obsidian orders
+ * ribbon buttons by a list saved in the vault's workspace.json, and other
+ * plugins may load after this one, so its position would otherwise vary.
+ * The ribbon is a flex column, so a higher `order` always puts it last.
+ */
+.side-dock-actions .master-plugin-ribbon-button {
+	order: 1;
+}
+
+/*
  * Obsidian hides the icons of all community plugins in the settings
- * sidebar. Show this plugin's icon there.
+ * sidebar. Show the icons of this plugin and its feature pages there.
  */
 .vertical-tab-header-group-items[data-section='community-plugins']
-	.vertical-tab-nav-item[data-setting-id='master_plugin']
+	.vertical-tab-nav-item:is(
+		[data-setting-id='master_plugin'],
+		[data-setting-id^='master_plugin:']
+	)
 	.vertical-tab-nav-item-icon {
 	display: flex;
+}
+
+/* Feature icon before each name in the Master Plugin page's Features list. */
+.master-plugin-feature-icon {
+	display: inline-flex;
+	vertical-align: middle;
+	margin-inline-end: var(--size-4-2);
+	color: var(--text-muted);
+}
+
+/* Indent each feature's page under Master Plugin in the settings sidebar. */
+.vertical-tab-header-group-items
+	.vertical-tab-nav-item[data-setting-id^='master_plugin:'] {
+	margin-inline-start: var(--size-4-5);
 }
 
 /*
