@@ -1,0 +1,48 @@
+import { Notice, Setting } from 'obsidian';
+import { FeatureModule } from '../feature-module';
+
+/*
+ * Template for a new feature module. Not registered, so it does nothing.
+ *
+ * 1. Copy this folder to `src/modules/<your-feature>/`.
+ * 2. Rename the class, settings interface, `id`, `name` and `description`.
+ * 3. Add the class to `MODULES` in `src/modules/index.ts`.
+ *
+ * Split bigger features into more files inside the module's folder.
+ */
+
+interface TemplateSettings {
+	greeting: string;
+}
+
+export class TemplateModule extends FeatureModule<TemplateSettings> {
+	readonly id = 'template';
+	readonly name = 'Template';
+	readonly description = 'Starting point for a new module.';
+	readonly defaultSettings: TemplateSettings = { greeting: 'Hello' };
+
+	onload(): void {
+		this.addCommand({
+			id: 'say-hello',
+			name: 'Say hello',
+			callback: () => new Notice(this.settings.greeting),
+		});
+	}
+
+	onunload(): void {
+		// Anything registered with this.register*, this.addCommand,
+		// this.addRibbonIcon or this.addStatusBarItem is cleaned up for you.
+	}
+
+	displaySettings(containerEl: HTMLElement): void {
+		new Setting(containerEl)
+			.setName('Greeting')
+			.setDesc('Text shown by the say hello command.')
+			.addText((text) =>
+				text.setValue(this.settings.greeting).onChange(async (value) => {
+					this.settings.greeting = value;
+					await this.saveSettings();
+				}),
+			);
+	}
+}

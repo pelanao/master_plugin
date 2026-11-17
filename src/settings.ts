@@ -1,38 +1,58 @@
 import { App, PluginSettingTab, Setting } from 'obsidian';
-import MyPlugin from './main';
+import type MasterPlugin from './main';
 
-export interface MyPluginSettings {
-	mySetting: string;
+export interface ModuleState {
+	enabled: boolean;
+	settings: Record<string, unknown>;
 }
 
-export const DEFAULT_SETTINGS: MyPluginSettings = {
-	mySetting: 'default',
+export interface MasterSettings {
+	/** Saved state per module, keyed by module ID. */
+	modules: Record<string, ModuleState>;
+}
+
+export const DEFAULT_SETTINGS: MasterSettings = {
+	modules: {},
 };
 
-export class SampleSettingTab extends PluginSettingTab {
-	plugin: MyPlugin;
-
-	constructor(app: App, plugin: MyPlugin) {
+/** One toggle per module, plus each enabled module's own settings. */
+export class MasterSettingTab extends PluginSettingTab {
+	constructor(
+		app: App,
+		private readonly plugin: MasterPlugin,
+	) {
 		super(app, plugin);
-		this.plugin = plugin;
 	}
 
 	display(): void {
 		const { containerEl } = this;
-
 		containerEl.empty();
 
-		new Setting(containerEl)
-			.setName('Settings #1')
-			.setDesc("It's a secret")
-			.addText((text) =>
-				text
-					.setPlaceholder('Enter your secret')
-					.setValue(this.plugin.settings.mySetting)
-					.onChange(async (value) => {
-						this.plugin.settings.mySetting = value;
-						await this.plugin.saveSettings();
+		const modules = this.plugin.modules.all;
+		if (modules.length === 0) {
+			containerEl.createEl('p', {
+				text: 'No modules yet. Add one in src/modules/index.ts.',
+			});
+			return;
+		}
+
+		for (const module of modules) {
+			const enabled = this.plugin.modules.isEnabled(module);
+
+			new Setting(containerEl)
+				.setName(module.name)
+				.setDesc(module.description)
+				.setHeading()
+				.addToggle((toggle) =>
+					toggle.setValue(enabled).onChange(async (value) => {
+						await this.plugin.modules.setEnabled(module, value);
+						this.display();
 					}),
-			);
+				);
+
+			if (enabled && module.displaySettings) {
+				module.displaySettings(containerEl.createDiv());
+			}
+		}
 	}
 }
