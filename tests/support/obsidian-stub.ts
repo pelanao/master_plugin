@@ -46,9 +46,15 @@ export class Setting {}
 export class PluginSettingTab {}
 export function setIcon(): void {}
 export function setTooltip(): void {}
+type KeyHandler = (evt: KeyboardEvent, ctx: unknown) => unknown;
+
+/** Keeps its handlers, so tests can simulate key presses. */
 export class Scope {
-	register(): unknown {
-		return {};
+	handlers: { modifiers: string[] | null; key: string | null; func: KeyHandler }[] = [];
+	register(modifiers: string[] | null, key: string | null, func: KeyHandler): unknown {
+		const handler = { modifiers, key, func };
+		this.handlers.push(handler);
+		return handler;
 	}
 	unregister(): void {}
 }
@@ -62,6 +68,24 @@ export const Platform = {
 	isWin: false,
 	isLinux: false,
 };
-export async function requestUrl(): Promise<unknown> {
-	return { status: 200, headers: {}, text: '' };
+/**
+ * Pages `requestUrl` serves, by address, and the requests it got
+ * ("GET https://…", "HEAD https://…"). Addresses without a page get an
+ * empty 200 answer.
+ */
+export const fakeWeb = {
+	pages: {} as Record<string, { status: number; type: string; html: string }>,
+	requests: [] as string[],
+};
+
+export async function requestUrl(req?: { url: string; method?: string }): Promise<unknown> {
+	if (!req) return { status: 200, headers: {}, text: '' };
+	fakeWeb.requests.push(`${req.method ?? 'GET'} ${req.url}`);
+	const page = fakeWeb.pages[req.url];
+	if (!page) return { status: 200, headers: {}, text: '' };
+	return {
+		status: page.status,
+		headers: { 'Content-Type': page.type },
+		text: req.method === 'HEAD' ? '' : page.html,
+	};
 }
