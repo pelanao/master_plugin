@@ -13,6 +13,8 @@ export default defineConfig(
 		'package.json',
 		'package-lock.json',
 		'tsconfig.json',
+		// Tests run in Node, not Obsidian; see tests/run.mjs.
+		'tests',
 	]),
 	{
 		languageOptions: {
