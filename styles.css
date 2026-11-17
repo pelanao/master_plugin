@@ -1,8 +1,33 @@
 /*
+ * Obsidian hides the icons of all community plugins in the settings
+ * sidebar. Show this plugin's icon there.
+ */
+.vertical-tab-header-group-items[data-section='community-plugins']
+	.vertical-tab-nav-item[data-setting-id='master_plugin']
+	.vertical-tab-nav-item-icon {
+	display: flex;
+}
 
-This CSS file will be included with your plugin, and
-available in the app when your plugin is enabled.
+/*
+ * Show the Community plugins section above Core plugins in the settings
+ * sidebar. Obsidian builds the sections in a fixed order (Options, Core
+ * plugins, Community plugins), so this only reorders them on screen.
+ */
+.modal.mod-settings .vertical-tab-header-group-container {
+	display: flex;
+	flex-direction: column;
+}
 
-If your plugin does not need CSS, delete this file.
+.modal.mod-settings .vertical-tab-header-group-container > .vertical-tab-header-group {
+	flex-shrink: 0;
+}
 
-*/
+.modal.mod-settings
+	.vertical-tab-header-group:has(> [data-section='community-plugins']) {
+	order: 1;
+}
+
+.modal.mod-settings
+	.vertical-tab-header-group:has(> [data-section='core-plugins']) {
+	order: 2;
+}

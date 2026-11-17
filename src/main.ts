@@ -1,6 +1,11 @@
 import { Plugin } from 'obsidian';
 import { ModuleManager } from './modules/module-manager';
-import { DEFAULT_SETTINGS, MasterSettings, MasterSettingTab } from './settings';
+import {
+	DEFAULT_SETTINGS,
+	MasterSettings,
+	MasterSettingTab,
+	PLUGIN_ICON,
+} from './settings';
 import { openPluginSettings } from './ui/open-settings';
 
 export default class MasterPlugin extends Plugin {
@@ -12,7 +17,7 @@ export default class MasterPlugin extends Plugin {
 		this.modules = new ModuleManager(this);
 		this.modules.loadAll();
 		this.addSettingTab(new MasterSettingTab(this.app, this));
-		this.addRibbonIcon('rat', 'Open master plugin settings', () =>
+		this.addRibbonIcon(PLUGIN_ICON, 'Open master plugin settings', () =>
 			openPluginSettings(this),
 		);
 	}

@@ -15,6 +15,9 @@ export const DEFAULT_SETTINGS: MasterSettings = {
 	modules: {},
 };
 
+/** Icon for the ribbon button and the settings sidebar. */
+export const PLUGIN_ICON = 'rat';
+
 /** One toggle per module, plus each enabled module's own settings. */
 export class MasterSettingTab extends PluginSettingTab {
 	constructor(
@@ -22,6 +25,8 @@ export class MasterSettingTab extends PluginSettingTab {
 		private readonly plugin: MasterPlugin,
 	) {
 		super(app, plugin);
+		// Shown beside the plugin's name in the settings sidebar (Obsidian 1.11+).
+		this.icon = PLUGIN_ICON;
 	}
 
 	display(): void {

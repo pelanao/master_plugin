@@ -1,15 +1,48 @@
 import type { App, Plugin } from 'obsidian';
 
-/** The settings window API. It works, but isn't in Obsidian's public typings. */
+/*
+ * The settings window and a tab's sidebar item work but aren't in
+ * Obsidian's public typings, so they're described here and every use is
+ * guarded: if a future version changes them, the button does less
+ * instead of throwing an error.
+ */
 interface SettingsWindow {
 	open(): void;
-	openTabById(id: string): void;
+	/** Opens a tab and returns it, or undefined if no tab has that ID. */
+	openTabById(id: string): { navEl?: HTMLElement } | undefined;
 }
 
-/** Open the Obsidian settings window on this plugin's tab. */
+/** The scrollable part of the settings sidebar. */
+const SIDEBAR_SCROLL_AREA = '.vertical-tab-header-group-container';
+
+/**
+ * Open the Obsidian settings window on this plugin's tab, with the
+ * sidebar scrolled so the plugin's entry is in view.
+ */
 export function openPluginSettings(plugin: Plugin): void {
 	const setting = (plugin.app as App & { setting?: SettingsWindow }).setting;
 	if (!setting) return;
 	setting.open();
-	setting.openTabById(plugin.manifest.id);
+	const navEl = setting.openTabById(plugin.manifest.id)?.navEl;
+	if (!navEl) return;
+
+	// Obsidian finishes setting up the window (focus, layout) after
+	// open() returns, so scroll once that's done: after the next frame
+	// has been drawn.
+	window.requestAnimationFrame(() =>
+		window.setTimeout(() => centerInSidebar(navEl), 0),
+	);
+}
+
+/** Scroll the settings sidebar so `navEl` sits in the middle of it. */
+function centerInSidebar(navEl: HTMLElement): void {
+	const scrollArea = navEl.closest<HTMLElement>(SIDEBAR_SCROLL_AREA);
+	if (!scrollArea) {
+		navEl.scrollIntoView({ block: 'center' });
+		return;
+	}
+	const area = scrollArea.getBoundingClientRect();
+	const item = navEl.getBoundingClientRect();
+	scrollArea.scrollTop +=
+		item.top - area.top - (area.height - item.height) / 2;
 }
