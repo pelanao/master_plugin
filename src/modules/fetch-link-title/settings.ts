@@ -1,0 +1,90 @@
+import { Setting } from 'obsidian';
+
+export interface FetchLinkTitleSettings {
+	/** Fetch titles when pasting a link with the normal paste. */
+	enhancePaste: boolean;
+	/** Fetch titles when dropping a link into a note. */
+	enhanceDrop: boolean;
+	/** Use selected text as the link title instead of fetching one. */
+	preserveSelectionAsTitle: boolean;
+	/** Longest title to insert, in characters. 0 means no limit. */
+	maxTitleLength: number;
+	/** Comma or line separated text; matching links get no title fetched. */
+	blocklist: string;
+}
+
+export const DEFAULT_FETCH_LINK_TITLE_SETTINGS: FetchLinkTitleSettings = {
+	enhancePaste: true,
+	enhanceDrop: true,
+	preserveSelectionAsTitle: false,
+	maxTitleLength: 0,
+	blocklist: '',
+};
+
+/** Render the module's settings into `containerEl`. */
+export function renderFetchLinkTitleSettings(
+	containerEl: HTMLElement,
+	settings: FetchLinkTitleSettings,
+	save: () => Promise<void>,
+): void {
+	new Setting(containerEl)
+		.setName('Fetch titles on paste')
+		.setDesc('When you paste a web address, insert it as a link with the page title.')
+		.addToggle((toggle) =>
+			toggle.setValue(settings.enhancePaste).onChange(async (value) => {
+				settings.enhancePaste = value;
+				await save();
+			}),
+		);
+
+	new Setting(containerEl)
+		.setName('Fetch titles on drop')
+		.setDesc('Do the same when you drag a web address into a note.')
+		.addToggle((toggle) =>
+			toggle.setValue(settings.enhanceDrop).onChange(async (value) => {
+				settings.enhanceDrop = value;
+				await save();
+			}),
+		);
+
+	new Setting(containerEl)
+		.setName('Use selection as title')
+		.setDesc('When text is selected, paste the link with that text as its title instead.')
+		.addToggle((toggle) =>
+			toggle
+				.setValue(settings.preserveSelectionAsTitle)
+				.onChange(async (value) => {
+					settings.preserveSelectionAsTitle = value;
+					await save();
+				}),
+		);
+
+	new Setting(containerEl)
+		.setName('Maximum title length')
+		.setDesc('Longer titles are cut short. Set to 0 for no limit.')
+		.addText((text) =>
+			text
+				.setValue(String(settings.maxTitleLength))
+				.onChange(async (value) => {
+					const length = Number(value);
+					settings.maxTitleLength =
+						Number.isInteger(length) && length > 0 ? length : 0;
+					await save();
+				}),
+		);
+
+	new Setting(containerEl)
+		.setName('Blocklist')
+		.setDesc(
+			'Links containing any of these, separated by commas or lines, are never fetched. They get the site name as their title.',
+		)
+		.addTextArea((text) =>
+			text
+				.setPlaceholder('localhost, example.com')
+				.setValue(settings.blocklist)
+				.onChange(async (value) => {
+					settings.blocklist = value;
+					await save();
+				}),
+		);
+}
