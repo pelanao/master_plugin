@@ -73,6 +73,27 @@ export function escapeMarkdown(text: string): string {
 		.replace(/([*_`|<>~\\[\]])/g, '\\$1');
 }
 
+/*
+ * Titles of "checking your browser" pages that bot protection sends to
+ * requests that can't run its JavaScript, instead of the real page.
+ */
+const CHALLENGE_TITLES = [
+	/checking (if the site connection is secure|your browser)/i,
+	/^just a moment/i,
+	/attention required/i,
+	/verify(ing)? (that )?you are (a )?human/i,
+	/are you a robot/i,
+	/^(security|browser) (check|verification)/i,
+	/ddos-guard/i,
+	/^one more step/i,
+	/^please wait/i,
+];
+
+/** True for the title of a bot-check page rather than a real one. */
+export function isChallengeTitle(title: string): boolean {
+	return CHALLENGE_TITLES.some((pattern) => pattern.test(title.trim()));
+}
+
 /** Put a page title on one line and remove extra spaces. */
 export function cleanTitle(title: string): string {
 	return title.replace(/\s+/g, ' ').trim();

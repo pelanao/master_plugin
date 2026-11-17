@@ -11,6 +11,11 @@ export interface FetchLinkTitleSettings {
 	maxTitleLength: number;
 	/** Comma or line separated text; matching links get no title fetched. */
 	blocklist: string;
+	/**
+	 * Load the page in a hidden browser window when the quick fetch gets a
+	 * bot-check page or no title (desktop only).
+	 */
+	useBrowser: boolean;
 }
 
 export const DEFAULT_FETCH_LINK_TITLE_SETTINGS: FetchLinkTitleSettings = {
@@ -19,6 +24,7 @@ export const DEFAULT_FETCH_LINK_TITLE_SETTINGS: FetchLinkTitleSettings = {
 	preserveSelectionAsTitle: false,
 	maxTitleLength: 0,
 	blocklist: '',
+	useBrowser: true,
 };
 
 /** Render the module's settings into `containerEl`. */
@@ -86,5 +92,17 @@ export function renderFetchLinkTitleSettings(
 					settings.blocklist = value;
 					await save();
 				}),
+		);
+
+	new Setting(containerEl)
+		.setName('Load protected pages in a hidden window')
+		.setDesc(
+			'When a site answers with a "checking your browser" page or no title, open the page in a hidden, private browser window to get its real title. Runs the page\'s scripts and takes a few seconds. Desktop only.',
+		)
+		.addToggle((toggle) =>
+			toggle.setValue(settings.useBrowser).onChange(async (value) => {
+				settings.useBrowser = value;
+				await save();
+			}),
 		);
 }

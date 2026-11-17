@@ -66,7 +66,9 @@ export class LinkInserter {
 		const placeholder = `${PLACEHOLDER} #${randomId()}`;
 		editor.replaceSelection(`[${placeholder}](${link})`);
 
-		const fetched = cleanTitle(await fetchPageTitle(url));
+		const fetched = cleanTitle(
+			await fetchPageTitle(url, { useBrowser: settings.useBrowser }),
+		);
 		const title = shortenTitle(
 			escapeMarkdown(fetched || FALLBACK_TITLE),
 			settings.maxTitleLength,
