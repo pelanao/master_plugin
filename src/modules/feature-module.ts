@@ -63,13 +63,26 @@ export abstract class FeatureModule<
 	 * within this module.
 	 */
 	protected addCommand(command: Command): Command {
-		return this.keep(
+		const added = this.keep(
 			addCommand(this.plugin, {
 				...command,
 				id: `${this.id}-${command.id}`,
 			}),
 		);
+		this.addedCommands.set(added.id, added);
+		return added;
 	}
+
+	/**
+	 * Commands this module has added since Obsidian started, with their
+	 * full IDs and names. Kept while the module is off, for listing them
+	 * on its settings page; empty if it hasn't been on yet.
+	 */
+	get commands(): Command[] {
+		return [...this.addedCommands.values()];
+	}
+
+	private readonly addedCommands = new Map<string, Command>();
 
 	/** Add a ribbon icon that is removed again when the module turns off. */
 	protected addRibbonIcon(

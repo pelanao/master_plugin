@@ -3,6 +3,7 @@ import type MasterPlugin from '../main';
 import { PLUGIN_ICON } from '../settings';
 import { moduleTabId } from './module-setting-tab';
 import { openSettingsTab } from './open-settings';
+import { keepScroll } from './keep-scroll';
 import { reloadPlugin } from './reload-plugin';
 
 /** The Master Plugin page: the master switch and a list of features. */
@@ -31,7 +32,7 @@ export class MasterSettingTab extends PluginSettingTab {
 					.setValue(modules.masterEnabled)
 					.onChange(async (value) => {
 						await modules.setMasterEnabled(value);
-						this.display();
+						keepScroll(this.containerEl, () => this.display());
 					}),
 			);
 
@@ -86,7 +87,7 @@ export class MasterSettingTab extends PluginSettingTab {
 					.setDisabled(!modules.masterEnabled)
 					.onChange(async (value) => {
 						await modules.setEnabled(module, value);
-						this.display();
+						keepScroll(this.containerEl, () => this.display());
 					}),
 			);
 		}

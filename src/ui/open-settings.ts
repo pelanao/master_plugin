@@ -9,7 +9,17 @@ import type { App, Plugin } from 'obsidian';
 interface SettingsWindow {
 	open(): void;
 	/** Opens a tab and returns it, or undefined if no tab has that ID. */
-	openTabById(id: string): { navEl?: HTMLElement } | undefined;
+	openTabById(
+		id: string,
+	): { navEl?: HTMLElement; setQuery?(query: string): void } | undefined;
+}
+
+/** Open the Hotkeys settings page filtered to `query`. */
+export function openHotkeys(app: App, query: string): void {
+	const setting = (app as App & { setting?: SettingsWindow }).setting;
+	if (!setting) return;
+	setting.open();
+	setting.openTabById('hotkeys')?.setQuery?.(query);
 }
 
 /** The scrollable part of the settings sidebar. */
