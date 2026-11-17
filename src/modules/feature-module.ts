@@ -1,5 +1,11 @@
 import { App, Command, Component } from 'obsidian';
 import type MasterPlugin from '../main';
+import {
+	Added,
+	addCommand,
+	addRibbonIcon,
+	addStatusBarItem,
+} from './plugin-parts';
 
 /**
  * Base class for every feature of the master plugin.
@@ -54,10 +60,12 @@ export abstract class FeatureModule<
 	 * within this module.
 	 */
 	protected addCommand(command: Command): Command {
-		const fullId = `${this.id}-${command.id}`;
-		const added = this.plugin.addCommand({ ...command, id: fullId });
-		this.register(() => this.plugin.removeCommand(fullId));
-		return added;
+		return this.keep(
+			addCommand(this.plugin, {
+				...command,
+				id: `${this.id}-${command.id}`,
+			}),
+		);
 	}
 
 	/** Add a ribbon icon that is removed again when the module turns off. */
@@ -66,16 +74,18 @@ export abstract class FeatureModule<
 		title: string,
 		callback: (evt: MouseEvent) => unknown,
 	): HTMLElement {
-		const el = this.plugin.addRibbonIcon(icon, title, callback);
-		this.register(() => el.remove());
-		return el;
+		return this.keep(addRibbonIcon(this.plugin, icon, title, callback));
 	}
 
 	/** Add a status bar item that is removed again when the module turns off. */
 	protected addStatusBarItem(): HTMLElement {
-		const el = this.plugin.addStatusBarItem();
-		this.register(() => el.remove());
-		return el;
+		return this.keep(addStatusBarItem(this.plugin));
+	}
+
+	/** Remove `added` when this module unloads, and return its value. */
+	private keep<T>(added: Added<T>): T {
+		this.register(() => added.remove());
+		return added.value;
 	}
 }
 
