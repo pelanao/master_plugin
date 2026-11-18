@@ -1,4 +1,4 @@
-import { Editor, Notice } from 'obsidian';
+import { Command, Editor, Notice } from 'obsidian';
 import { FeatureModule } from '../feature-module';
 import { LinkInserter } from './link-inserter';
 import {
@@ -35,27 +35,31 @@ export class FetchLinkTitleModule extends FeatureModule<FetchLinkTitleSettings> 
 				this.onDrop(evt, editor),
 			),
 		);
+	}
 
-		this.addCommand({
-			id: 'paste',
-			name: 'Paste web address with title',
-			editorCallback: (editor) => void this.pasteWithTitle(editor),
-		});
-		// Default hotkeys match the obsidian-auto-link-title plugin. As a
-		// hotkey, Cmd/Ctrl+Shift+V runs before Obsidian's own "Paste as plain
-		// text", so no paste event fires and no title is fetched.
-		this.addCommand({
-			id: 'plain-paste',
-			name: 'Paste without fetching title',
-			hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'v' }],
-			editorCallback: (editor) => void this.plainPaste(editor),
-		});
-		this.addCommand({
-			id: 'add-title',
-			name: 'Add title to existing link',
-			hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'e' }],
-			editorCallback: (editor) => void this.addTitleAtCursor(editor),
-		});
+	protected defineCommands(): Command[] {
+		return [
+			{
+				id: 'paste',
+				name: 'Paste web address with title',
+				editorCallback: (editor) => void this.pasteWithTitle(editor),
+			},
+			// Default hotkeys match the obsidian-auto-link-title plugin. As a
+			// hotkey, Cmd/Ctrl+Shift+V runs before Obsidian's own "Paste as
+			// plain text", so no paste event fires and no title is fetched.
+			{
+				id: 'plain-paste',
+				name: 'Paste without fetching title',
+				hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'v' }],
+				editorCallback: (editor) => void this.plainPaste(editor),
+			},
+			{
+				id: 'add-title',
+				name: 'Add title to existing link',
+				hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'e' }],
+				editorCallback: (editor) => void this.addTitleAtCursor(editor),
+			},
+		];
 	}
 
 	displaySettings(containerEl: HTMLElement): void {

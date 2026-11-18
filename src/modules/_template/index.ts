@@ -1,4 +1,4 @@
-import { Notice, Setting } from 'obsidian';
+import { Command, Notice, Setting } from 'obsidian';
 import { FeatureModule } from '../feature-module';
 
 /*
@@ -22,15 +22,22 @@ export class TemplateModule extends FeatureModule<TemplateSettings> {
 	readonly defaultSettings: TemplateSettings = { greeting: 'Hello' };
 
 	onload(): void {
-		this.addCommand({
-			id: 'say-hello',
-			name: 'Say hello',
-			callback: () => new Notice(this.settings.greeting),
-		});
+		// Register events, ribbon icons and so on here.
+	}
+
+	/** Added while the module runs; listed with hotkeys on its settings page. */
+	protected defineCommands(): Command[] {
+		return [
+			{
+				id: 'say-hello',
+				name: 'Say hello',
+				callback: () => new Notice(this.settings.greeting),
+			},
+		];
 	}
 
 	onunload(): void {
-		// Anything registered with this.register*, this.addCommand,
+		// Anything registered with this.register*, defineCommands,
 		// this.addRibbonIcon or this.addStatusBarItem is cleaned up for you.
 	}
 

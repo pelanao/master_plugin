@@ -1,18 +1,22 @@
 import { App, PluginSettingTab, Setting, setIcon } from 'obsidian';
 import type MasterPlugin from '../main';
 import { PLUGIN_ICON } from '../settings';
-import { moduleTabId } from './module-setting-tab';
+import { HotkeyList, HotkeyRow } from './hotkey-list';
+import { moduleTabId, RELATED_DESC } from './module-setting-tab';
 import { openSettingsTab } from './open-settings';
 import { keepScroll } from './keep-scroll';
 import { reloadPlugin } from './reload-plugin';
 
 /** The Master Plugin page: the master switch and a list of features. */
 export class MasterSettingTab extends PluginSettingTab {
+	private readonly hotkeys: HotkeyList;
+
 	constructor(
 		app: App,
 		private readonly plugin: MasterPlugin,
 	) {
 		super(app, plugin);
+		this.hotkeys = new HotkeyList(app, this.containerEl);
 		// Shown beside the plugin's name in the settings sidebar (Obsidian 1.11+).
 		this.icon = PLUGIN_ICON;
 	}
@@ -21,6 +25,7 @@ export class MasterSettingTab extends PluginSettingTab {
 		const { containerEl } = this;
 		const modules = this.plugin.modules;
 		containerEl.empty();
+		this.hotkeys.clear();
 
 		new Setting(containerEl)
 			.setName('Enable all features')
@@ -91,5 +96,49 @@ export class MasterSettingTab extends PluginSettingTab {
 					}),
 			);
 		}
+
+		this.displayHotkeys();
+	}
+
+	hide(): void {
+		this.hotkeys.stop(); // Stop recording a hotkey if the page closes.
+		super.hide();
+	}
+
+	/** Hotkeys of every feature that's on, each listed once. */
+	private displayHotkeys(): void {
+		const { containerEl } = this;
+		const modules = this.plugin.modules;
+		new Setting(containerEl).setName('Hotkeys').setHeading();
+
+		const rows = new Map<string, HotkeyRow & { features: string[] }>();
+		for (const module of modules.all) {
+			if (!modules.isRunning(module)) continue;
+			for (const command of module.hotkeyCommands()) {
+				const row = rows.get(command.id) ?? { command, features: [] };
+				row.features.push(module.name);
+				rows.set(command.id, row);
+			}
+		}
+
+		if (rows.size === 0) {
+			containerEl.createEl('p', {
+				cls: 'setting-item-description',
+				text: modules.masterEnabled
+					? 'Turn on a feature to see its hotkeys here.'
+					: 'All features are paused.',
+			});
+			return;
+		}
+
+		this.hotkeys.render(
+			containerEl,
+			[...rows.values()].map(({ command, features }) => ({
+				command,
+				desc: [features.join(', '), command.related ? RELATED_DESC : '']
+					.filter(Boolean)
+					.join('. '),
+			})),
+		);
 	}
 }

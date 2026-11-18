@@ -94,6 +94,7 @@ export class ModuleManager {
 			if (shouldRun && !this.running.has(module)) {
 				this.running.add(module);
 				this.plugin.addChild(module);
+				module.addOwnCommands();
 			} else if (!shouldRun && this.running.has(module)) {
 				this.running.delete(module);
 				this.plugin.removeChild(module);

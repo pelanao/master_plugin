@@ -13,7 +13,7 @@ function setup(fetchOn: boolean) {
 
 test('every module gets a page, nested under Master Plugin', () => {
 	const { p, tab } = setup(true);
-	assert.equal(p.tabs.length, 1);
+	assert.equal(p.tabs.length, p.modules.all.length);
 	assert.equal(tab.id, 'master_plugin:fetch-link-title');
 	assert.equal(tab.name, 'Master Plugin › Fetch link title', 'sorts after Master Plugin');
 	assert.equal(tab.icon, 'search');
@@ -27,7 +27,7 @@ test('the sidebar entry follows the module\'s own switch; the page stays', async
 	assert.equal(tab.navEl.shown, true);
 	await p.modules.setEnabled(mod, false);
 	assert.equal(tab.navEl.shown, false);
-	assert.equal(p.tabs.length, 1, 'never removed or added again');
+	assert.equal(p.tabs.length, p.modules.all.length, 'never removed or added again');
 });
 
 test('the master switch alone doesn\'t hide entries', async () => {

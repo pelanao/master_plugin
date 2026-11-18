@@ -1,9 +1,8 @@
 import { App, PluginSettingTab, Setting } from 'obsidian';
 import type MasterPlugin from '../main';
 import type { FeatureModule } from '../modules/feature-module';
-import { CommandHotkeys } from './command-hotkeys';
+import { HotkeyList } from './hotkey-list';
 import { keepScroll } from './keep-scroll';
-import { openHotkeys } from './open-settings';
 
 /*
  * A settings tab's ID, name and sidebar item aren't in Obsidian's public
@@ -15,6 +14,10 @@ interface TabInternals {
 	name?: string;
 	navEl?: HTMLElement;
 }
+
+/** Under commands from outside this plugin, such as Obsidian's save. */
+export const RELATED_DESC =
+	'Not a Master Plugin command: changing its hotkey changes it everywhere.';
 
 /** Settings tab ID for a module's own page. */
 export function moduleTabId(
@@ -29,9 +32,7 @@ export function moduleTabId(
  * Master Plugin and indented under it (see styles.css).
  */
 export class ModuleSettingTab extends PluginSettingTab {
-	private readonly hotkeys: CommandHotkeys;
-	/** Each command row's control area, by command ID, for redrawing hotkeys. */
-	private readonly hotkeyEls = new Map<string, HTMLElement>();
+	private readonly hotkeys: HotkeyList;
 
 	constructor(
 		app: App,
@@ -39,9 +40,7 @@ export class ModuleSettingTab extends PluginSettingTab {
 		private readonly module: FeatureModule<object>,
 	) {
 		super(app, plugin);
-		// A hotkey change only redraws the hotkey controls, like Obsidian's
-		// Hotkeys page, so the rest of the page stays put.
-		this.hotkeys = new CommandHotkeys(app, () => this.redrawHotkeys());
+		this.hotkeys = new HotkeyList(app, this.containerEl);
 		const tab = this as unknown as TabInternals;
 		tab.id = moduleTabId(plugin, module);
 		// Obsidian sorts plugin tabs by name, so this full name places the
@@ -75,7 +74,7 @@ export class ModuleSettingTab extends PluginSettingTab {
 		const { containerEl, module } = this;
 		const modules = this.plugin.modules;
 		containerEl.empty();
-		this.hotkeyEls.clear();
+		this.hotkeys.clear();
 
 		if (!modules.masterEnabled) {
 			containerEl.createEl('p', {
@@ -97,7 +96,7 @@ export class ModuleSettingTab extends PluginSettingTab {
 			);
 
 		module.displaySettings?.(containerEl.createDiv());
-		this.displayCommands();
+		this.displayHotkeys();
 	}
 
 	hide(): void {
@@ -105,53 +104,27 @@ export class ModuleSettingTab extends PluginSettingTab {
 		super.hide();
 	}
 
-	/** Redraw just the hotkey controls of each command row. */
-	private redrawHotkeys(): void {
-		keepScroll(this.containerEl, () => {
-			for (const [commandId, controlEl] of this.hotkeyEls) {
-				controlEl.empty();
-				this.hotkeys.render(controlEl, commandId);
-			}
-		});
-	}
-
 	/**
-	 * List the module's commands with hotkey controls like Obsidian's
-	 * Hotkeys page.
+	 * The hotkeys of the module's commands and of related commands (such
+	 * as Obsidian's save), editable whether or not the module is on.
 	 */
-	private displayCommands(): void {
+	private displayHotkeys(): void {
 		const { containerEl, module } = this;
-		const running = this.plugin.modules.isRunning(module);
-		const commands = module.commands;
-
-		new Setting(containerEl).setName('Commands').setHeading();
-		if (!running) {
+		new Setting(containerEl).setName('Hotkeys').setHeading();
+		const commands = module.hotkeyCommands();
+		if (commands.length === 0) {
 			containerEl.createEl('p', {
 				cls: 'setting-item-description',
-				text: 'Turn the feature on to use its commands and change their hotkeys.',
+				text: 'This feature has no commands.',
 			});
+			return;
 		}
-
-		const prefix = `${this.plugin.manifest.name}: `;
-		for (const command of commands) {
-			const row = new Setting(containerEl).setName(
-				command.name.startsWith(prefix)
-					? command.name.slice(prefix.length)
-					: command.name,
-			);
-			// Commands, and so their hotkeys, only exist while the module runs.
-			if (!running) continue;
-			if (this.hotkeys.available) {
-				this.hotkeyEls.set(command.id, row.controlEl);
-				this.hotkeys.render(row.controlEl, command.id);
-			} else {
-				row.addExtraButton((button) =>
-					button
-						.setIcon('plus-circle')
-						.setTooltip('Customize this command')
-						.onClick(() => openHotkeys(this.app, command.name)),
-				);
-			}
-		}
+		this.hotkeys.render(
+			containerEl,
+			commands.map((command) => ({
+				command,
+				desc: command.related ? RELATED_DESC : undefined,
+			})),
+		);
 	}
 }

@@ -109,6 +109,16 @@ describe('recording a hotkey', () => {
 		assert.equal(s.custom.has('cmd'), false);
 	});
 
+	test('a command Obsidian doesn\'t know (feature off) uses the declared defaults', () => {
+		s.hotkeys.fallbackDefaults.set('off', [{ modifiers: ['Mod', 'Shift'], key: 'e' }]);
+		s.hotkeys.start('off');
+		s.press('Meta', 'J');
+		assert.deepEqual(s.custom.get('off'), [
+			{ modifiers: ['Mod', 'Shift'], key: 'e' },
+			{ modifiers: ['Mod'], key: 'J' },
+		]);
+	});
+
 	test('stop() ends recording, e.g. when the page closes', () => {
 		s.hotkeys.start('cmd');
 		s.hotkeys.stop();
