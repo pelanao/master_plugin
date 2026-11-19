@@ -11,22 +11,20 @@ The objective is to replicate the desired core functionality of existing plugins
 Replicate the original plugins' core features. Bugs the original also has
 go in `KNOWN_ISSUES.md` and are not fixed unless the user asks.
 
-## Branching: GitHub Flow with tagged releases
+## Branching: `dev` and `main`, tagged releases
 
-- `main` is always deployable to the notes vault. Never commit code to
-  `main`; docs-only changes (`CLAUDE.md`, `KNOWN_ISSUES.md`) may go
-  straight to `main` when the user asks.
-- All code work on a branch from `main`: `feature/<name>` or `fix/<name>`.
-  One purpose per branch.
-- At most one open branch at a time: merge or drop it before starting the
-  next. Note other ideas in `KNOWN_ISSUES.md` instead of branching.
-- Merge into `main` only when the user asks, and only if `npm test`,
+- `main` is production: always deployable to the notes vault. Never
+  commit code to `main`; docs-only changes (`CLAUDE.md`, `KNOWN_ISSUES.md`)
+  may go straight to `main` when the user asks.
+- `dev` is the development branch: all code work is committed there.
+  No other long-lived branches.
+- Merge `dev` into `main` only when the user asks, and only if `npm test`,
   `npm run lint` and `npm run build` pass, the user has tried it in the dev
   vault, new features are off by default, and older saved settings load.
+  An unfinished feature must not block a merge: keep it switched off, or
+  leave it uncommitted until it's ready.
 - Release = bump `manifest.json`/`versions.json`, tag `main` (`x.y.z`, no
   `v`). Only tagged `main` goes to the notes vault, and never `data.json`.
-- To test unfinished branches together, merge them into a throwaway branch;
-  never into `main`.
 - Committing, merging, tagging, renaming, deleting or pushing: only when
   the user explicitly asks. The user writes most commit messages; say which
   files belong together and draft a message only if asked.

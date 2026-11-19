@@ -30,7 +30,7 @@ Issues the original plugins also have are noted here and not fixed (see
 - **Trimming twice can differ** in rare cases: a first line of `--- ` becomes
   `---` and is then read as properties; with trim leading spaces on,
   re-indenting lists can take two saves. Nothing is lost.
-- **Trim while typing** (branch `auto-trim`): Cmd+Z brings the whitespace
+- **Trim while typing**: Cmd+Z brings the whitespace
   back, and it's trimmed again after the delay. Same in the original.
 
 ## Ideas for later
