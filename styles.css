@@ -64,9 +64,18 @@
 	width: 5em;
 }
 
-/* A number box holding something that can't be used (not saved yet). */
-.master-plugin-number-input.master-plugin-invalid {
+/*
+ * A number box holding something that can't be used (not saved yet).
+ * Also while focused: Obsidian's input[type=number]:focus and
+ * :focus-visible rules would otherwise cover the red while you type.
+ */
+input[type='number'].master-plugin-number-input.master-plugin-invalid,
+input[type='number'].master-plugin-number-input.master-plugin-invalid:focus {
 	border-color: var(--text-error);
+}
+
+input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visible {
+	box-shadow: 0 0 0 var(--input-border-width-focus) var(--text-error);
 }
 
 /*

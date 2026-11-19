@@ -1,12 +1,33 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { describeRange, isAllowedInput, parseInRange } from '../src/ui/number-input';
+import {
+	describeRange,
+	hasTooManyDecimals,
+	isAllowedInput,
+	limitPassed,
+	parseInRange,
+} from '../src/ui/number-input';
 
 describe('number boxes', () => {
 	test('the range is spelled out', () => {
-		assert.equal(describeRange({ min: 0 }), 'Allowed: a number, 0 or more.');
-		assert.equal(describeRange({ min: 0, integer: true }), 'Allowed: a whole number, 0 or more.');
-		assert.equal(describeRange({ min: 1, max: 5 }), 'Allowed: a number, 1 to 5.');
+		const snap = ' Values past a limit are set to it.';
+		assert.equal(describeRange({ min: 0 }), `Allowed: a number with up to 1 decimal, 0 or more.${snap}`);
+		assert.equal(describeRange({ min: 0, integer: true }), `Allowed: a whole number, 0 or more.${snap}`);
+		assert.equal(describeRange({ min: 1, max: 5 }), `Allowed: a number with up to 1 decimal, 1 to 5.${snap}`);
+	});
+
+	test('more than 1 decimal is too many', () => {
+		for (const value of ['1', '1.', '1.5', '0,5', '']) assert.equal(hasTooManyDecimals(value), false, value);
+		for (const value of ['1.25', '0,12', '.01']) assert.equal(hasTooManyDecimals(value), true, value);
+	});
+
+	test('the limit a value is past', () => {
+		assert.equal(limitPassed('7', { min: 0, max: 5 }), 5);
+		assert.equal(limitPassed('-1', { min: 0, max: 5 }), 0);
+		assert.equal(limitPassed('3', { min: 0, max: 5 }), null);
+		assert.equal(limitPassed('1000', { min: 0 }), null);
+		assert.equal(limitPassed('', { min: 0, max: 5 }), null);
+		assert.equal(limitPassed('abc', { min: 0, max: 5 }), null);
 	});
 
 	test('values inside the range are taken as they are', () => {

@@ -3,10 +3,11 @@ import type { TextComponent } from 'obsidian';
 /*
  * Number boxes for settings. The box is a real number field (so it uses
  * your system's number format), only digits and a decimal separator
- * can be typed, its allowed range is part of the setting's description,
- * and anything outside that range is marked in red and not saved.
- * Leaving the box shows the saved value again, so the box never shows a
- * value that isn't in effect.
+ * can be typed (at most 1 decimal), its allowed range is part of the
+ * setting's description, and anything outside that range is marked in red
+ * and not saved. Leaving the box sets a value past a limit to that limit;
+ * anything else unusable (like an empty box) shows the saved value again.
+ * Either way the box never shows a value that isn't in effect.
  */
 
 export interface NumberRange {
@@ -17,12 +18,33 @@ export interface NumberRange {
 	integer?: boolean;
 }
 
-/** The range in words, for a setting's description: "Allowed: 0 or more." */
+/** Most decimals a number box takes. */
+export const MAX_DECIMALS = 1;
+
+/** The range in words, for a setting's description. */
 export function describeRange(range: NumberRange): string {
-	const kind = range.integer ? 'whole number' : 'number';
+	const kind = range.integer
+		? 'whole number'
+		: `number with up to ${MAX_DECIMALS} decimal${MAX_DECIMALS === 1 ? '' : 's'}`;
 	const limits =
 		range.max === undefined ? `${range.min} or more` : `${range.min} to ${range.max}`;
-	return `Allowed: a ${kind}, ${limits}.`;
+	return `Allowed: a ${kind}, ${limits}. Values past a limit are set to it.`;
+}
+
+/** Whether a number box's `value` has more than `MAX_DECIMALS` decimals. */
+export function hasTooManyDecimals(value: string): boolean {
+	const decimals = /[.,](\d*)$/.exec(value)?.[1] ?? '';
+	return decimals.length > MAX_DECIMALS;
+}
+
+/** The limit `value` is past (min if below it, max if above it), or null. */
+export function limitPassed(value: string, range: NumberRange): number | null {
+	if (value.trim() === '') return null;
+	const number = Number(value);
+	if (Number.isNaN(number)) return null;
+	if (number < range.min) return range.min;
+	if (range.max !== undefined && number > range.max) return range.max;
+	return null;
 }
 
 /**
@@ -72,17 +94,28 @@ export function setUpNumberInput(
 	});
 
 	text.setValue(String(saved()));
+	// The box's text before the latest change, to undo an extra decimal.
+	let lastValue = input.value;
 	// A saved value outside the range (from an older version) is marked too.
 	markInvalid(read() === null);
 	input.addEventListener('input', () => {
+		if (!range.integer && hasTooManyDecimals(input.value)) {
+			input.value = lastValue; // Refuse the extra decimal.
+			return;
+		}
+		lastValue = input.value;
 		const value = read();
 		markInvalid(value === null);
 		if (value !== null) void save(value);
 	});
-	// Leaving the box (blur) with an unusable value shows the saved one again.
+	// Leaving the box (blur) with an unusable value: a value past a limit
+	// is set to that limit and saved; anything else shows the saved value.
 	input.addEventListener('blur', () => {
 		if (read() !== null) return;
-		text.setValue(String(saved()));
+		const limit = input.validity.badInput ? null : limitPassed(input.value, range);
+		text.setValue(String(limit ?? saved()));
+		lastValue = input.value;
 		markInvalid(false);
+		if (limit !== null) void save(limit);
 	});
 }
