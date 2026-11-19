@@ -67,11 +67,8 @@ function keyName(key: string): string {
 	return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-/**
- * The hotkey for a key press, or null if Obsidian wouldn't accept it: a
- * key with no modifiers (other than F1–F12), or Shift plus a letter.
- */
-function hotkeyFromKeyPress(ctx: KeymapContext): Hotkey | null {
+/** The hotkey a key press makes, with ⌘ (macOS) or Ctrl (elsewhere) as Mod. */
+export function pressedHotkey(ctx: KeymapContext): Hotkey {
 	const modifiers = (ctx.modifiers ?? '')
 		.split(',')
 		.map((m) =>
@@ -80,7 +77,15 @@ function hotkeyFromKeyPress(ctx: KeymapContext): Hotkey | null {
 				: m,
 		)
 		.filter((m): m is Modifier => m.length > 0);
-	const key = ctx.vkey;
+	return { modifiers, key: ctx.vkey };
+}
+
+/**
+ * The hotkey for a key press, or null if Obsidian wouldn't accept it: a
+ * key with no modifiers (other than F1–F12), or Shift plus a letter.
+ */
+function hotkeyFromKeyPress(ctx: KeymapContext): Hotkey | null {
+	const { modifiers, key } = pressedHotkey(ctx);
 	if (modifiers.length === 0 && !/^F[0-9]+$/i.test(key)) return null;
 	if (modifiers.length === 1 && modifiers[0] === 'Shift' && /^[a-z]$/i.test(key)) {
 		return null;
@@ -96,6 +101,13 @@ export class CommandHotkeys {
 	private customizing: string | null = null;
 	/** Defaults to use for commands Obsidian doesn't know right now. */
 	private readonly fallbackDefaults = new Map<string, Hotkey[]>();
+	/**
+	 * Names of the other commands with this hotkey (as `formatHotkey`
+	 * shows it), for marking conflicts like Obsidian does.
+	 */
+	conflictsOf: (commandId: string, hotkey: string) => string[] = () => [];
+	/** Called when a conflicting hotkey is clicked. */
+	onConflictClick: (hotkey: Hotkey) => void = () => undefined;
 
 	/** `onChange` redraws the page after any hotkey change. */
 	constructor(
@@ -152,15 +164,28 @@ export class CommandHotkeys {
 		const manager = this.manager;
 		if (!manager) return;
 
-		if (fallbackDefaults) this.fallbackDefaults.set(commandId, fallbackDefaults);
-		const custom = manager.getHotkeys(commandId);
-		const defaults = this.defaultsOf(commandId);
+		this.setFallbackDefaults(commandId, fallbackDefaults);
+		const { custom, defaults } = this.hotkeysOf(commandId);
 		const keysEl = controlEl.createDiv('setting-command-hotkeys');
 
 		const shown = custom ?? defaults ?? [];
 		for (const hotkey of shown) {
 			keysEl.createSpan('setting-hotkey', (keyEl) => {
-				keyEl.appendText(` ${formatHotkey(hotkey)} `);
+				const text = formatHotkey(hotkey);
+				const others = this.conflictsOf(commandId, text);
+				if (others.length > 0) {
+					keyEl.addClass('has-conflict');
+					setTooltip(
+						keyEl,
+						others.length === 1
+							? `This hotkey conflicts with “${others[0]}”`
+							: `This hotkey conflicts with ${others.length} other commands`,
+					);
+					keyEl.addEventListener('click', (evt) => {
+						if (!evt.defaultPrevented) this.onConflictClick(hotkey);
+					});
+				}
+				keyEl.appendText(` ${text} `);
 				keyEl.createSpan('setting-hotkey-icon setting-delete-hotkey', (del) => {
 					setIcon(del, 'lucide-x');
 					setTooltip(del, 'Delete hotkey');
@@ -206,6 +231,19 @@ export class CommandHotkeys {
 		if (this.customizing === null) return;
 		this.customizing = null;
 		this.app.keymap.popScope(this.scope);
+	}
+
+	/** A command's hotkeys: `custom` if the user changed them, and its defaults. */
+	hotkeysOf(commandId: string): { custom?: Hotkey[]; defaults?: Hotkey[] } {
+		return {
+			custom: this.manager?.getHotkeys(commandId),
+			defaults: this.defaultsOf(commandId),
+		};
+	}
+
+	/** Remember a command's defaults for while Obsidian doesn't know it. */
+	setFallbackDefaults(commandId: string, defaults: Hotkey[] | undefined): void {
+		if (defaults) this.fallbackDefaults.set(commandId, defaults);
 	}
 
 	private defaultsOf(commandId: string): Hotkey[] | undefined {

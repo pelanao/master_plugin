@@ -211,3 +211,7 @@ export async function requestUrl(req?: { url: string; method?: string }): Promis
 		text: req.method === 'HEAD' ? '' : page.html,
 	};
 }
+export class SearchComponent {}
+export function prepareSimpleSearch(): () => null {
+	return () => null;
+}
