@@ -2,7 +2,7 @@ import type { SettingDefinitionItem } from 'obsidian';
 import { describeRange, NumberRange, setUpNumberInput } from '../../ui/number-input';
 import { settingRow } from '../../ui/setting-definitions';
 
-const TITLE_LENGTH_RANGE: NumberRange = { min: 1, max: 99, decimals: 0, digits: 2 };
+const TITLE_LENGTH_RANGE: NumberRange = { min: 1, max: 1000, decimals: 0, digits: 4 };
 
 export interface FetchLinkTitleSettings {
 	/** Fetch titles when pasting a link with the normal paste. */
@@ -27,7 +27,7 @@ export const DEFAULT_FETCH_LINK_TITLE_SETTINGS: FetchLinkTitleSettings = {
 	enhanceDrop: true,
 	preserveSelectionAsTitle: false,
 	limitTitleLength: false,
-	maxTitleLength: 50,
+	maxTitleLength: 100,
 	useBrowser: true,
 };
 

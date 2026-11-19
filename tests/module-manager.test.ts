@@ -29,7 +29,7 @@ describe('loading', () => {
 		);
 		assert.deepEqual(
 			[load({ maxTitleLength: 0 }).limitTitleLength, load({ maxTitleLength: 0 }).maxTitleLength],
-			[false, 50],
+			[false, 100],
 			'0 meant no limit',
 		);
 		assert.equal(load({ limitTitleLength: false, maxTitleLength: 30 }).limitTitleLength, false);
