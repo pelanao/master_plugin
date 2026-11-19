@@ -182,14 +182,14 @@ function lineEdits(
 		if (options.leadingSpaces && wanted !== indent) {
 			edits.push(
 				...(wanted === tabsOnly
-					? indentSpaceEdits(line, lineStart)
+					? indentSpaceEdits(indent, lineStart)
 					: [{ from: lineStart, to: lineStart + indent.length, text: wanted }]),
 			);
 		}
 	} else {
 		// Text at the left edge (a paragraph, a heading) ends any list.
 		if (indent === '') lists.reset();
-		if (options.leadingSpaces) edits.push(...indentSpaceEdits(line, lineStart));
+		if (options.leadingSpaces) edits.push(...indentSpaceEdits(indent, lineStart));
 	}
 
 	if (options.multipleSpaces || options.multipleTabs) {
@@ -246,17 +246,14 @@ function indentWidth(indent: string, tabSize: number): number {
 }
 
 /**
- * Remove every run of spaces in the line's indentation, keeping its tabs:
+ * Remove every run of spaces in `indent`, keeping its tabs:
  * `\t  text` becomes `\ttext`, ` \t text` becomes `\ttext`.
  */
-function indentSpaceEdits(line: string, lineStart: number): TrimEdit[] {
-	const indent = /^[ \t]*/.exec(line)?.[0] ?? '';
-	const edits: TrimEdit[] = [];
-	for (const match of indent.matchAll(/ +/g)) {
+function indentSpaceEdits(indent: string, lineStart: number): TrimEdit[] {
+	return [...indent.matchAll(/ +/g)].map((match) => {
 		const from = lineStart + match.index;
-		edits.push({ from, to: from + match[0].length, text: '' });
-	}
-	return edits;
+		return { from, to: from + match[0].length, text: '' };
+	});
 }
 
 /**
