@@ -43,6 +43,7 @@ export class Notice {
 }
 
 export class Setting {}
+export class MarkdownView {}
 export class PluginSettingTab {}
 export function setIcon(): void {}
 export function setTooltip(): void {}

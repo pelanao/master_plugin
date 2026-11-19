@@ -1,4 +1,4 @@
-import { App, Command, Component } from 'obsidian';
+import { App, Command, Component, Hotkey } from 'obsidian';
 import type MasterPlugin from '../main';
 import {
 	Added,
@@ -58,31 +58,47 @@ export abstract class FeatureModule<
 	}
 
 	/**
-	 * Add a command that is removed again when the module turns off.
-	 * The ID is prefixed with the module ID, so it only needs to be unique
-	 * within this module.
+	 * Optional: the commands this module adds while it runs. IDs only need
+	 * to be unique within the module; they're prefixed with the module ID.
+	 * Declared here rather than added in `onload`, so the settings pages
+	 * can list them and their hotkeys while the module is off.
 	 */
-	protected addCommand(command: Command): Command {
-		const added = this.keep(
-			addCommand(this.plugin, {
-				...command,
-				id: `${this.id}-${command.id}`,
-			}),
-		);
-		this.addedCommands.set(added.id, added);
-		return added;
-	}
+	protected defineCommands?(): Command[];
 
 	/**
-	 * Commands this module has added since Obsidian started, with their
-	 * full IDs and names. Kept while the module is off, for listing them
-	 * on its settings page; empty if it hasn't been on yet.
+	 * Full IDs of commands from Obsidian or elsewhere whose hotkeys matter
+	 * to this module (for example Obsidian's save command). Their hotkeys
+	 * are listed with the module's own.
 	 */
-	get commands(): Command[] {
-		return [...this.addedCommands.values()];
+	readonly relatedCommandIds: readonly string[] = [];
+
+	/**
+	 * Add the commands from `defineCommands`. Called by the module manager
+	 * each time the module starts; they're removed when it stops.
+	 */
+	addOwnCommands(): void {
+		for (const command of this.defineCommands?.() ?? []) {
+			this.keep(
+				addCommand(this.plugin, { ...command, id: `${this.id}-${command.id}` }),
+			);
+		}
 	}
 
-	private readonly addedCommands = new Map<string, Command>();
+	/** Commands whose hotkeys this module's settings show: its own, then related ones. */
+	hotkeyCommands(): HotkeyCommand[] {
+		const own = (this.defineCommands?.() ?? []).map((command) => ({
+			id: `${this.plugin.manifest.id}:${this.id}-${command.id}`,
+			name: command.name,
+			searchName: `${this.plugin.manifest.name}: ${command.name}`,
+			defaultHotkeys: command.hotkeys,
+		}));
+		const registered = (this.app as App & AppCommands).commands?.commands;
+		const related = this.relatedCommandIds.map((id) => {
+			const name = registered?.[id]?.name ?? id;
+			return { id, name, searchName: name, related: true };
+		});
+		return [...own, ...related];
+	}
 
 	/** Add a ribbon icon that is removed again when the module turns off. */
 	protected addRibbonIcon(
@@ -103,6 +119,27 @@ export abstract class FeatureModule<
 		this.register(() => added.remove());
 		return added.value;
 	}
+}
+
+/** A command as the settings pages list it. */
+export interface HotkeyCommand {
+	/** Full command ID, as Obsidian's hotkey manager knows it. */
+	id: string;
+	/** Name shown in the list. */
+	name: string;
+	/** Text to search for on Obsidian's Hotkeys page. */
+	searchName: string;
+	/** Not one of this plugin's commands (for example Obsidian's save). */
+	related?: boolean;
+	/**
+	 * Default hotkeys, for while the command isn't registered (Obsidian
+	 * only knows a command's defaults while it's registered).
+	 */
+	defaultHotkeys?: Hotkey[];
+}
+
+interface AppCommands {
+	commands?: { commands?: Record<string, Command | undefined> };
 }
 
 export type FeatureModuleClass = new (plugin: MasterPlugin) => FeatureModule<

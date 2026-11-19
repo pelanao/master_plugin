@@ -94,6 +94,8 @@ export class CommandHotkeys {
 	private readonly scope = new Scope();
 	/** Command waiting for a key press, if any. */
 	private customizing: string | null = null;
+	/** Defaults to use for commands Obsidian doesn't know right now. */
+	private readonly fallbackDefaults = new Map<string, Hotkey[]>();
 
 	/** `onChange` redraws the page after any hotkey change. */
 	constructor(
@@ -111,7 +113,7 @@ export class CommandHotkeys {
 			if (hotkey) {
 				const hotkeys = (
 					manager.getHotkeys(id) ??
-					manager.getDefaultHotkeys(id) ??
+					this.defaultsOf(id) ??
 					[]
 				).slice();
 				const text = formatHotkey(hotkey);
@@ -140,13 +142,19 @@ export class CommandHotkeys {
 		return this.manager !== null;
 	}
 
-	/** Add the hotkey controls for `commandId` to a setting's control area. */
-	render(controlEl: HTMLElement, commandId: string): void {
+	/**
+	 * Add the hotkey controls for `commandId` to a setting's control area.
+	 * `fallbackDefaults` are its default hotkeys for while it isn't
+	 * registered (a feature that's off), since Obsidian then doesn't know
+	 * them. Custom hotkeys are saved by command ID, registered or not.
+	 */
+	render(controlEl: HTMLElement, commandId: string, fallbackDefaults?: Hotkey[]): void {
 		const manager = this.manager;
 		if (!manager) return;
 
+		if (fallbackDefaults) this.fallbackDefaults.set(commandId, fallbackDefaults);
 		const custom = manager.getHotkeys(commandId);
-		const defaults = manager.getDefaultHotkeys(commandId);
+		const defaults = this.defaultsOf(commandId);
 		const keysEl = controlEl.createDiv('setting-command-hotkeys');
 
 		const shown = custom ?? defaults ?? [];
@@ -198,6 +206,13 @@ export class CommandHotkeys {
 		if (this.customizing === null) return;
 		this.customizing = null;
 		this.app.keymap.popScope(this.scope);
+	}
+
+	private defaultsOf(commandId: string): Hotkey[] | undefined {
+		return (
+			this.manager?.getDefaultHotkeys(commandId) ??
+			this.fallbackDefaults.get(commandId)
+		);
 	}
 
 	private start(commandId: string): void {

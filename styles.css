@@ -58,3 +58,8 @@
 	.vertical-tab-header-group:has(> [data-section='core-plugins']) {
 	order: 2;
 }
+
+/* Short number fields in feature settings (for example, line counts). */
+.master-plugin-number-input {
+	width: 5em;
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { fakePlugin, savedWith } from './support/fakes';
+import { fakeApp, fakePlugin, savedWith } from './support/fakes';
 
 describe('loading', () => {
 	test('merges saved settings over the module\'s defaults', () => {
@@ -82,11 +82,33 @@ describe('module cleanup', () => {
 		assert.equal(p.fake.commands.size, 0);
 	});
 
-	test('the module remembers its commands while off, for its settings page', async () => {
-		const p = fakePlugin(savedWith(true));
+	test('commands and their default hotkeys are listed even if the module never ran', () => {
+		const p = fakePlugin(savedWith(false));
 		const mod = p.modules.all[0];
-		await p.modules.setEnabled(mod, false);
-		const names = mod.commands.map((c: { name: string }) => c.name);
-		assert.ok(names.includes('Master Plugin: Paste web address with title'), names.join());
+		const commands = mod.hotkeyCommands();
+		const plain = commands.find((c: { id: string }) => c.id === 'master_plugin:fetch-link-title-plain-paste');
+		assert.ok(plain, JSON.stringify(commands));
+		assert.equal(plain.name, 'Paste without fetching title');
+		assert.equal(plain.searchName, 'Master Plugin: Paste without fetching title');
+		assert.deepEqual(plain.defaultHotkeys, [{ modifiers: ['Mod', 'Shift'], key: 'v' }]);
+		assert.equal(p.fake.commands.size, 0, 'nothing registered while off');
+	});
+
+	test('listed IDs match the registered ones', async () => {
+		const p = fakePlugin(savedWith(true));
+		const listed = p.modules.all[0].hotkeyCommands().map((c: { id: string }) => c.id).sort();
+		assert.deepEqual(listed, [...p.fake.commands.keys()].sort());
+	});
+
+	test('related commands use their name from Obsidian', () => {
+		const fake = fakeApp();
+		(fake.app.commands as Record<string, unknown>).commands = {
+			'editor:save-file': { id: 'editor:save-file', name: 'Save current file' },
+		};
+		const p = fakePlugin({ enabled: true, modules: {} }, fake);
+		const trim = p.modules.all.find((m: { id: string }) => m.id === 'trim-whitespace');
+		assert.deepEqual(trim.hotkeyCommands(), [
+			{ id: 'editor:save-file', name: 'Save current file', searchName: 'Save current file', related: true },
+		]);
 	});
 });
