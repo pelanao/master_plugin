@@ -1,4 +1,4 @@
-import { Setting } from 'obsidian';
+import { Setting, setTooltip } from 'obsidian';
 import type { TrimOptions } from './trim';
 
 export interface TrimWhitespaceSettings extends TrimOptions {
@@ -48,15 +48,13 @@ export function renderTrimWhitespaceSettings(
 				}),
 			);
 
-	toggle(
-		'Trim while typing',
-		'Also trim the note a short while after you stop typing, not only when you save. Whitespace next to the cursor is left alone.',
-		'autoTrim',
-	);
 	new Setting(containerEl)
-		.setName('Delay before trimming')
-		.setDesc('Seconds to wait after your last edit. Used with trim while typing.')
+		.setName('Trim while typing')
+		.setDesc(
+			"Also trim the note this many seconds after you stop typing, not only when you save. Whitespace right where you're typing is left alone.",
+		)
 		.addText((text) => {
+			setTooltip(text.inputEl, 'Seconds after your last edit');
 			text.inputEl.type = 'number';
 			text.inputEl.min = '0.5';
 			text.inputEl.step = '0.5';
@@ -67,7 +65,13 @@ export function renderTrimWhitespaceSettings(
 				settings.autoTrimDelay = seconds;
 				await save();
 			});
-		});
+		})
+		.addToggle((t) =>
+			t.setValue(settings.autoTrim).onChange(async (value) => {
+				settings.autoTrim = value;
+				await save();
+			}),
+		);
 
 	toggle(
 		'Preserve code blocks',
