@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { trimEditor } from '../src/modules/trim-whitespace';
-import { AutoTrimmer, withoutEditsAtCursors } from '../src/modules/trim-whitespace/auto-trim';
-import { DEFAULT_TRIM_WHITESPACE_SETTINGS } from '../src/modules/trim-whitespace/settings';
+import { AutoTrimmer, MIN_DELAY_MS, withoutEditsAtCursors } from '../src/modules/trim-whitespace/auto-trim';
+import { DEFAULT_TRIM_WHITESPACE_SETTINGS, parseSeconds } from '../src/modules/trim-whitespace/settings';
 import { applyTrimEdits, findTrimEdits } from '../src/modules/trim-whitespace/trim';
 
 const defaults = DEFAULT_TRIM_WHITESPACE_SETTINGS;
@@ -147,5 +147,29 @@ describe('editor while typing', () => {
 		assert.deepEqual(calls, [
 			{ changes: [{ from: { line: 0, ch: 1 }, to: { line: 0, ch: 3 }, text: '' }] },
 		]);
+	});
+});
+
+describe('delay box', () => {
+	test('takes seconds with a dot or a comma, including 0', () => {
+		assert.equal(parseSeconds('0'), 0);
+		assert.equal(parseSeconds('0.5'), 0.5);
+		assert.equal(parseSeconds('0,5'), 0.5);
+		assert.equal(parseSeconds(' 3 '), 3);
+		assert.equal(parseSeconds('.5'), 0.5);
+		assert.equal(parseSeconds('2.'), 2);
+	});
+
+	test('refuses what is not a number of seconds', () => {
+		for (const value of ['', ' ', '-1', 'abc', '1.2.3', '1e3', '1,5,0']) {
+			assert.equal(parseSeconds(value), null, value);
+		}
+	});
+
+	test('a delay of 0 still waits a moment', () => {
+		const timers = manualTimers();
+		const trimmer = new AutoTrimmer<string>(() => {}, () => 0, timers);
+		trimmer.changed('a', () => true);
+		assert.equal([...timers.waiting.values()][0]?.ms, MIN_DELAY_MS);
 	});
 });

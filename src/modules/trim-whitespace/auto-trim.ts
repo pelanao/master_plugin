@@ -32,6 +32,9 @@ function whitespaceAround(text: string, offset: number): [number, number] {
 	return [from, to];
 }
 
+/** Shortest wait, so a delay of 0 doesn't trim on every key press. */
+export const MIN_DELAY_MS = 200;
+
 interface Timers {
 	set(callback: () => void, ms: number): number;
 	clear(id: number): void;
@@ -67,7 +70,7 @@ export class AutoTrimmer<E> {
 		if (this.trimming) return;
 		this.pending.set(editor, stillValid);
 		if (this.timer !== null) this.timers.clear(this.timer);
-		this.timer = this.timers.set(() => this.run(), this.delayMs());
+		this.timer = this.timers.set(() => this.run(), Math.max(MIN_DELAY_MS, this.delayMs()));
 	}
 
 	/** Forget pending trims (the module turned off). */

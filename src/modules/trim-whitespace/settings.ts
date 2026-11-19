@@ -51,19 +51,25 @@ export function renderTrimWhitespaceSettings(
 	new Setting(containerEl)
 		.setName('Trim while typing')
 		.setDesc(
-			"Also trim the note this many seconds after you stop typing, not only when you save. Whitespace right where you're typing is left alone.",
+			"Also trim the note this many seconds after you stop typing, not only when you save. Use 0 to trim as soon as you pause. Whitespace right where you're typing is left alone.",
 		)
 		.addText((text) => {
-			setTooltip(text.inputEl, 'Seconds after your last edit');
-			text.inputEl.type = 'number';
-			text.inputEl.min = '0.5';
-			text.inputEl.step = '0.5';
-			text.inputEl.addClass('master-plugin-number-input');
+			const input = text.inputEl;
+			setTooltip(input, 'Seconds after your last edit');
+			input.inputMode = 'decimal';
+			input.addClass('master-plugin-number-input');
 			text.setValue(String(settings.autoTrimDelay)).onChange(async (value) => {
-				const seconds = Number(value);
-				if (value.trim() === '' || !Number.isFinite(seconds) || seconds < 0.5) return;
+				const seconds = parseSeconds(value);
+				input.toggleClass('master-plugin-invalid', seconds === null);
+				if (seconds === null) return;
 				settings.autoTrimDelay = seconds;
 				await save();
+			});
+			// Leaving the box with something unusable in it shows the saved value again.
+			input.addEventListener('blur', () => {
+				if (parseSeconds(input.value) !== null) return;
+				text.setValue(String(settings.autoTrimDelay));
+				input.removeClass('master-plugin-invalid');
 			});
 		})
 		.addToggle((t) =>
@@ -134,4 +140,12 @@ export function renderTrimWhitespaceSettings(
 		'Turn runs of blank lines into one blank line.',
 		'multipleLines',
 	);
+}
+
+/** Seconds typed in a box, with a dot or a comma: 0 or more, or null if unusable. */
+export function parseSeconds(value: string): number | null {
+	const trimmed = value.trim().replace(',', '.');
+	if (!/^\d*\.?\d+$|^\d+\.$/.test(trimmed)) return null;
+	const seconds = Number(trimmed);
+	return Number.isFinite(seconds) ? seconds : null;
 }

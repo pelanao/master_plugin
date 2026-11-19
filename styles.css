@@ -63,3 +63,8 @@
 .master-plugin-number-input {
 	width: 5em;
 }
+
+/* A number box holding something that can't be used (not saved yet). */
+.master-plugin-number-input.master-plugin-invalid {
+	border-color: var(--text-error);
+}
