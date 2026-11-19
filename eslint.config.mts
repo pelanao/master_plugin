@@ -8,6 +8,8 @@ export default defineConfig(
 		'dist',
 		'esbuild.config.mjs',
 		'version-bump.mjs',
+		'export-plugin.mjs',
+		'export',
 		'versions.json',
 		'main.js',
 		'package.json',
