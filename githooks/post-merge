@@ -1,0 +1,12 @@
+#!/bin/sh
+# After a merge into main, export the plugin (npm run export, see
+# export-plugin.mjs). Merges into other branches are left alone. The
+# merge itself is already done; a failed export doesn't undo it.
+
+[ "$(git branch --show-current)" = "main" ] || exit 0
+
+echo "Merged into main: exporting the plugin (npm run export)..."
+if ! npm run export; then
+	echo "The merge is done, but the export failed. Fix the problem above, then run: npm run export"
+fi
+exit 0
