@@ -56,6 +56,13 @@ const FENCE = /^[ \t]*(?:>[ \t]*)*(?:(?:[-+*]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$
 const LIST_ITEM = /^(?:[-+*]|\d+[.)])(?:[ \t]|$)/;
 
 /**
+ * A list item with nothing written yet (`- `, `1. `, `- [ ] `, also in a
+ * quote). Its trailing whitespace starts with the one character after the
+ * marker, which is kept: without it, `-` is no longer a list item.
+ */
+const EMPTY_LIST_ITEM = /^[ \t]*(?:>[ \t]*)*(?:[-+*]|\d+[.)])(?:[ \t]+\[.\])?(?=[ \t]+$)/;
+
+/**
  * What a line is, which decides the rules that apply to it:
  * - `code`: inside a fenced code block, left alone;
  * - `protected`: a fence line or YAML frontmatter (properties), where
@@ -147,9 +154,15 @@ function trailingRun(spaces: boolean, tabs: boolean): RegExp | null {
 }
 
 function trailingEdit(line: string, lineStart: number, trailing: RegExp): TrimEdit | null {
-	const kept = line.replace(trailing, '');
-	if (kept.length === line.length) return null;
-	return { from: lineStart + kept.length, to: lineStart + line.length, text: '' };
+	const keptLength = Math.max(line.replace(trailing, '').length, emptyItemLength(line));
+	if (keptLength === line.length) return null;
+	return { from: lineStart + keptLength, to: lineStart + line.length, text: '' };
+}
+
+/** For an empty list item, its length up to and with the space after the marker; else 0. */
+function emptyItemLength(line: string): number {
+	const marker = EMPTY_LIST_ITEM.exec(line)?.[0];
+	return marker === undefined ? 0 : marker.length + 1;
 }
 
 /** Edits for a line with visible text: start, middle, then end. */
@@ -359,9 +372,16 @@ function nextFenceState(fence: Fence | null, line: string): Fence | null {
  * `keep` line breaks, dropping the edits that fall in that stretch.
  */
 function withEndTrimmed(text: string, edits: TrimEdit[], keep: number): TrimEdit[] {
-	const contentEnd = text.trimEnd().length;
+	let contentEnd = text.trimEnd().length;
 	// An empty or all-blank note is left as it is.
 	if (contentEnd === 0) return edits;
+	// A last line that is an empty list item keeps the space after its marker.
+	const lastStart = text.lastIndexOf('\n', contentEnd - 1) + 1;
+	const lastEnd = text.indexOf('\n', contentEnd);
+	contentEnd = Math.max(
+		contentEnd,
+		lastStart + emptyItemLength(text.slice(lastStart, lastEnd === -1 ? undefined : lastEnd)),
+	);
 
 	const wanted = '\n'.repeat(Math.max(0, Math.floor(keep)));
 	if (text.slice(contentEnd) === wanted) return edits;

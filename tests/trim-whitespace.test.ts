@@ -125,6 +125,14 @@ describe('start of lines', () => {
 		assert.equal(trim('- x\ntext\n  - a', on), '- x\ntext\n  - a', 'a paragraph ends the list');
 	});
 
+	test('an empty list item keeps the space after its marker', () => {
+		assert.equal(trim('a\n- \nb'), 'a\n- \nb');
+		assert.equal(trim('a\n-  \t\n1. \n- [ ]  \n> - \nb'), 'a\n- \n1. \n- [ ] \n> - \nb');
+		assert.equal(trim('a\n- \n\n'), 'a\n- ', 'also at the end of the note');
+		assert.equal(trim('a\n- ', { trailingLinesToKeep: 1 }), 'a\n- \n');
+		assert.equal(trim('a\n-', {}), 'a\n-', 'nothing is added');
+	});
+
 	test('a dash that is not a list marker is not kept', () => {
 		assert.equal(trim('  -word', on), '-word');
 	});
