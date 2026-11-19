@@ -31,8 +31,8 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 	preserveCodeBlocks: true,
 };
 
-const DELAY_RANGE: NumberRange = { min: 0, max: 5 };
-const LINES_RANGE: NumberRange = { min: 0, max: 99, integer: true };
+const DELAY_RANGE: NumberRange = { min: 0, max: 5, decimals: 1, digits: 2 };
+const LINES_RANGE: NumberRange = { min: 0, max: 99, decimals: 0, digits: 2 };
 
 type Settings = TrimWhitespaceSettings;
 type KeyOf<V> = { [K in keyof Settings]: Settings[K] extends V ? K : never }[keyof Settings];

@@ -46,7 +46,8 @@ behaviour; `npm test` passes before and after.
 
 No hidden behaviour: what a setting does must be exactly what its name and
 description say (no silent minimums, clamps or fallbacks). Number inputs
-state their allowed range (at most 2 digits, 1 decimal), stay `type="number"`, and
+state their allowed range (each range sets how many decimals and
+digits its box takes, digits just enough for its max), stay `type="number"`, and
 mark input outside it as invalid while typing; leaving the box sets a
 value past a limit to that limit, as the description states. Use `setUpNumberInput`
 (`src/ui/number-input.ts`); `tests/settings-rule.test.ts` checks every
