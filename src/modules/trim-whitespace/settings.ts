@@ -1,10 +1,17 @@
 import { Setting } from 'obsidian';
 import type { TrimOptions } from './trim';
 
-export type TrimWhitespaceSettings = TrimOptions;
+export interface TrimWhitespaceSettings extends TrimOptions {
+	/** Also trim a short while after the last edit, not only on save. */
+	autoTrim: boolean;
+	/** Seconds to wait after the last edit before trimming. */
+	autoTrimDelay: number;
+}
 
-/** Same defaults as the Trim Whitespace plugin. */
+/** Same defaults as the Trim Whitespace plugin, except trimming while typing is off. */
 export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
+	autoTrim: false,
+	autoTrimDelay: 2.5,
 	trailingSpaces: true,
 	trailingTabs: true,
 	trailingLines: true,
@@ -40,6 +47,27 @@ export function renderTrimWhitespaceSettings(
 					await save();
 				}),
 			);
+
+	toggle(
+		'Trim while typing',
+		'Also trim the note a short while after you stop typing, not only when you save. Whitespace next to the cursor is left alone.',
+		'autoTrim',
+	);
+	new Setting(containerEl)
+		.setName('Delay before trimming')
+		.setDesc('Seconds to wait after your last edit. Used with trim while typing.')
+		.addText((text) => {
+			text.inputEl.type = 'number';
+			text.inputEl.min = '0.5';
+			text.inputEl.step = '0.5';
+			text.inputEl.addClass('master-plugin-number-input');
+			text.setValue(String(settings.autoTrimDelay)).onChange(async (value) => {
+				const seconds = Number(value);
+				if (value.trim() === '' || !Number.isFinite(seconds) || seconds < 0.5) return;
+				settings.autoTrimDelay = seconds;
+				await save();
+			});
+		});
 
 	toggle(
 		'Preserve code blocks',
