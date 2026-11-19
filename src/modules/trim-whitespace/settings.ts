@@ -1,10 +1,18 @@
 import { Setting } from 'obsidian';
+import { describeRange, NumberRange, setUpNumberInput } from '../../ui/number-input';
 import type { TrimOptions } from './trim';
 
-export type TrimWhitespaceSettings = TrimOptions;
+export interface TrimWhitespaceSettings extends TrimOptions {
+	/** Also trim a short while after the last edit, not only on save. */
+	autoTrim: boolean;
+	/** Seconds to wait after the last edit before trimming. */
+	autoTrimDelay: number;
+}
 
-/** Same defaults as the Trim Whitespace plugin. */
+/** Same defaults as the Trim Whitespace plugin, except trimming while typing is off. */
 export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
+	autoTrim: false,
+	autoTrimDelay: 2.5,
 	trailingSpaces: true,
 	trailingTabs: true,
 	trailingLines: true,
@@ -16,6 +24,9 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 	multipleLines: false,
 	preserveCodeBlocks: true,
 };
+
+const DELAY_RANGE: NumberRange = { min: 0, max: 5 };
+const LINES_RANGE: NumberRange = { min: 0, integer: true };
 
 type ToggleKey = {
 	[K in keyof TrimWhitespaceSettings]: TrimWhitespaceSettings[K] extends boolean
@@ -41,6 +52,24 @@ export function renderTrimWhitespaceSettings(
 				}),
 			);
 
+	new Setting(containerEl)
+		.setName('Trim while typing')
+		.setDesc(
+			`Also trim the note this many seconds after you stop typing, not only when you save. 0 trims right after each change. Whitespace at the cursor and anything selected are left alone. ${describeRange(DELAY_RANGE)}`,
+		)
+		.addText((text) =>
+			setUpNumberInput(text, DELAY_RANGE, () => settings.autoTrimDelay, async (value) => {
+				settings.autoTrimDelay = value;
+				await save();
+			}),
+		)
+		.addToggle((t) =>
+			t.setValue(settings.autoTrim).onChange(async (value) => {
+				settings.autoTrim = value;
+				await save();
+			}),
+		);
+
 	toggle(
 		'Preserve code blocks',
 		'Leave lines inside fenced code blocks untouched. Properties (frontmatter) and fence lines only lose trailing whitespace.',
@@ -61,18 +90,15 @@ export function renderTrimWhitespaceSettings(
 	);
 	new Setting(containerEl)
 		.setName('Line breaks to keep at the end')
-		.setDesc('Used with trim trailing lines. Use 1 to end every note with a single line break.')
-		.addText((text) => {
-			text.inputEl.type = 'number';
-			text.inputEl.min = '0';
-			text.inputEl.addClass('master-plugin-number-input');
-			text.setValue(String(settings.trailingLinesToKeep)).onChange(async (value) => {
-				const count = Number(value);
-				if (value.trim() === '' || !Number.isInteger(count) || count < 0) return;
-				settings.trailingLinesToKeep = count;
+		.setDesc(
+			`Used with trim trailing lines. Use 1 to end every note with a single line break. ${describeRange(LINES_RANGE)}`,
+		)
+		.addText((text) =>
+			setUpNumberInput(text, LINES_RANGE, () => settings.trailingLinesToKeep, async (value) => {
+				settings.trailingLinesToKeep = value;
 				await save();
-			});
-		});
+			}),
+		);
 
 	heading('Start of lines');
 	toggle(
@@ -103,3 +129,4 @@ export function renderTrimWhitespaceSettings(
 		'multipleLines',
 	);
 }
+

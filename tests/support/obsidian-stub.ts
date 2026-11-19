@@ -42,7 +42,128 @@ export class Notice {
 	}
 }
 
-export class Setting {}
+/**
+ * An input box. Events are run by hand with `dispatch`. As a number
+ * field it behaves like the browser's: text that isn't a plain number
+ * reads as '' with `validity.badInput` set.
+ */
+export class FakeInput {
+	value = '';
+	type = 'text';
+	min = '';
+	max = '';
+	step = '';
+	inputMode = '';
+	readonly classes = new Set<string>();
+	readonly attributes: Record<string, string> = {};
+	readonly validity = { badInput: false };
+	private readonly listeners: Record<string, ((evt: unknown) => void)[]> = {};
+
+	addEventListener(type: string, listener: (evt: unknown) => void): void {
+		(this.listeners[type] ??= []).push(listener);
+	}
+	dispatch(type: string, evt: object = {}): void {
+		for (const listener of this.listeners[type] ?? []) listener(evt);
+	}
+	addClass(cls: string): void {
+		this.classes.add(cls);
+	}
+	removeClass(cls: string): void {
+		this.classes.delete(cls);
+	}
+	toggleClass(cls: string, on: boolean): void {
+		if (on) this.classes.add(cls);
+		else this.classes.delete(cls);
+	}
+	setAttribute(name: string, value: string): void {
+		this.attributes[name] = value;
+	}
+
+	/** Type `text` over the box's contents, as a user would. Returns false if the box refused it. */
+	typeIn(text: string): boolean {
+		let refused = false;
+		this.dispatch('beforeinput', { data: text, preventDefault: () => (refused = true) });
+		if (refused) return false;
+		this.setTyped(text);
+		this.dispatch('input');
+		return true;
+	}
+
+	/** Put `text` in the box without the typing checks (like pasting past them). */
+	force(text: string): void {
+		this.setTyped(text);
+		this.dispatch('input');
+	}
+
+	private setTyped(text: string): void {
+		const readable = this.type !== 'number' || /^-?(\d+\.?\d*|\.\d+)$/.test(text) || text === '';
+		this.validity.badInput = !readable;
+		this.value = readable ? text : '';
+	}
+}
+
+export class TextComponent {
+	inputEl = new FakeInput();
+	changed: ((value: string) => unknown) | null = null;
+	setValue(value: string): this {
+		this.inputEl.value = value;
+		return this;
+	}
+	setPlaceholder(): this {
+		return this;
+	}
+	onChange(callback: (value: string) => unknown): this {
+		this.changed = callback;
+		return this;
+	}
+}
+
+export class ToggleComponent {
+	value = false;
+	setValue(value: boolean): this {
+		this.value = value;
+		return this;
+	}
+	onChange(): this {
+		return this;
+	}
+}
+
+/** Records each setting drawn: its name, description and controls. */
+export class Setting {
+	static drawn: Setting[] = [];
+	name = '';
+	desc = '';
+	readonly texts: TextComponent[] = [];
+	constructor(public containerEl: unknown) {
+		Setting.drawn.push(this);
+	}
+	setName(name: string): this {
+		this.name = name;
+		return this;
+	}
+	setDesc(desc: string): this {
+		this.desc = desc;
+		return this;
+	}
+	setHeading(): this {
+		return this;
+	}
+	addText(build: (text: TextComponent) => unknown): this {
+		const text = new TextComponent();
+		this.texts.push(text);
+		build(text);
+		return this;
+	}
+	addTextArea(build: (text: TextComponent) => unknown): this {
+		build(new TextComponent());
+		return this;
+	}
+	addToggle(build: (toggle: ToggleComponent) => unknown): this {
+		build(new ToggleComponent());
+		return this;
+	}
+}
 export class MarkdownView {}
 export class PluginSettingTab {}
 export function setIcon(): void {}
@@ -89,4 +210,8 @@ export async function requestUrl(req?: { url: string; method?: string }): Promis
 		headers: { 'Content-Type': page.type },
 		text: req.method === 'HEAD' ? '' : page.html,
 	};
+}
+export class SearchComponent {}
+export function prepareSimpleSearch(): () => null {
+	return () => null;
 }

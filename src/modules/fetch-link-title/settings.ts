@@ -1,4 +1,7 @@
 import { Setting } from 'obsidian';
+import { describeRange, NumberRange, setUpNumberInput } from '../../ui/number-input';
+
+const TITLE_LENGTH_RANGE: NumberRange = { min: 0, integer: true };
 
 export interface FetchLinkTitleSettings {
 	/** Fetch titles when pasting a link with the normal paste. */
@@ -67,16 +70,14 @@ export function renderFetchLinkTitleSettings(
 
 	new Setting(containerEl)
 		.setName('Maximum title length')
-		.setDesc('Longer titles are cut short. Set to 0 for no limit.')
+		.setDesc(
+			`Longer titles are cut to this many characters, followed by "...". 0 means no limit. ${describeRange(TITLE_LENGTH_RANGE)}`,
+		)
 		.addText((text) =>
-			text
-				.setValue(String(settings.maxTitleLength))
-				.onChange(async (value) => {
-					const length = Number(value);
-					settings.maxTitleLength =
-						Number.isInteger(length) && length > 0 ? length : 0;
-					await save();
-				}),
+			setUpNumberInput(text, TITLE_LENGTH_RANGE, () => settings.maxTitleLength, async (value) => {
+				settings.maxTitleLength = value;
+				await save();
+			}),
 		);
 
 	new Setting(containerEl)

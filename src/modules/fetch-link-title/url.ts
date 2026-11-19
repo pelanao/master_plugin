@@ -99,9 +99,9 @@ export function cleanTitle(title: string): string {
 	return title.replace(/\s+/g, ' ').trim();
 }
 
-/** Cut a title to `max` characters plus "...". 0 means no limit. */
+/** Cut a title longer than `max` characters to `max` characters plus "...". 0 means no limit. */
 export function shortenTitle(title: string, max: number): string {
-	if (max <= 0 || title.length < max + 3) return title;
+	if (max <= 0 || title.length <= max) return title;
 	return `${title.slice(0, max)}...`;
 }
 

@@ -63,3 +63,16 @@
 .master-plugin-number-input {
 	width: 5em;
 }
+
+/* A number box holding something that can't be used (not saved yet). */
+.master-plugin-number-input.master-plugin-invalid {
+	border-color: var(--text-error);
+}
+
+/*
+ * Space under a hotkey list, sized by the code so filtering the list
+ * doesn't scroll the page (see fillBelow in src/ui/hotkey-list.ts).
+ */
+.master-plugin-scroll-spacer {
+	height: var(--master-plugin-spacer-height, 0px);
+}
