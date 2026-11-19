@@ -13,9 +13,13 @@ go in `KNOWN_ISSUES.md` and are not fixed unless the user asks.
 
 ## Branching: GitHub Flow with tagged releases
 
-- `main` is always deployable to the notes vault. Never commit to `main`.
-- All work on a branch from `main`: `feature/<name>` or `fix/<name>`. One
-  purpose per branch; unrelated work gets its own branch.
+- `main` is always deployable to the notes vault. Never commit code to
+  `main`; docs-only changes (`CLAUDE.md`, `KNOWN_ISSUES.md`) may go
+  straight to `main` when the user asks.
+- All code work on a branch from `main`: `feature/<name>` or `fix/<name>`.
+  One purpose per branch.
+- At most one open branch at a time: merge or drop it before starting the
+  next. Note other ideas in `KNOWN_ISSUES.md` instead of branching.
 - Merge into `main` only when the user asks, and only if `npm test`,
   `npm run lint` and `npm run build` pass, the user has tried it in the dev
   vault, new features are off by default, and older saved settings load.
