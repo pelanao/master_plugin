@@ -1,6 +1,34 @@
 @AGENTS.md
 
 Claude can write useful instructions in this module, but not in the default AGENTS.md
+The instructions should be exteremely concise so as to have the corrrect result with minimal writing.
+
+The objective is to replicate the desired core functionality of existing plugins with own code, such that there are no dwependencies, and much of the code is trimmed down and refactored.
+
+
+## Branching: GitHub Flow with tagged releases
+
+- `main` is always deployable to the notes vault. Never commit to `main`.
+- All work on a branch from `main`: `feature/<name>` or `fix/<name>`. One
+  purpose per branch; unrelated work gets its own branch.
+- Merge into `main` only when the user asks, and only if `npm test`,
+  `npm run lint` and `npm run build` pass, the user has tried it in the dev
+  vault, new features are off by default, and older saved settings load.
+- Release = bump `manifest.json`/`versions.json`, tag `main` (`x.y.z`, no
+  `v`). Only tagged `main` goes to the notes vault, and never `data.json`.
+- To test unfinished branches together, merge them into a throwaway branch;
+  never into `main`.
+- Merging, tagging, renaming, deleting or pushing branches: only when the
+  user asks.
+
+## Behaviour must match what's shown
+
+No hidden behaviour: what a setting does must be exactly what its name and
+description say (no silent minimums, clamps or fallbacks). Number inputs
+state their allowed range, stay `type="number"`, and mark input outside it
+as invalid instead of silently ignoring it. Use `setUpNumberInput`
+(`src/ui/number-input.ts`); `tests/settings-rule.test.ts` checks every
+number setting on the settings pages against this rule.
 
 ## Settings UI: avoiding layout bugs
 
@@ -24,6 +52,14 @@ affected elements and redraw only those, the way Obsidian's Hotkeys page
 does (`redrawHotkeys` in `src/ui/module-setting-tab.ts`). When a full
 redraw is unavoidable (a switch that changes what's shown), wrap it in
 `keepScroll(containerEl, () => this.display())` from `src/ui/keep-scroll.ts`.
+
+**Watch for pages being replaced, not just redrawn.** Anything that
+unloads and reloads the plugin (the **Reload** button) or removes and
+re-adds a settings tab creates new pages that start at the top. Check
+every path that ends with a page being shown again: remember the open
+page and both scroll positions (page and settings sidebar) beforehand and
+restore them afterwards, as `src/ui/reload-plugin.ts` does. Don't scroll
+or re-centre anything the user didn't ask to move.
 
 **Keep a row's layout the same in every state.** Adding or removing a
 control depending on state (for example a ⚙ button only while a feature
