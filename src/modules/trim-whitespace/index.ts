@@ -1,10 +1,10 @@
-import { App, Editor, MarkdownFileInfo, MarkdownView, Notice } from 'obsidian';
+import { App, Editor, MarkdownFileInfo, MarkdownView, Notice, SettingDefinitionItem } from 'obsidian';
 import { FeatureModule } from '../feature-module';
 import { AutoTrimmer, withoutEditsAtCursors } from './auto-trim';
 import { hookSaveCommand } from './save-hook';
 import {
 	DEFAULT_TRIM_WHITESPACE_SETTINGS,
-	renderTrimWhitespaceSettings,
+	trimWhitespaceSettingDefinitions,
 	TrimWhitespaceSettings,
 } from './settings';
 import { findTrimEdits, TrimOptions } from './trim';
@@ -46,10 +46,8 @@ export class TrimWhitespaceModule extends FeatureModule<TrimWhitespaceSettings> 
 		this.register(() => this.autoTrimmer.cancel());
 	}
 
-	displaySettings(containerEl: HTMLElement): void {
-		renderTrimWhitespaceSettings(containerEl, this.settings, () =>
-			this.saveSettings(),
-		);
+	settingDefinitions(): SettingDefinitionItem[] {
+		return trimWhitespaceSettingDefinitions(this.settings, () => this.saveSettings());
 	}
 
 	private trimActiveNote(): void {

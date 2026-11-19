@@ -12,11 +12,15 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { FakeInput, Setting } from 'obsidian';
 import { TrimWhitespaceModule } from '../src/modules/trim-whitespace';
-import { renderTrimWhitespaceSettings, DEFAULT_TRIM_WHITESPACE_SETTINGS } from '../src/modules/trim-whitespace/settings';
+import {
+	DEFAULT_TRIM_WHITESPACE_SETTINGS,
+	trimWhitespaceSettingDefinitions,
+} from '../src/modules/trim-whitespace/settings';
 import {
 	DEFAULT_FETCH_LINK_TITLE_SETTINGS,
-	renderFetchLinkTitleSettings,
+	fetchLinkTitleSettingDefinitions,
 } from '../src/modules/fetch-link-title/settings';
+import { drawDefinitions } from './support/draw-definitions';
 import { shortenTitle } from '../src/modules/fetch-link-title/url';
 import { describeRange, hasTooManyDigits, MAX_DIGITS, NumberRange } from '../src/ui/number-input';
 
@@ -46,10 +50,10 @@ function pages(overrides: Record<string, unknown> = {}): Page[] {
 	});
 	return [
 		page('Trim whitespace', DEFAULT_TRIM_WHITESPACE_SETTINGS, (s, save) =>
-			renderTrimWhitespaceSettings({} as HTMLElement, s, save),
+			drawDefinitions(trimWhitespaceSettingDefinitions(s, save)),
 		),
 		page('Fetch link title', DEFAULT_FETCH_LINK_TITLE_SETTINGS, (s, save) =>
-			renderFetchLinkTitleSettings({} as HTMLElement, s, save),
+			drawDefinitions(fetchLinkTitleSettingDefinitions(s, save)),
 		),
 	];
 }

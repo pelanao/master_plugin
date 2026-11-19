@@ -85,3 +85,27 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 .master-plugin-scroll-spacer {
 	height: var(--master-plugin-spacer-height, 0px);
 }
+
+/*
+ * The Hotkeys section of a settings page is one row that holds the
+ * whole hotkey list (src/ui/hotkeys-group.ts). Hide the row's own name
+ * and controls, and drop the frame and padding Obsidian gives the
+ * section, so the list's own frame is the only one.
+ */
+.setting-group.master-plugin-hotkeys > .setting-items {
+	background-color: transparent;
+	border: none;
+}
+
+.setting-group.master-plugin-hotkeys .setting-item.master-plugin-hotkeys-row {
+	display: block;
+	padding: 0;
+}
+
+.setting-group.master-plugin-hotkeys .setting-item.master-plugin-hotkeys-row::before {
+	content: none;
+}
+
+.master-plugin-hotkeys-row > :not(.master-plugin-hotkeys-list) {
+	display: none;
+}

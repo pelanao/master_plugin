@@ -1,4 +1,4 @@
-import { App, Command, Component, Hotkey } from 'obsidian';
+import { App, Command, Component, Hotkey, SettingDefinitionItem } from 'obsidian';
 import type MasterPlugin from '../main';
 import {
 	Added,
@@ -46,11 +46,12 @@ export abstract class FeatureModule<
 	}
 
 	/**
-	 * Optional: render this module's settings. Called inside the module's
-	 * own settings page (nested under Master Plugin in the settings sidebar),
-	 * below its on/off switch. Shown whether or not the module is running.
+	 * Optional: this module's settings, as rows for its own settings page
+	 * (nested under Master Plugin in the settings sidebar), below its
+	 * on/off switch. Shown whether or not the module is running, and found
+	 * by settings search. See `settingRow` in `src/ui/setting-definitions.ts`.
 	 */
-	displaySettings?(containerEl: HTMLElement): void;
+	settingDefinitions?(): SettingDefinitionItem[];
 
 	/** Persist `this.settings`. */
 	protected async saveSettings(): Promise<void> {

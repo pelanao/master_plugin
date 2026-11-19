@@ -1,4 +1,5 @@
-import { Command, Notice, Setting } from 'obsidian';
+import { Command, Notice, SettingDefinitionItem } from 'obsidian';
+import { settingRow } from '../../ui/setting-definitions';
 import { FeatureModule } from '../feature-module';
 
 /*
@@ -41,15 +42,16 @@ export class TemplateModule extends FeatureModule<TemplateSettings> {
 		// this.addRibbonIcon or this.addStatusBarItem is cleaned up for you.
 	}
 
-	displaySettings(containerEl: HTMLElement): void {
-		new Setting(containerEl)
-			.setName('Greeting')
-			.setDesc('Text shown by the say hello command.')
-			.addText((text) =>
-				text.setValue(this.settings.greeting).onChange(async (value) => {
-					this.settings.greeting = value;
-					await this.saveSettings();
-				}),
-			);
+	settingDefinitions(): SettingDefinitionItem[] {
+		return [
+			settingRow('Greeting', 'Text shown by the say hello command.', (row) =>
+				row.addText((text) =>
+					text.setValue(this.settings.greeting).onChange(async (value) => {
+						this.settings.greeting = value;
+						await this.saveSettings();
+					}),
+				),
+			),
+		];
 	}
 }

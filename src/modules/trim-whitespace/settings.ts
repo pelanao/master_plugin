@@ -1,5 +1,11 @@
-import { Setting } from 'obsidian';
+import type {
+	SettingDefinition,
+	SettingDefinitionItem,
+	TextComponent,
+	ToggleComponent,
+} from 'obsidian';
 import { describeRange, NumberRange, setUpNumberInput } from '../../ui/number-input';
+import { settingRow } from '../../ui/setting-definitions';
 import type { TrimOptions } from './trim';
 
 export interface TrimWhitespaceSettings extends TrimOptions {
@@ -9,17 +15,17 @@ export interface TrimWhitespaceSettings extends TrimOptions {
 	autoTrimDelay: number;
 }
 
-/** Same defaults as the Trim Whitespace plugin, except trimming while typing is off. */
+/** The user's chosen defaults. */
 export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 	autoTrim: false,
-	autoTrimDelay: 2.5,
+	autoTrimDelay: 1,
 	trailingSpaces: true,
 	trailingTabs: true,
 	trailingLines: true,
 	trailingLinesToKeep: 0,
-	leadingSpaces: false,
+	leadingSpaces: true,
 	preserveIndentedLists: true,
-	multipleSpaces: false,
+	multipleSpaces: true,
 	multipleTabs: false,
 	multipleLines: false,
 	preserveCodeBlocks: true,
@@ -28,105 +34,96 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 const DELAY_RANGE: NumberRange = { min: 0, max: 5 };
 const LINES_RANGE: NumberRange = { min: 0, max: 99, integer: true };
 
-type ToggleKey = {
-	[K in keyof TrimWhitespaceSettings]: TrimWhitespaceSettings[K] extends boolean
-		? K
-		: never;
-}[keyof TrimWhitespaceSettings];
+type Settings = TrimWhitespaceSettings;
+type KeyOf<V> = { [K in keyof Settings]: Settings[K] extends V ? K : never }[keyof Settings];
 
-/** Render the module's settings into `containerEl`. */
-export function renderTrimWhitespaceSettings(
-	containerEl: HTMLElement,
-	settings: TrimWhitespaceSettings,
+/** The module's settings, as rows for its settings page. */
+export function trimWhitespaceSettingDefinitions(
+	settings: Settings,
 	save: () => Promise<void>,
-): void {
-	const heading = (name: string) => new Setting(containerEl).setName(name).setHeading();
-	const toggle = (name: string, desc: string, key: ToggleKey) =>
-		new Setting(containerEl)
-			.setName(name)
-			.setDesc(desc)
-			.addToggle((t) =>
-				t.setValue(settings[key]).onChange(async (value) => {
-					settings[key] = value;
-					await save();
-				}),
-			);
+): SettingDefinitionItem[] {
+	const set =
+		<K extends keyof Settings>(key: K) =>
+		async (value: Settings[K]) => {
+			settings[key] = value;
+			await save();
+		};
+	const toggleInput = (key: KeyOf<boolean>) => (t: ToggleComponent) =>
+		t.setValue(settings[key]).onChange(set(key));
+	const numberInput = (range: NumberRange, key: KeyOf<number>) => (text: TextComponent) =>
+		setUpNumberInput(text, range, () => settings[key], set(key));
 
-	new Setting(containerEl)
-		.setName('Trim while typing')
-		.setDesc(
+	const toggle = (name: string, desc: string, key: KeyOf<boolean>) =>
+		settingRow(name, desc, (row) => row.addToggle(toggleInput(key)));
+	const group = (heading: string, items: SettingDefinition[]): SettingDefinitionItem => ({
+		type: 'group',
+		heading,
+		items,
+	});
+
+	return [
+		settingRow(
+			'Trim while typing',
 			`Also trim the note this many seconds after you stop typing, not only when you save. 0 trims right after each change. Whitespace at the cursor and anything selected are left alone. ${describeRange(DELAY_RANGE)}`,
-		)
-		.addText((text) =>
-			setUpNumberInput(text, DELAY_RANGE, () => settings.autoTrimDelay, async (value) => {
-				settings.autoTrimDelay = value;
-				await save();
-			}),
-		)
-		.addToggle((t) =>
-			t.setValue(settings.autoTrim).onChange(async (value) => {
-				settings.autoTrim = value;
-				await save();
-			}),
-		);
+			(row) =>
+				row
+					.addText(numberInput(DELAY_RANGE, 'autoTrimDelay'))
+					.addToggle(toggleInput('autoTrim')),
+		),
+		toggle(
+			'Preserve code blocks',
+			'Leave lines inside fenced code blocks untouched. Properties (frontmatter) and fence lines only lose trailing whitespace.',
+			'preserveCodeBlocks',
+		),
 
-	toggle(
-		'Preserve code blocks',
-		'Leave lines inside fenced code blocks untouched. Properties (frontmatter) and fence lines only lose trailing whitespace.',
-		'preserveCodeBlocks',
-	);
+		group('End of lines', [
+			toggle(
+				'Trim trailing spaces',
+				'Remove spaces at the end of each line. This also removes two-space line breaks.',
+				'trailingSpaces',
+			),
+			toggle('Trim trailing tabs', 'Remove tabs at the end of each line.', 'trailingTabs'),
+			toggle(
+				'Trim trailing lines',
+				'Remove empty lines at the end of the note.',
+				'trailingLines',
+			),
+			settingRow(
+				'Line breaks to keep at the end',
+				`Used with trim trailing lines. Use 1 to end every note with a single line break. ${describeRange(LINES_RANGE)}`,
+				(row) => row.addText(numberInput(LINES_RANGE, 'trailingLinesToKeep')),
+			),
+		]),
 
-	heading('End of lines');
-	toggle(
-		'Trim trailing spaces',
-		'Remove spaces at the end of each line. This also removes two-space line breaks.',
-		'trailingSpaces',
-	);
-	toggle('Trim trailing tabs', 'Remove tabs at the end of each line.', 'trailingTabs');
-	toggle(
-		'Trim trailing lines',
-		'Remove empty lines at the end of the note.',
-		'trailingLines',
-	);
-	new Setting(containerEl)
-		.setName('Line breaks to keep at the end')
-		.setDesc(
-			`Used with trim trailing lines. Use 1 to end every note with a single line break. ${describeRange(LINES_RANGE)}`,
-		)
-		.addText((text) =>
-			setUpNumberInput(text, LINES_RANGE, () => settings.trailingLinesToKeep, async (value) => {
-				settings.trailingLinesToKeep = value;
-				await save();
-			}),
-		);
+		group('Start of lines', [
+			toggle(
+				'Trim leading spaces',
+				'Remove spaces from the indentation of each line, also when they come after a tab. Tabs are kept. Text indented only with spaces, such as indented code blocks, loses its indentation.',
+				'leadingSpaces',
+			),
+			toggle(
+				'Keep list nesting',
+				'List items indented only with spaces get tabs instead, at the same nesting level. Turn off to just remove the spaces, which can un-nest them.',
+				'preserveIndentedLists',
+			),
+		]),
 
-	heading('Start of lines');
-	toggle(
-		'Trim leading spaces',
-		'Remove spaces from the indentation of each line, also when they come after a tab. Tabs are kept. Text indented only with spaces, such as indented code blocks, loses its indentation.',
-		'leadingSpaces',
-	);
-	toggle(
-		'Keep list nesting',
-		'List items indented only with spaces get tabs instead, at the same nesting level. Turn off to just remove the spaces, which can un-nest them.',
-		'preserveIndentedLists',
-	);
-
-	heading('Repeated whitespace');
-	toggle(
-		'Collapse multiple spaces',
-		'Turn runs of spaces between words into one space. Table padding and inline code are kept.',
-		'multipleSpaces',
-	);
-	toggle(
-		'Collapse multiple tabs',
-		'Turn runs of tabs between words into one tab.',
-		'multipleTabs',
-	);
-	toggle(
-		'Collapse multiple blank lines',
-		'Turn runs of blank lines into one blank line.',
-		'multipleLines',
-	);
+		group('Repeated whitespace', [
+			toggle(
+				'Collapse multiple spaces',
+				'Turn runs of spaces between words into one space. Table padding and inline code are kept.',
+				'multipleSpaces',
+			),
+			toggle(
+				'Collapse multiple tabs',
+				'Turn runs of tabs between words into one tab.',
+				'multipleTabs',
+			),
+			toggle(
+				'Collapse multiple blank lines',
+				'Turn runs of blank lines into one blank line.',
+				'multipleLines',
+			),
+		]),
+	];
 }
-
