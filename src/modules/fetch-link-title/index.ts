@@ -5,6 +5,7 @@ import {
 	DEFAULT_FETCH_LINK_TITLE_SETTINGS,
 	FetchLinkTitleSettings,
 	fetchLinkTitleSettingDefinitions,
+	upgradeFetchLinkTitleSettings,
 } from './settings';
 import { findLinkAt, isImageUrl, isUrl } from './url';
 
@@ -60,6 +61,10 @@ export class FetchLinkTitleModule extends FeatureModule<FetchLinkTitleSettings> 
 				editorCallback: (editor) => void this.addTitleAtCursor(editor),
 			},
 		];
+	}
+
+	upgradeSettings(saved: Partial<FetchLinkTitleSettings>): Partial<FetchLinkTitleSettings> {
+		return upgradeFetchLinkTitleSettings(saved);
 	}
 
 	settingDefinitions(): SettingDefinitionItem[] {

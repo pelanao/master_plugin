@@ -32,10 +32,11 @@ export class ModuleManager {
 	/** Load saved settings into each module and start the ones that should run. */
 	loadAll(): void {
 		for (const module of this.all) {
+			const saved = this.state(module).settings;
 			module.settings = Object.assign(
 				{},
 				module.defaultSettings,
-				this.state(module).settings,
+				module.upgradeSettings?.(saved) ?? saved,
 			);
 		}
 		this.sync();

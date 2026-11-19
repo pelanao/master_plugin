@@ -2,7 +2,7 @@ import type { SettingDefinitionItem } from 'obsidian';
 import { describeRange, NumberRange, setUpNumberInput } from '../../ui/number-input';
 import { settingRow } from '../../ui/setting-definitions';
 
-const TITLE_LENGTH_RANGE: NumberRange = { min: 0, max: 99, integer: true };
+const TITLE_LENGTH_RANGE: NumberRange = { min: 1, max: 99, integer: true };
 
 export interface FetchLinkTitleSettings {
 	/** Fetch titles when pasting a link with the normal paste. */
@@ -11,7 +11,9 @@ export interface FetchLinkTitleSettings {
 	enhanceDrop: boolean;
 	/** Use selected text as the link title instead of fetching one. */
 	preserveSelectionAsTitle: boolean;
-	/** Longest title to insert, in characters. 0 means no limit. */
+	/** Cut titles longer than `maxTitleLength`. */
+	limitTitleLength: boolean;
+	/** Longest title to insert, in characters, while `limitTitleLength` is on. */
 	maxTitleLength: number;
 	/**
 	 * Load the page in a hidden browser window when the quick fetch gets a
@@ -24,9 +26,23 @@ export const DEFAULT_FETCH_LINK_TITLE_SETTINGS: FetchLinkTitleSettings = {
 	enhancePaste: true,
 	enhanceDrop: true,
 	preserveSelectionAsTitle: false,
-	maxTitleLength: 0,
+	limitTitleLength: false,
+	maxTitleLength: 50,
 	useBrowser: true,
 };
+
+/**
+ * Settings saved before the title length had a switch, when a length
+ * of 0 meant no limit: turn the switch on for a saved length above 0.
+ */
+export function upgradeFetchLinkTitleSettings(
+	saved: Partial<FetchLinkTitleSettings>,
+): Partial<FetchLinkTitleSettings> {
+	if (saved.limitTitleLength !== undefined || saved.maxTitleLength === undefined) return saved;
+	return saved.maxTitleLength > 0
+		? { ...saved, limitTitleLength: true }
+		: { ...saved, limitTitleLength: false, maxTitleLength: DEFAULT_FETCH_LINK_TITLE_SETTINGS.maxTitleLength };
+}
 
 /** The module's settings, as rows for its settings page. */
 export function fetchLinkTitleSettingDefinitions(
@@ -71,14 +87,21 @@ export function fetchLinkTitleSettingDefinitions(
 		),
 		settingRow(
 			'Maximum title length',
-			`Longer titles are cut to this many characters, followed by "...". 0 means no limit. ${describeRange(TITLE_LENGTH_RANGE)}`,
+			`When on, longer titles are cut to this many characters, followed by "...". ${describeRange(TITLE_LENGTH_RANGE)}`,
 			(row) =>
-				row.addText((text) =>
-					setUpNumberInput(text, TITLE_LENGTH_RANGE, () => settings.maxTitleLength, async (value) => {
-						settings.maxTitleLength = value;
-						await save();
-					}),
-				),
+				row
+					.addText((text) =>
+						setUpNumberInput(text, TITLE_LENGTH_RANGE, () => settings.maxTitleLength, async (value) => {
+							settings.maxTitleLength = value;
+							await save();
+						}),
+					)
+					.addToggle((toggle) =>
+						toggle.setValue(settings.limitTitleLength).onChange(async (value) => {
+							settings.limitTitleLength = value;
+							await save();
+						}),
+					),
 		),
 		settingRow(
 			'Load protected pages in a hidden window',

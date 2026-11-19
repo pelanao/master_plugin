@@ -65,7 +65,7 @@ export class LinkInserter {
 		);
 		const title = shortenTitle(
 			escapeMarkdown(fetched || FALLBACK_TITLE),
-			settings.maxTitleLength,
+			settings.limitTitleLength ? settings.maxTitleLength : 0,
 		);
 
 		const text = editor.getValue();

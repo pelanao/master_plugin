@@ -34,6 +34,12 @@ export abstract class FeatureModule<
 	/** Default values for this module's own settings. */
 	abstract readonly defaultSettings: S;
 
+	/**
+	 * Optional: adapt settings saved by an older version of the module,
+	 * before they're merged with the defaults.
+	 */
+	upgradeSettings?(saved: Partial<S>): Partial<S>;
+
 	/** Current settings, merged from defaults and saved data before `onload` runs. */
 	settings!: S;
 

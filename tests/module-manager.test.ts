@@ -7,14 +7,33 @@ describe('loading', () => {
 		const p = fakePlugin({
 			enabled: true,
 			modules: {
-				'fetch-link-title': { enabled: true, settings: { maxTitleLength: 50 } },
+				'fetch-link-title': { enabled: true, settings: { maxTitleLength: 30 } },
 			},
 		});
 		const mod = p.modules.all[0];
 		assert.equal(mod.id, 'fetch-link-title');
-		assert.equal(mod.settings.maxTitleLength, 50);
+		assert.equal(mod.settings.maxTitleLength, 30);
 		assert.equal(mod.settings.enhancePaste, true, 'missing ones from defaults');
 		assert.ok(p.modules.isRunning(mod));
+	});
+
+	test('a title length saved before its switch keeps working', () => {
+		const load = (saved: Record<string, unknown>) =>
+			fakePlugin({
+				enabled: true,
+				modules: { 'fetch-link-title': { enabled: true, settings: saved } },
+			}).modules.all[0].settings;
+		assert.deepEqual(
+			[load({ maxTitleLength: 30 }).limitTitleLength, load({ maxTitleLength: 30 }).maxTitleLength],
+			[true, 30],
+		);
+		assert.deepEqual(
+			[load({ maxTitleLength: 0 }).limitTitleLength, load({ maxTitleLength: 0 }).maxTitleLength],
+			[false, 50],
+			'0 meant no limit',
+		);
+		assert.equal(load({ limitTitleLength: false, maxTitleLength: 30 }).limitTitleLength, false);
+		assert.equal(load({}).limitTitleLength, false, 'off on a fresh install');
 	});
 
 	test('fresh install: modules start off', () => {
