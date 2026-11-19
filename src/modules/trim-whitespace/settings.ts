@@ -25,7 +25,7 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 	preserveCodeBlocks: true,
 };
 
-const DELAY_RANGE: NumberRange = { min: 0 };
+const DELAY_RANGE: NumberRange = { min: 0, max: 5 };
 const LINES_RANGE: NumberRange = { min: 0, integer: true };
 
 type ToggleKey = {

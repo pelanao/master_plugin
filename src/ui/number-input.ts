@@ -2,10 +2,11 @@ import type { TextComponent } from 'obsidian';
 
 /*
  * Number boxes for settings. The box is a real number field (so it uses
- * your system's number format), its allowed range is part of the
- * setting's description, and anything outside that range is marked in
- * red and not saved. Leaving the box shows the saved value again, so the
- * box never shows a value that isn't in effect.
+ * your system's number format), only digits and a decimal separator
+ * can be typed, its allowed range is part of the setting's description,
+ * and anything outside that range is marked in red and not saved.
+ * Leaving the box shows the saved value again, so the box never shows a
+ * value that isn't in effect.
  */
 
 export interface NumberRange {
@@ -22,6 +23,15 @@ export function describeRange(range: NumberRange): string {
 	const limits =
 		range.max === undefined ? `${range.min} or more` : `${range.min} to ${range.max}`;
 	return `Allowed: a ${kind}, ${limits}.`;
+}
+
+/**
+ * Whether typed or pasted `text` only has characters a number in `range`
+ * can contain: digits, plus a decimal point or comma unless whole numbers
+ * are required. Number fields would otherwise also accept "e", "+" and "-".
+ */
+export function isAllowedInput(text: string, range: NumberRange): boolean {
+	return (range.integer ? /^\d*$/ : /^[\d.,]*$/).test(text);
 }
 
 /** The number in a number box's value, or null if it's empty or outside `range`. */
@@ -56,7 +66,14 @@ export function setUpNumberInput(
 		input.setAttribute('aria-invalid', String(invalid));
 	};
 
+	// Refuse characters that can't be part of an allowed number, typed or pasted.
+	input.addEventListener('beforeinput', (evt) => {
+		if (evt.data !== null && !isAllowedInput(evt.data, range)) evt.preventDefault();
+	});
+
 	text.setValue(String(saved()));
+	// A saved value outside the range (from an older version) is marked too.
+	markInvalid(read() === null);
 	input.addEventListener('input', () => {
 		const value = read();
 		markInvalid(value === null);
