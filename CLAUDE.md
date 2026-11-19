@@ -11,6 +11,13 @@ The objective is to replicate the desired core functionality of existing plugins
 Replicate the original plugins' core features. Bugs the original also has
 go in `KNOWN_ISSUES.md` and are not fixed unless the user asks.
 
+## Code style: legible and concise
+
+Write the shortest code that stays obvious to read: clear names over
+comments, no dead code, no duplicate logic, no needless abstraction.
+Comments say why, never restate what. Refactoring must not change
+behaviour; `npm test` passes before and after.
+
 ## Branching: `dev` and `main`, tagged releases
 
 - `main` is production: always deployable to the notes vault. Never
