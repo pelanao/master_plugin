@@ -3,7 +3,8 @@ import type { TextComponent } from 'obsidian';
 /*
  * Number boxes for settings. The box is a real number field (so it uses
  * your system's number format), only digits and a decimal separator
- * can be typed (at most 1 decimal), its allowed range is part of the
+ * can be typed (at most 2 digits, at most 1 after the separator), its
+ * allowed range is part of the
  * setting's description, and anything outside that range is marked in red
  * and not saved. Leaving the box sets a value past a limit to that limit;
  * anything else unusable (like an empty box) shows the saved value again.
@@ -17,6 +18,9 @@ export interface NumberRange {
 	/** Whole numbers only. */
 	integer?: boolean;
 }
+
+/** Most digits a number box takes, before and after the decimal separator together. */
+export const MAX_DIGITS = 2;
 
 /** Most decimals a number box takes. */
 export const MAX_DECIMALS = 1;
@@ -35,6 +39,11 @@ export function describeRange(range: NumberRange): string {
 export function hasTooManyDecimals(value: string): boolean {
 	const decimals = /[.,](\d*)$/.exec(value)?.[1] ?? '';
 	return decimals.length > MAX_DECIMALS;
+}
+
+/** Whether a number box's `value` has more than `MAX_DIGITS` digits. */
+export function hasTooManyDigits(value: string): boolean {
+	return (value.match(/\d/g)?.length ?? 0) > MAX_DIGITS;
 }
 
 /** The limit `value` is past (min if below it, max if above it), or null. */
@@ -94,13 +103,16 @@ export function setUpNumberInput(
 	});
 
 	text.setValue(String(saved()));
-	// The box's text before the latest change, to undo an extra decimal.
+	// The box's text before the latest change, to undo an extra digit or decimal.
 	let lastValue = input.value;
 	// A saved value outside the range (from an older version) is marked too.
 	markInvalid(read() === null);
 	input.addEventListener('input', () => {
-		if (!range.integer && hasTooManyDecimals(input.value)) {
-			input.value = lastValue; // Refuse the extra decimal.
+		if (
+			hasTooManyDigits(input.value) ||
+			(!range.integer && hasTooManyDecimals(input.value))
+		) {
+			input.value = lastValue; // Refuse the extra digit or decimal.
 			return;
 		}
 		lastValue = input.value;

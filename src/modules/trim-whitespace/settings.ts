@@ -26,7 +26,7 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 };
 
 const DELAY_RANGE: NumberRange = { min: 0, max: 5 };
-const LINES_RANGE: NumberRange = { min: 0, integer: true };
+const LINES_RANGE: NumberRange = { min: 0, max: 99, integer: true };
 
 type ToggleKey = {
 	[K in keyof TrimWhitespaceSettings]: TrimWhitespaceSettings[K] extends boolean

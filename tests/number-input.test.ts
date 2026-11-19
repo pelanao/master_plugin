@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import {
 	describeRange,
 	hasTooManyDecimals,
+	hasTooManyDigits,
 	isAllowedInput,
 	limitPassed,
 	parseInRange,
@@ -19,6 +20,11 @@ describe('number boxes', () => {
 	test('more than 1 decimal is too many', () => {
 		for (const value of ['1', '1.', '1.5', '0,5', '']) assert.equal(hasTooManyDecimals(value), false, value);
 		for (const value of ['1.25', '0,12', '.01']) assert.equal(hasTooManyDecimals(value), true, value);
+	});
+
+	test('more than 2 digits is too many, wherever the decimal separator is', () => {
+		for (const value of ['', '7', '42', '0.5', '9,9', '.5']) assert.equal(hasTooManyDigits(value), false, value);
+		for (const value of ['100', '1.25', '12.5', '0,05', '007']) assert.equal(hasTooManyDigits(value), true, value);
 	});
 
 	test('the limit a value is past', () => {

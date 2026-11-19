@@ -1,7 +1,7 @@
 import { Setting } from 'obsidian';
 import { describeRange, NumberRange, setUpNumberInput } from '../../ui/number-input';
 
-const TITLE_LENGTH_RANGE: NumberRange = { min: 0, integer: true };
+const TITLE_LENGTH_RANGE: NumberRange = { min: 0, max: 99, integer: true };
 
 export interface FetchLinkTitleSettings {
 	/** Fetch titles when pasting a link with the normal paste. */
