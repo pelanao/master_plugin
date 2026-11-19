@@ -5,7 +5,6 @@ import {
 	cleanTitle,
 	escapeMarkdown,
 	hostnameOf,
-	isBlocked,
 	normalizeUrl,
 	shortenTitle,
 } from './url';
@@ -49,11 +48,6 @@ export class LinkInserter {
 	): Promise<void> {
 		const settings = this.settings();
 		const link = normalizeUrl(url);
-
-		if (isBlocked(url, settings.blocklist)) {
-			editor.replaceSelection(`[${hostnameOf(url)}](${link})`);
-			return;
-		}
 
 		if (!navigator.onLine) {
 			new Notice('No internet connection. Inserted the link without a title.');

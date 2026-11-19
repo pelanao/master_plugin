@@ -54,18 +54,6 @@ export function fileNameOf(url: string): string {
 	}
 }
 
-/** Split a comma or line separated blocklist into entries. */
-export function parseBlocklist(blocklist: string): string[] {
-	return blocklist
-		.split(/,|\n/)
-		.map((entry) => entry.trim())
-		.filter((entry) => entry.length > 0);
-}
-
-export function isBlocked(url: string, blocklist: string): boolean {
-	return parseBlocklist(blocklist).some((entry) => url.includes(entry));
-}
-
 /** Escape characters that would break the link text or format it. */
 export function escapeMarkdown(text: string): string {
 	return text

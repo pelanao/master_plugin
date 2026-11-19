@@ -30,8 +30,16 @@ Issues the original plugins also have are noted here and not fixed (see
 - **Trimming twice can differ** in rare cases: a first line of `--- ` becomes
   `---` and is then read as properties; with trim leading spaces on,
   re-indenting lists can take two saves. Nothing is lost.
-- **Trim while typing** (branch `auto-trim`): Cmd+Z brings the whitespace
+- **Trim while typing**: Cmd+Z brings the whitespace
   back, and it's trimmed again after the delay. Same in the original.
+
+## Ideas for later
+
+- **Fetch link title: blocklist.** The original's "Website Blacklist":
+  links containing any listed text (separated by commas or lines) are never
+  fetched and get the site name as their title. Removed for now. If added
+  back, match whole domains (`x.com` shouldn't match `box.com`), not any
+  text in the address as the original does.
 
 ## Whole plugin
 

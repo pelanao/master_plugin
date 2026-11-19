@@ -1,7 +1,7 @@
 import { Setting } from 'obsidian';
 import { describeRange, NumberRange, setUpNumberInput } from '../../ui/number-input';
 
-const TITLE_LENGTH_RANGE: NumberRange = { min: 0, integer: true };
+const TITLE_LENGTH_RANGE: NumberRange = { min: 0, max: 99, integer: true };
 
 export interface FetchLinkTitleSettings {
 	/** Fetch titles when pasting a link with the normal paste. */
@@ -12,8 +12,6 @@ export interface FetchLinkTitleSettings {
 	preserveSelectionAsTitle: boolean;
 	/** Longest title to insert, in characters. 0 means no limit. */
 	maxTitleLength: number;
-	/** Comma or line separated text; matching links get no title fetched. */
-	blocklist: string;
 	/**
 	 * Load the page in a hidden browser window when the quick fetch gets a
 	 * bot-check page or no title (desktop only).
@@ -26,7 +24,6 @@ export const DEFAULT_FETCH_LINK_TITLE_SETTINGS: FetchLinkTitleSettings = {
 	enhanceDrop: true,
 	preserveSelectionAsTitle: false,
 	maxTitleLength: 0,
-	blocklist: '',
 	useBrowser: true,
 };
 
@@ -78,21 +75,6 @@ export function renderFetchLinkTitleSettings(
 				settings.maxTitleLength = value;
 				await save();
 			}),
-		);
-
-	new Setting(containerEl)
-		.setName('Blocklist')
-		.setDesc(
-			'Links containing any of these, separated by commas or lines, are never fetched. They get the site name as their title.',
-		)
-		.addTextArea((text) =>
-			text
-				.setPlaceholder('localhost, example.com')
-				.setValue(settings.blocklist)
-				.onChange(async (value) => {
-					settings.blocklist = value;
-					await save();
-				}),
 		);
 
 	new Setting(containerEl)

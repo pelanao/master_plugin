@@ -3,8 +3,9 @@
  * description say. These tests draw the real settings pages and check
  * every number setting against it: the box is a number field, its
  * description states the range the box enforces, values outside the
- * range are refused (never clamped or swapped for another value), and
- * the code uses the saved value as it is.
+ * range are marked and not saved while typing, leaving the box sets a
+ * value past a limit to that limit (as the description says), and the
+ * code uses the saved value as it is.
  */
 
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ import {
 	renderFetchLinkTitleSettings,
 } from '../src/modules/fetch-link-title/settings';
 import { shortenTitle } from '../src/modules/fetch-link-title/url';
-import { describeRange, NumberRange } from '../src/ui/number-input';
+import { describeRange, hasTooManyDigits, MAX_DIGITS, NumberRange } from '../src/ui/number-input';
 
 const INVALID = 'master-plugin-invalid';
 
@@ -140,11 +141,12 @@ describe('every number setting does what it shows', () => {
 		}
 	});
 
-	test('values outside the range are marked and not saved, never clamped', () => {
+	test('values outside the range are marked and not saved while typing', () => {
 		for (const box of allBoxes()) {
 			const outside = [box.range.min - 1, ...(box.range.max === undefined ? [] : [box.range.max + 1])];
 			if (box.range.integer) outside.push(box.range.min + 0.5);
-			for (const value of outside) {
+			// Values with too many digits can't be typed at all (tested below).
+			for (const value of outside.filter((v) => !hasTooManyDigits(String(v)))) {
 				const saved = box.page.settings[box.key];
 				const savesBefore = box.page.saves;
 				box.input.force(String(value));
@@ -165,13 +167,49 @@ describe('every number setting does what it shows', () => {
 		}
 	});
 
-	test('leaving the box shows the value in effect again', () => {
+	test('leaving the box sets a value past a limit to that limit, and saves it', () => {
+		for (const box of allBoxes()) {
+			const limits: [string, number][] = [[String(box.range.min - 1), box.range.min]];
+			if (box.range.max !== undefined) limits.push([String(box.range.max + 1), box.range.max]);
+			for (const [typed, limit] of limits.filter(([t]) => !hasTooManyDigits(t))) {
+				box.page.settings[box.key] = box.range.min + 1; // Saved value isn't the limit.
+				box.input.force(typed);
+				box.input.dispatch('blur');
+				assert.equal(box.input.value, String(limit), `${box.setting.name}: ${typed}`);
+				assert.equal(box.page.settings[box.key], limit, `${box.setting.name}: ${typed}`);
+				assert.equal(box.input.classes.has(INVALID), false, box.setting.name);
+			}
+		}
+	});
+
+	test('leaving an empty box shows the value in effect again', () => {
 		for (const box of allBoxes()) {
 			const saved = box.page.settings[box.key];
-			box.input.force('-1');
+			box.input.force('');
 			box.input.dispatch('blur');
 			assert.equal(box.input.value, String(saved), box.setting.name);
+			assert.equal(box.page.settings[box.key], saved, box.setting.name);
 			assert.equal(box.input.classes.has(INVALID), false, box.setting.name);
+		}
+	});
+
+	test(`every range fits in ${MAX_DIGITS} digits, and a further digit is refused`, () => {
+		for (const box of allBoxes()) {
+			assert.ok(box.range.max !== undefined, `${box.setting.name}: no upper limit stated`);
+			assert.ok(!hasTooManyDigits(String(box.range.max)), `${box.setting.name}: max ${box.range.max}`);
+			assert.ok(box.input.typeIn('1'), box.setting.name);
+			box.input.force('1'.padEnd(MAX_DIGITS + 1, '2')); // e.g. "122"
+			assert.equal(box.input.value, '1', box.setting.name);
+			assert.equal(box.page.settings[box.key], 1, box.setting.name);
+		}
+	});
+
+	test('a second decimal is refused', () => {
+		for (const box of allBoxes().filter((b) => !b.range.integer)) {
+			assert.ok(box.input.typeIn('0.5'), box.setting.name);
+			box.input.force('0.55');
+			assert.equal(box.input.value, '0.5', box.setting.name);
+			assert.equal(box.page.settings[box.key], 0.5, box.setting.name);
 		}
 	});
 
