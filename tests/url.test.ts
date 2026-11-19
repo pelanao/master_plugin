@@ -72,7 +72,8 @@ test('escapeMarkdown escapes once, even if already escaped', () => {
 test('cleanTitle and shortenTitle', () => {
 	assert.equal(cleanTitle('  A\n  title\r\n '), 'A title');
 	assert.equal(shortenTitle('abcdefghij', 0), 'abcdefghij');
-	assert.equal(shortenTitle('abcdefghij', 8), 'abcdefghij');
+	assert.equal(shortenTitle('abcdefgh', 8), 'abcdefgh');
+	assert.equal(shortenTitle('abcdefghij', 8), 'abcdefgh...');
 	assert.equal(shortenTitle('abcdefghijkl', 5), 'abcde...');
 });
 

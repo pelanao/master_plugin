@@ -4,20 +4,25 @@ import type { TrimEdit } from './trim';
  * Trimming while you type: a short while after the last edit, the note is
  * trimmed. Like the Trim Whitespace plugin's auto-trim, the whitespace
  * touching a cursor is left alone, so the space or line break you just
- * typed isn't removed before you type the next word.
+ * typed isn't removed before you type the next word, and so is anything
+ * selected.
  */
 
 /**
- * Drop the edits that touch the whitespace around any of `cursors`
- * (offsets into `text`). That whitespace includes line breaks, so blank
- * lines just added at the cursor stay too.
+ * Drop the edits that touch any of `selections` ([from, to] offsets into
+ * `text`; equal for a plain cursor) or the whitespace around their ends.
+ * That whitespace includes line breaks, so blank lines just added at the
+ * cursor stay too.
  */
 export function withoutEditsAtCursors(
 	text: string,
 	edits: TrimEdit[],
-	cursors: number[],
+	selections: [number, number][],
 ): TrimEdit[] {
-	const kept = cursors.map((offset) => whitespaceAround(text, offset));
+	const kept = selections.map(([from, to]): [number, number] => [
+		whitespaceAround(text, from)[0],
+		whitespaceAround(text, to)[1],
+	]);
 	return edits.filter(
 		(edit) => !kept.some(([from, to]) => edit.from <= to && edit.to >= from),
 	);
@@ -31,9 +36,6 @@ function whitespaceAround(text: string, offset: number): [number, number] {
 	while (to < text.length && /\s/.test(text.charAt(to))) to++;
 	return [from, to];
 }
-
-/** Shortest wait, so a delay of 0 doesn't trim on every key press. */
-export const MIN_DELAY_MS = 200;
 
 interface Timers {
 	set(callback: () => void, ms: number): number;
@@ -70,7 +72,7 @@ export class AutoTrimmer<E> {
 		if (this.trimming) return;
 		this.pending.set(editor, stillValid);
 		if (this.timer !== null) this.timers.clear(this.timer);
-		this.timer = this.timers.set(() => this.run(), Math.max(MIN_DELAY_MS, this.delayMs()));
+		this.timer = this.timers.set(() => this.run(), this.delayMs());
 	}
 
 	/** Forget pending trims (the module turned off). */

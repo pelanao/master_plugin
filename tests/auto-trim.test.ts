@@ -1,17 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { trimEditor } from '../src/modules/trim-whitespace';
-import { AutoTrimmer, MIN_DELAY_MS, withoutEditsAtCursors } from '../src/modules/trim-whitespace/auto-trim';
-import { DEFAULT_TRIM_WHITESPACE_SETTINGS, parseSeconds } from '../src/modules/trim-whitespace/settings';
+import { AutoTrimmer, withoutEditsAtCursors } from '../src/modules/trim-whitespace/auto-trim';
+import { DEFAULT_TRIM_WHITESPACE_SETTINGS } from '../src/modules/trim-whitespace/settings';
 import { applyTrimEdits, findTrimEdits } from '../src/modules/trim-whitespace/trim';
 
 const defaults = DEFAULT_TRIM_WHITESPACE_SETTINGS;
 
-/** Trim `text` while typing, with the cursor where `|` is. */
+/** Trim `text` while typing, with the cursor where `|` is, or a selection between two `|`. */
 function trimAtCursor(marked: string): string {
-	const cursor = marked.indexOf('|');
-	const text = marked.replace('|', '');
-	const edits = withoutEditsAtCursors(text, findTrimEdits(text, defaults), [cursor]);
+	const from = marked.indexOf('|');
+	const second = marked.indexOf('|', from + 1);
+	const to = second < 0 ? from : second - 1;
+	const text = marked.replace(/\|/g, '');
+	const edits = withoutEditsAtCursors(text, findTrimEdits(text, defaults), [[from, to]]);
 	const result = applyTrimEdits(text, edits);
 	return result;
 }
@@ -27,6 +29,10 @@ describe('whitespace at the cursor', () => {
 
 	test('a cursor in the middle of a word keeps nothing extra', () => {
 		assert.equal(trimAtCursor('a  \nwo|rd  '), 'a\nword');
+	});
+
+	test('everything selected stays, and the whitespace around it', () => {
+		assert.equal(trimAtCursor('a  \nb  \n|c  \nd  | \ne  '), 'a\nb  \nc  \nd   \ne');
 	});
 
 	test('a cursor inside trailing spaces keeps them all', () => {
@@ -150,26 +156,11 @@ describe('editor while typing', () => {
 	});
 });
 
-describe('delay box', () => {
-	test('takes seconds with a dot or a comma, including 0', () => {
-		assert.equal(parseSeconds('0'), 0);
-		assert.equal(parseSeconds('0.5'), 0.5);
-		assert.equal(parseSeconds('0,5'), 0.5);
-		assert.equal(parseSeconds(' 3 '), 3);
-		assert.equal(parseSeconds('.5'), 0.5);
-		assert.equal(parseSeconds('2.'), 2);
-	});
-
-	test('refuses what is not a number of seconds', () => {
-		for (const value of ['', ' ', '-1', 'abc', '1.2.3', '1e3', '1,5,0']) {
-			assert.equal(parseSeconds(value), null, value);
-		}
-	});
-
-	test('a delay of 0 still waits a moment', () => {
+describe('delay', () => {
+	test('0 trims right after the change, with no hidden wait', () => {
 		const timers = manualTimers();
 		const trimmer = new AutoTrimmer<string>(() => {}, () => 0, timers);
 		trimmer.changed('a', () => true);
-		assert.equal([...timers.waiting.values()][0]?.ms, MIN_DELAY_MS);
+		assert.equal([...timers.waiting.values()][0]?.ms, 0);
 	});
 });

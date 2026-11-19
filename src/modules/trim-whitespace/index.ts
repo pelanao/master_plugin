@@ -82,7 +82,8 @@ function editorTabSize(app: App): number {
 
 /**
  * Trim `editor`'s text in one undoable step. With `keepAtCursors`, the
- * whitespace touching each cursor is left alone (for trimming while typing).
+ * whitespace touching each cursor, and anything selected, is left alone
+ * (for trimming while typing).
  */
 export function trimEditor(
 	editor: Editor,
@@ -93,11 +94,12 @@ export function trimEditor(
 	const text = editor.getValue();
 	let edits = findTrimEdits(text, options, tabSize);
 	if (keepAtCursors && edits.length > 0) {
-		const cursors = editor
-			.listSelections()
-			.flatMap((range) => [range.anchor, range.head])
-			.map((pos) => editor.posToOffset(pos));
-		edits = withoutEditsAtCursors(text, edits, cursors);
+		const selections = editor.listSelections().map((range): [number, number] => {
+			const anchor = editor.posToOffset(range.anchor);
+			const head = editor.posToOffset(range.head);
+			return [Math.min(anchor, head), Math.max(anchor, head)];
+		});
+		edits = withoutEditsAtCursors(text, edits, selections);
 	}
 	if (edits.length === 0) return;
 	editor.transaction({

@@ -1,4 +1,5 @@
-import { Setting, setTooltip } from 'obsidian';
+import { Setting } from 'obsidian';
+import { describeRange, NumberRange, setUpNumberInput } from '../../ui/number-input';
 import type { TrimOptions } from './trim';
 
 export interface TrimWhitespaceSettings extends TrimOptions {
@@ -23,6 +24,9 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 	multipleLines: false,
 	preserveCodeBlocks: true,
 };
+
+const DELAY_RANGE: NumberRange = { min: 0 };
+const LINES_RANGE: NumberRange = { min: 0, integer: true };
 
 type ToggleKey = {
 	[K in keyof TrimWhitespaceSettings]: TrimWhitespaceSettings[K] extends boolean
@@ -51,27 +55,14 @@ export function renderTrimWhitespaceSettings(
 	new Setting(containerEl)
 		.setName('Trim while typing')
 		.setDesc(
-			"Also trim the note this many seconds after you stop typing, not only when you save. Use 0 to trim as soon as you pause. Whitespace right where you're typing is left alone.",
+			`Also trim the note this many seconds after you stop typing, not only when you save. 0 trims right after each change. Whitespace at the cursor and anything selected are left alone. ${describeRange(DELAY_RANGE)}`,
 		)
-		.addText((text) => {
-			const input = text.inputEl;
-			setTooltip(input, 'Seconds after your last edit');
-			input.inputMode = 'decimal';
-			input.addClass('master-plugin-number-input');
-			text.setValue(String(settings.autoTrimDelay)).onChange(async (value) => {
-				const seconds = parseSeconds(value);
-				input.toggleClass('master-plugin-invalid', seconds === null);
-				if (seconds === null) return;
-				settings.autoTrimDelay = seconds;
+		.addText((text) =>
+			setUpNumberInput(text, DELAY_RANGE, () => settings.autoTrimDelay, async (value) => {
+				settings.autoTrimDelay = value;
 				await save();
-			});
-			// Leaving the box with something unusable in it shows the saved value again.
-			input.addEventListener('blur', () => {
-				if (parseSeconds(input.value) !== null) return;
-				text.setValue(String(settings.autoTrimDelay));
-				input.removeClass('master-plugin-invalid');
-			});
-		})
+			}),
+		)
 		.addToggle((t) =>
 			t.setValue(settings.autoTrim).onChange(async (value) => {
 				settings.autoTrim = value;
@@ -99,18 +90,15 @@ export function renderTrimWhitespaceSettings(
 	);
 	new Setting(containerEl)
 		.setName('Line breaks to keep at the end')
-		.setDesc('Used with trim trailing lines. Use 1 to end every note with a single line break.')
-		.addText((text) => {
-			text.inputEl.type = 'number';
-			text.inputEl.min = '0';
-			text.inputEl.addClass('master-plugin-number-input');
-			text.setValue(String(settings.trailingLinesToKeep)).onChange(async (value) => {
-				const count = Number(value);
-				if (value.trim() === '' || !Number.isInteger(count) || count < 0) return;
-				settings.trailingLinesToKeep = count;
+		.setDesc(
+			`Used with trim trailing lines. Use 1 to end every note with a single line break. ${describeRange(LINES_RANGE)}`,
+		)
+		.addText((text) =>
+			setUpNumberInput(text, LINES_RANGE, () => settings.trailingLinesToKeep, async (value) => {
+				settings.trailingLinesToKeep = value;
 				await save();
-			});
-		});
+			}),
+		);
 
 	heading('Start of lines');
 	toggle(
@@ -142,10 +130,3 @@ export function renderTrimWhitespaceSettings(
 	);
 }
 
-/** Seconds typed in a box, with a dot or a comma: 0 or more, or null if unusable. */
-export function parseSeconds(value: string): number | null {
-	const trimmed = value.trim().replace(',', '.');
-	if (!/^\d*\.?\d+$|^\d+\.$/.test(trimmed)) return null;
-	const seconds = Number(trimmed);
-	return Number.isFinite(seconds) ? seconds : null;
-}
