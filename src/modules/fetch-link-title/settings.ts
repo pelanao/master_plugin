@@ -91,7 +91,7 @@ export function fetchLinkTitleSettingDefinitions(
 			(row) =>
 				row
 					.addText((text) =>
-						setUpNumberInput(text, TITLE_LENGTH_RANGE, () => settings.maxTitleLength, async (value) => {
+						setUpNumberInput(row, text, TITLE_LENGTH_RANGE, () => settings.maxTitleLength, async (value) => {
 							settings.maxTitleLength = value;
 							await save();
 						}),

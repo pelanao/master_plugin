@@ -78,6 +78,15 @@ export class FakeInput {
 	setAttribute(name: string, value: string): void {
 		this.attributes[name] = value;
 	}
+	blur(): void {
+		this.dispatch('blur');
+	}
+	/** Press `key` in the box. Returns false if the box prevented its default action. */
+	press(key: string): boolean {
+		let prevented = false;
+		this.dispatch('keydown', { key, preventDefault: () => (prevented = true) });
+		return !prevented;
+	}
 
 	/** Type `text` over the box's contents, as a user would. Returns false if the box refused it. */
 	typeIn(text: string): boolean {
@@ -135,6 +144,8 @@ export class Setting {
 	name = '';
 	desc = '';
 	readonly texts: TextComponent[] = [];
+	/** The message `setErrorMessage` shows under the controls, or null. */
+	errorMessage: string | null = null;
 	constructor(public containerEl: unknown) {
 		Setting.drawn.push(this);
 	}
@@ -147,6 +158,10 @@ export class Setting {
 		return this;
 	}
 	setHeading(): this {
+		return this;
+	}
+	setErrorMessage(message: string | null): this {
+		this.errorMessage = message;
 		return this;
 	}
 	addText(build: (text: TextComponent) => unknown): this {

@@ -1,13 +1,15 @@
-import type { TextComponent } from 'obsidian';
+import type { Setting, TextComponent } from 'obsidian';
 
 /*
  * Number boxes for settings. The box is a real number field (so it uses
  * your system's number format), only digits and a decimal separator
  * can be typed (as many digits and decimals as the range allows), its
  * allowed range is part of the setting's description, and anything
- * outside that range is marked in red and not saved. Leaving the box sets
- * a value past a limit to that limit; anything else unusable (like an
- * empty box) shows the saved value again.
+ * outside that range is marked in red, explained under the box (as
+ * Obsidian's own number boxes do) and not saved. Leaving the box sets a
+ * value past a limit to that limit; anything else unusable (like an empty
+ * box) shows the saved value again. Escape puts the saved value back and
+ * leaves the box.
  * Either way the box never shows a value that isn't in effect.
  */
 
@@ -71,8 +73,9 @@ export function parseInRange(value: string, range: NumberRange): number | null {
 	return number;
 }
 
-/** Make `text` a number box for `range`, saving each usable value with `save`. */
+/** Make `text`, in `setting`'s row, a number box for `range`, saving each usable value with `save`. */
 export function setUpNumberInput(
+	setting: Setting,
 	text: TextComponent,
 	range: NumberRange,
 	saved: () => number,
@@ -88,9 +91,19 @@ export function setUpNumberInput(
 	// A number field reports '' for text it can't read (like "1,2,3"),
 	// so badInput is checked too.
 	const read = () => (input.validity.badInput ? null : parseInRange(input.value, range));
-	const markInvalid = (invalid: boolean) => {
-		input.toggleClass('master-plugin-invalid', invalid);
-		input.setAttribute('aria-invalid', String(invalid));
+	// What's wrong with the box's value, in Obsidian's words, or null.
+	const problem = (): string | null => {
+		if (read() !== null) return null;
+		const number = input.validity.badInput || input.value.trim() === '' ? NaN : Number(input.value);
+		if (number < range.min) return `Value must be at least ${range.min}`;
+		if (range.max !== undefined && number > range.max) return `Value must be at most ${range.max}`;
+		return 'Invalid number';
+	};
+	const mark = () => {
+		const message = problem();
+		input.toggleClass('master-plugin-invalid', message !== null);
+		input.setAttribute('aria-invalid', String(message !== null));
+		setting.setErrorMessage(message);
 	};
 
 	// Refuse characters that can't be part of an allowed number, typed or pasted.
@@ -102,7 +115,7 @@ export function setUpNumberInput(
 	// The box's text before the latest change, to undo an extra digit or decimal.
 	let lastValue = input.value;
 	// A saved value outside the range (from an older version) is marked too.
-	markInvalid(read() === null);
+	mark();
 	input.addEventListener('input', () => {
 		if (
 			hasTooManyDigits(input.value, range.digits) ||
@@ -112,8 +125,8 @@ export function setUpNumberInput(
 			return;
 		}
 		lastValue = input.value;
+		mark();
 		const value = read();
-		markInvalid(value === null);
 		if (value !== null) void save(value);
 	});
 	// Leaving the box (blur) with an unusable value: a value past a limit
@@ -123,7 +136,15 @@ export function setUpNumberInput(
 		const limit = input.validity.badInput ? null : limitPassed(input.value, range);
 		text.setValue(String(limit ?? saved()));
 		lastValue = input.value;
-		markInvalid(false);
+		mark();
 		if (limit !== null) void save(limit);
+	});
+	input.addEventListener('keydown', (evt) => {
+		if (evt.key !== 'Escape') return;
+		evt.preventDefault();
+		text.setValue(String(saved()));
+		lastValue = input.value;
+		mark();
+		input.blur();
 	});
 }

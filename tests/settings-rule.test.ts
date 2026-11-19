@@ -189,6 +189,49 @@ describe('every number setting does what it shows', () => {
 		}
 	});
 
+	test('a value outside the range is explained under the box, as Obsidian does', () => {
+		for (const box of allBoxes()) {
+			const cases: [string, string][] = [
+				[String(box.range.min - 1), `Value must be at least ${box.range.min}`],
+				['', 'Invalid number'],
+				['1,2,3', 'Invalid number'],
+			];
+			if (box.range.max !== undefined) cases.push([String(box.range.max + 1), `Value must be at most ${box.range.max}`]);
+			for (const [typed, message] of cases.filter(([t]) => !hasTooManyDigits(t, box.digits))) {
+				box.input.force(typed);
+				assert.equal(box.setting.errorMessage, message, `${box.setting.name}: "${typed}"`);
+			}
+			box.input.force(String(box.range.min));
+			assert.equal(box.setting.errorMessage, null, `${box.setting.name}: kept once valid`);
+		}
+	});
+
+	test('leaving the box clears the explanation', () => {
+		for (const box of allBoxes()) {
+			for (const typed of [String(box.range.min - 1), '']) {
+				box.input.force(typed);
+				box.input.blur();
+				assert.equal(box.setting.errorMessage, null, `${box.setting.name}: "${typed}"`);
+			}
+		}
+	});
+
+	test('Escape puts the saved value back and leaves the box', () => {
+		for (const box of allBoxes()) {
+			const saved = box.page.settings[box.key];
+			let left = false;
+			box.input.addEventListener('blur', () => (left = true));
+			box.input.force(String(box.range.min - 1));
+			assert.equal(box.input.press('Escape'), false, `${box.setting.name}: Escape not handled`);
+			assert.equal(box.input.value, String(saved), box.setting.name);
+			assert.equal(box.page.settings[box.key], saved, box.setting.name);
+			assert.equal(box.input.classes.has(INVALID), false, box.setting.name);
+			assert.equal(box.setting.errorMessage, null, box.setting.name);
+			assert.ok(left, `${box.setting.name}: still in the box`);
+			assert.ok(box.input.press('a'), `${box.setting.name}: other keys are left alone`);
+		}
+	});
+
 	test('leaving an empty box shows the value in effect again', () => {
 		for (const box of allBoxes()) {
 			const saved = box.page.settings[box.key];
@@ -236,6 +279,7 @@ describe('every number setting does what it shows', () => {
 			const saved = box.page.settings[box.key] as number;
 			const inRange = saved >= box.range.min && (box.range.max === undefined || saved <= box.range.max);
 			assert.equal(box.input.classes.has(INVALID), !inRange, box.setting.name);
+			assert.equal(box.setting.errorMessage !== null, !inRange, box.setting.name);
 		}
 	});
 });

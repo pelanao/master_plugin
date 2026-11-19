@@ -1,4 +1,5 @@
 import type {
+	Setting,
 	SettingDefinition,
 	SettingDefinitionItem,
 	TextComponent,
@@ -50,8 +51,8 @@ export function trimWhitespaceSettingDefinitions(
 		};
 	const toggleInput = (key: KeyOf<boolean>) => (t: ToggleComponent) =>
 		t.setValue(settings[key]).onChange(set(key));
-	const numberInput = (range: NumberRange, key: KeyOf<number>) => (text: TextComponent) =>
-		setUpNumberInput(text, range, () => settings[key], set(key));
+	const numberInput = (row: Setting, range: NumberRange, key: KeyOf<number>) => (text: TextComponent) =>
+		setUpNumberInput(row, text, range, () => settings[key], set(key));
 
 	const toggle = (name: string, desc: string, key: KeyOf<boolean>) =>
 		settingRow(name, desc, (row) => row.addToggle(toggleInput(key)));
@@ -67,7 +68,7 @@ export function trimWhitespaceSettingDefinitions(
 			`Also trim the note this many seconds after you stop typing, not only when you save. 0 trims right after each change. Whitespace at the cursor and anything selected are left alone. ${describeRange(DELAY_RANGE)}`,
 			(row) =>
 				row
-					.addText(numberInput(DELAY_RANGE, 'autoTrimDelay'))
+					.addText(numberInput(row, DELAY_RANGE, 'autoTrimDelay'))
 					.addToggle(toggleInput('autoTrim')),
 		),
 		toggle(
@@ -91,7 +92,7 @@ export function trimWhitespaceSettingDefinitions(
 			settingRow(
 				'Line breaks to keep at the end',
 				`Used with trim trailing lines. Use 1 to end every note with a single line break. ${describeRange(LINES_RANGE)}`,
-				(row) => row.addText(numberInput(LINES_RANGE, 'trailingLinesToKeep')),
+				(row) => row.addText(numberInput(row, LINES_RANGE, 'trailingLinesToKeep')),
 			),
 		]),
 
