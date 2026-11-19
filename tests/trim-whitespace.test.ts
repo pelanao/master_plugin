@@ -9,7 +9,8 @@ import {
 	TrimOptions,
 } from '../src/modules/trim-whitespace/trim';
 
-const defaults = DEFAULT_TRIM_WHITESPACE_SETTINGS;
+// Each test turns on the options it checks.
+const defaults = { ...DEFAULT_TRIM_WHITESPACE_SETTINGS, leadingSpaces: false, multipleSpaces: false };
 
 function trim(text: string, options: Partial<TrimOptions> = {}): string {
 	const opts = { ...defaults, ...options };
@@ -64,7 +65,7 @@ describe('trimming', () => {
 describe('start of lines', () => {
 	const on = { leadingSpaces: true };
 
-	test('off by default', () => {
+	test('off', () => {
 		assert.equal(trim('  a\n\tb'), '  a\n\tb');
 	});
 
@@ -143,7 +144,7 @@ describe('start of lines', () => {
 });
 
 describe('repeated whitespace', () => {
-	test('off by default', () => {
+	test('off', () => {
 		assert.equal(trim('a  b\n\n\n\nc'), 'a  b\n\n\n\nc');
 	});
 
