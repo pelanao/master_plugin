@@ -27,8 +27,15 @@ go in `KNOWN_ISSUES.md` and are not fixed unless the user asks.
   `v`). Only tagged `main` goes to the notes vault, and never `data.json`.
 - To test unfinished branches together, merge them into a throwaway branch;
   never into `main`.
-- Merging, tagging, renaming, deleting or pushing branches: only when the
-  user asks.
+- Committing, merging, tagging, renaming, deleting or pushing: only when
+  the user explicitly asks. The user writes most commit messages; say which
+  files belong together and draft a message only if asked.
+- Commits are focused (one logical change) with a meaningful message: what
+  changed, then why.
+- Work on several features at once is fine, uncommitted side by side.
+  When committing, each feature (module) gets its own commits: stage only
+  its files (`git add <paths>`, or `git add -p` for a file two features
+  share), never `git add -A`.
 
 ## Behaviour must match what's shown
 
