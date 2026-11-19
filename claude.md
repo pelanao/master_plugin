@@ -6,6 +6,11 @@ The instructions should be exteremely concise so as to have the corrrect result 
 The objective is to replicate the desired core functionality of existing plugins with own code, such that there are no dwependencies, and much of the code is trimmed down and refactored.
 
 
+## Scope: core functionality first
+
+Replicate the original plugins' core features. Bugs the original also has
+go in `KNOWN_ISSUES.md` and are not fixed unless the user asks.
+
 ## Branching: GitHub Flow with tagged releases
 
 - `main` is always deployable to the notes vault. Never commit to `main`.
