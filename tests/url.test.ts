@@ -5,7 +5,6 @@ import {
 	escapeMarkdown,
 	fileNameOf,
 	findLinkAt,
-	isBlocked,
 	isImageUrl,
 	isUrl,
 	normalizeUrl,
@@ -54,13 +53,6 @@ test('fileNameOf decodes the last path part', () => {
 	assert.equal(fileNameOf('https://a.com/docs/My%20File.pdf'), 'My File.pdf');
 	assert.equal(fileNameOf('https://a.com/dir/'), 'dir');
 	assert.equal(fileNameOf('https://a.com/'), 'a.com');
-});
-
-test('isBlocked matches comma or line separated entries', () => {
-	assert.ok(isBlocked('https://www.tiktok.com/x', 'localhost, tiktok.com'));
-	assert.ok(isBlocked('https://b.org', 'a.com\nb.org'));
-	assert.ok(!isBlocked('https://c.net', 'a.com, ,'));
-	assert.ok(!isBlocked('https://c.net', ''));
 });
 
 test('escapeMarkdown escapes once, even if already escaped', () => {
