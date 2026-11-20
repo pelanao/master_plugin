@@ -1,3 +1,4 @@
+import { CommandsModule } from './commands';
 import type { FeatureModuleClass } from './feature-module';
 import { FetchLinkTitleModule } from './fetch-link-title';
 import { TrimWhitespaceModule } from './trim-whitespace';
@@ -9,4 +10,5 @@ import { TrimWhitespaceModule } from './trim-whitespace';
 export const MODULES: FeatureModuleClass[] = [
 	FetchLinkTitleModule,
 	TrimWhitespaceModule,
+	CommandsModule,
 ];
