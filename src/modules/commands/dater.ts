@@ -1,4 +1,5 @@
-import { EditorView, ViewUpdate } from '@codemirror/view';
+import type { Transaction } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
 import { App, Component, editorInfoField, Notice, TAbstractFile, TFile } from 'obsidian';
 import type { AddExtension } from './feature';
 
@@ -66,17 +67,15 @@ export class ModifiedDate extends Component {
 	}
 
 	onload(): void {
-		this.register(this.addExtension(EditorView.updateListener.of((update) => this.onUpdate(update))));
+		const listener = EditorView.updateListener.of((update) => {
+			const file = update.state.field(editorInfoField, false)?.file;
+			if (isOwnEdit(update.transactions) && isNote(file)) this.edited(file);
+		});
+		this.register(this.addExtension(listener));
 	}
 
-	private onUpdate(update: ViewUpdate): void {
-		// Only your own edits: opening a note or syncing it changes the text too.
-		const edited = update.transactions.some(
-			(tr) => tr.docChanged && ['input', 'delete', 'move', 'undo', 'redo'].some((e) => tr.isUserEvent(e)),
-		);
-		const file = update.state.field(editorInfoField, false)?.file;
-		if (!edited || !isNote(file)) return;
-
+	/** `file` was just edited by you. */
+	edited(file: TFile): void {
 		const today = dateLink(Date.now());
 		const saved = this.app.metadataCache.getFileCache(file)?.frontmatter?.[MODIFIED] as unknown;
 		if (saved === today || this.stamped.get(file.path) === today) return;
@@ -85,6 +84,13 @@ export class ModifiedDate extends Component {
 			frontmatter[MODIFIED] = today;
 		});
 	}
+}
+
+const OWN_EDITS = ['input', 'delete', 'move', 'undo', 'redo'];
+
+/** Whether the text changed through your own editing: opening a note or syncing it changes the text too. */
+export function isOwnEdit(transactions: readonly Transaction[]): boolean {
+	return transactions.some((tr) => tr.docChanged && OWN_EDITS.some((event) => tr.isUserEvent(event)));
 }
 
 /** Give the open note whichever of `created` and `modified` it lacks, from the file's own dates. */

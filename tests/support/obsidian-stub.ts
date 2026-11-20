@@ -2,8 +2,9 @@
  * Stand-in for the 'obsidian' package, which only exists inside the app.
  * Only covers what the plugin's code touches when loading and switching
  * modules; it renders no UI. Component mirrors Obsidian 1.15.1's: load()
- * runs onload once, unload() unloads children, runs every registered
- * cleanup, then onunload.
+ * runs onload once, then loads children; unload() unloads children
+ * (newest first), runs every registered cleanup (newest first), then
+ * onunload.
  */
 
 export class Component {
@@ -19,13 +20,14 @@ export class Component {
 		this._loaded = true;
 		this.loads++;
 		this.onload();
+		for (const child of this._children.slice()) child.load();
 	}
 
 	unload(): void {
 		if (!this._loaded) return;
 		this._loaded = false;
 		this.unloads++;
-		for (const child of this._children.splice(0)) child.unload();
+		while (this._children.length > 0) this._children.pop()?.unload();
 		while (this._events.length > 0) this._events.pop()?.();
 		this.onunload();
 	}
