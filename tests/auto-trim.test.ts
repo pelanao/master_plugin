@@ -149,7 +149,7 @@ describe('editor while typing', () => {
 			transaction: (tx: { changes: unknown[] }) => calls.push(tx),
 		};
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
-		trimEditor(editor as any, defaults, 4, true);
+		trimEditor(editor as any, defaults, true);
 		assert.deepEqual(calls, [
 			{ changes: [{ from: { line: 0, ch: 1 }, to: { line: 0, ch: 3 }, text: '' }] },
 		]);

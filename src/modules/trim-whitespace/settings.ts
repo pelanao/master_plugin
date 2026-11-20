@@ -25,7 +25,6 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 	trailingLines: true,
 	trailingLinesToKeep: 0,
 	leadingSpaces: true,
-	preserveIndentedLists: true,
 	multipleSpaces: true,
 	multipleTabs: false,
 	multipleLines: false,
@@ -109,13 +108,8 @@ export function trimWhitespaceSettingDefinitions(
 		group('Start of lines', [
 			toggle(
 				'Trim leading spaces',
-				'Remove spaces from the indentation of each line, also when they come after a tab. Tabs are kept. Text indented only with spaces, such as indented code blocks, loses its indentation.',
+				'Remove spaces from the indentation of each line, also when they come after a tab. Tabs are kept. Text indented only with spaces, such as indented code blocks or lists, loses its indentation.',
 				'leadingSpaces',
-			),
-			toggle(
-				'Keep list nesting',
-				'List items indented only with spaces get tabs instead, at the same nesting level. Turn off to just remove the spaces, which can un-nest them.',
-				'preserveIndentedLists',
 			),
 		]),
 

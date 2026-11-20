@@ -22,12 +22,6 @@ export interface TrimOptions {
 	 * tabs. Tabs are kept.
 	 */
 	leadingSpaces: boolean;
-	/**
-	 * When trimming the start of lines, re-indent list items indented only
-	 * with spaces with tabs, keeping their nesting, instead of just removing
-	 * the spaces.
-	 */
-	preserveIndentedLists: boolean;
 	/** Turn runs of spaces between words into one space. */
 	multipleSpaces: boolean;
 	/** Turn runs of tabs between words into one tab. */
@@ -52,9 +46,6 @@ export interface TrimEdit {
  */
 const FENCE = /^[ \t]*(?:>[ \t]*)*(?:(?:[-+*]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$/;
 
-/** A list item, once its indentation is removed. */
-const LIST_ITEM = /^(?:[-+*]|\d+[.)])(?:[ \t]|$)/;
-
 /**
  * A list item with nothing written yet (`- `, `1. `, `- [ ] `, also in a
  * quote). Its trailing whitespace starts with the one character after the
@@ -71,14 +62,9 @@ const EMPTY_LIST_ITEM = /^[ \t]*(?:>[ \t]*)*(?:[-+*]|\d+[.)])(?:[ \t]+\[.\])?(?=
  */
 type LineKind = 'code' | 'protected' | 'text';
 
-/**
- * The edits that trim `text`, in document order and never overlapping.
- * `tabSize` is the editor's tab width, used to compare how deep list
- * items are indented.
- */
-export function findTrimEdits(text: string, options: TrimOptions, tabSize = 4): TrimEdit[] {
+/** The edits that trim `text`, in document order and never overlapping. */
+export function findTrimEdits(text: string, options: TrimOptions): TrimEdit[] {
 	const edits: TrimEdit[] = [];
-	const lists = new ListNesting(tabSize);
 	const trailing = trailingRun(options.trailingSpaces, options.trailingTabs);
 	const blanks = new BlankRun(edits, options.multipleLines);
 
@@ -117,7 +103,7 @@ export function findTrimEdits(text: string, options: TrimOptions, tabSize = 4): 
 		} else {
 			blanks.end();
 			if (kind === 'text') {
-				edits.push(...lineEdits(line, lineStart, trailing, options, lists));
+				edits.push(...lineEdits(line, lineStart, trailing, options));
 			} else if (kind === 'protected' && trailing) {
 				const edit = trailingEdit(line, lineStart, trailing);
 				if (edit) edits.push(edit);
@@ -171,26 +157,11 @@ function lineEdits(
 	lineStart: number,
 	trailing: RegExp | null,
 	options: TrimOptions,
-	lists: ListNesting,
 ): TrimEdit[] {
 	const edits: TrimEdit[] = [];
 
 	const indent = /^[ \t]*/.exec(line)?.[0] ?? '';
-	const tabsOnly = indent.replace(/ /g, '');
-	if (LIST_ITEM.test(line.slice(indent.length))) {
-		const wanted = lists.place(indent, tabsOnly, options.preserveIndentedLists);
-		if (options.leadingSpaces && wanted !== indent) {
-			edits.push(
-				...(wanted === tabsOnly
-					? indentSpaceEdits(indent, lineStart)
-					: [{ from: lineStart, to: lineStart + indent.length, text: wanted }]),
-			);
-		}
-	} else {
-		// Text at the left edge (a paragraph, a heading) ends any list.
-		if (indent === '') lists.reset();
-		if (options.leadingSpaces) edits.push(...indentSpaceEdits(indent, lineStart));
-	}
+	if (options.leadingSpaces) edits.push(...indentSpaceEdits(indent, lineStart));
 
 	if (options.multipleSpaces || options.multipleTabs) {
 		edits.push(...collapseEdits(line, lineStart, options));
@@ -199,50 +170,6 @@ function lineEdits(
 	const end = trailing ? trailingEdit(line, lineStart, trailing) : null;
 	if (end) edits.push(end);
 	return edits;
-}
-
-/**
- * Tracks the list items seen so far, to tell how deep each one is nested
- * and give it tab indentation that keeps that nesting.
- */
-class ListNesting {
-	/** Open list items, outermost first: indentation width and new indentation. */
-	private stack: { width: number; indent: string }[] = [];
-
-	constructor(private readonly tabSize: number) {}
-
-	reset(): void {
-		this.stack = [];
-	}
-
-	/**
-	 * The indentation a list item should get. `tabsOnly` is its indentation
-	 * with the spaces removed, which is used when there's a tab in it (the
-	 * tabs carry the nesting). An item indented only with spaces would lose
-	 * its nesting that way, so with `reindent` on it gets one tab more than
-	 * the item it's nested in; with no such item, its spaces are kept.
-	 */
-	place(indent: string, tabsOnly: string, reindent: boolean): string {
-		const width = indentWidth(indent, this.tabSize);
-		while ((this.stack.at(-1)?.width ?? -1) >= width) this.stack.pop();
-
-		let wanted = tabsOnly;
-		if (reindent && indent !== '' && !indent.includes('\t')) {
-			const parent = this.stack.at(-1);
-			wanted = parent ? `${parent.indent}\t` : indent;
-		}
-		this.stack.push({ width, indent: wanted });
-		return wanted;
-	}
-}
-
-/** How many columns `indent` takes, with tabs stopping every `tabSize` columns. */
-function indentWidth(indent: string, tabSize: number): number {
-	let column = 0;
-	for (const char of indent) {
-		column = char === '\t' ? column + tabSize - (column % tabSize) : column + 1;
-	}
-	return column;
 }
 
 /**
