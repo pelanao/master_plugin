@@ -49,10 +49,17 @@ export class StructureDrawing {
 		if (draw !== this.draws) return;
 		await created.load(structure.data, structure.format);
 		created.setStyle(style);
+		created.setBackground(backgroundOf(this.settings()));
 	}
 
 	setStyle(style: StructureStyle): void {
 		this.renderer?.setStyle(style);
+	}
+
+	/** Settings every viewer shares, applied in place. */
+	settingsChanged(before: MacromoleculeViewerSettings): void {
+		const now = this.settings();
+		if (backgroundOf(now) !== backgroundOf(before)) this.renderer?.setBackground(backgroundOf(now));
 	}
 
 	resize(): void {
@@ -64,6 +71,10 @@ export class StructureDrawing {
 		this.renderer?.dispose();
 		this.renderer = null;
 	}
+}
+
+function backgroundOf({ background, backgroundColor }: MacromoleculeViewerSettings): string | null {
+	return background === 'color' ? backgroundColor : null;
 }
 
 /** Cmd (Ctrl off macOS), or Ctrl, which a trackpad pinch arrives with. */

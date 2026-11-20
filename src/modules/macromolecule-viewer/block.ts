@@ -117,6 +117,7 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 			this.drawing.resize();
 		}
 		this.openButton?.el.toggle(now.openFiles);
+		this.drawing.settingsChanged(before);
 		if (now.renderer !== before.renderer) void this.redraw();
 		else if (now.style !== before.style && !this.options?.style) this.drawing.setStyle(now.style);
 	}

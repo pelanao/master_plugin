@@ -254,17 +254,19 @@ describe('settings changes reach viewers already on screen', () => {
 	interface Drawn {
 		backend: string;
 		styles: string[];
+		backgrounds: (string | null)[];
 		resizes: number;
 		disposed: boolean;
 	}
 	const drawn: Drawn[] = [];
 	const fakeViewer = (backend: string) => ({
 		createRenderer: (container: FakeEl) => {
-			const d: Drawn = { backend, styles: [], resizes: 0, disposed: false };
+			const d: Drawn = { backend, styles: [], backgrounds: [], resizes: 0, disposed: false };
 			drawn.push(d);
 			return {
 				load: async () => {},
 				setStyle: (style: string) => d.styles.push(style),
+				setBackground: (color: string | null) => d.backgrounds.push(color),
 				resize: () => d.resizes++,
 				dispose: () => {
 					d.disposed = true;
@@ -387,6 +389,24 @@ describe('settings changes reach viewers already on screen', () => {
 		const { plain, row, off } = await setUp({ heightUnit: '%', heightPercent: 75 });
 		assert.equal(heightOf(plain), '600px');
 		assert.equal(box(row('Viewer height')).value, '75');
+		await off();
+	});
+
+	test('the background is transparent by default and changes in place, picker shown only for Color', async () => {
+		const { mod, row, off } = await setUp();
+		assert.deepEqual(drawn.map((d) => d.backgrounds), [[null], [null]]);
+		const background = row('Viewer background');
+		const picker = background?.colorPickers[0];
+		assert.equal(picker?.visible, false, 'hidden while Transparent');
+		await background?.dropdowns[0]?.changed?.('color');
+		assert.equal(picker?.visible, true);
+		await picker?.changed?.('#203040');
+		assert.deepEqual([mod.settings.background, mod.settings.backgroundColor], ['color', '#203040']);
+		assert.deepEqual(drawn.map((d) => d.backgrounds), [[null, '#ffffff', '#203040'], [null, '#ffffff', '#203040']]);
+		await background?.dropdowns[0]?.changed?.('transparent');
+		assert.equal(picker?.visible, false);
+		assert.equal(drawn.length, 2, 'no redraw');
+		assert.deepEqual(drawn.map((d) => d.resizes), [0, 0]);
 		await off();
 	});
 
@@ -551,8 +571,8 @@ describe('older saved settings', () => {
 			'a height past the new limit is kept until the box is edited',
 		);
 		assert.deepEqual(
-			[mod.settings.tabHeightUnit, mod.settings.tabHeight, mod.settings.tabHeightPercent, mod.settings.widthUnit, mod.settings.widthPercent],
-			['px', 400, 50, '%', 100],
+			[mod.settings.tabHeightUnit, mod.settings.tabHeight, mod.settings.tabHeightPercent, mod.settings.widthUnit, mod.settings.widthPercent, mod.settings.background],
+			['px', 400, 50, '%', 100, 'transparent'],
 			'the tab height and width start at the look they had before they were settings',
 		);
 	});
@@ -677,6 +697,7 @@ describe('the viewer fits the structure once it has its size', () => {
 					return {
 						load: async () => void calls.push(`fit at ${container.offsetWidth}x${container.offsetHeight}`),
 						setStyle: () => {},
+						setBackground: () => {},
 						resize: () => void calls.push('resize'),
 						dispose: () => container.remove(),
 					};
@@ -732,7 +753,7 @@ describe('Hold Cmd to zoom', () => {
 			load: async () => ({
 				createRenderer: (container: FakeElement) => {
 					viewers.push(container);
-					return { load: async () => {}, setStyle() {}, resize() {}, dispose: () => container.remove() };
+					return { load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose: () => container.remove() };
 				},
 			}),
 		} as never;
@@ -785,7 +806,7 @@ describe('the structure tab is laid out like a note', () => {
 				renameFile: async (file: { path: string }, path: string) => void renames.push([file.path, path]),
 			},
 		};
-		const files = { load: async () => ({ createRenderer: () => ({ load: async () => {}, setStyle() {}, resize() {}, dispose() {} }) }) } as never;
+		const files = { load: async () => ({ createRenderer: () => ({ load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose() {} }) }) } as never;
 		const current = { ...DEFAULTS, ...settings };
 		const view = new StructureFileView({ app } as never, () => current, new Set(), files);
 		view.file = pdb as never;

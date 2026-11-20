@@ -35,6 +35,11 @@ class ThreeDmolRenderer implements StructureRenderer {
 		this.viewer.render();
 	}
 
+	setBackground(color: string | null): void {
+		if (color) this.viewer.setBackgroundColor(color, 1);
+		else this.viewer.setBackgroundColor(0x000000, 0);
+	}
+
 	resize(): void {
 		this.viewer.resize();
 	}

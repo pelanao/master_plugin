@@ -184,7 +184,10 @@ export class Setting {
 	};
 	/** Inputs moved to the front of the controls with `controlEl.prepend`. */
 	readonly prepended: unknown[] = [];
-	readonly controlEl = { prepend: (el: unknown) => this.prepended.push(el) };
+	readonly controlEl = {
+		prepend: (el: unknown) => this.prepended.push(el),
+		lastElementChild: null as unknown,
+	};
 	constructor(public containerEl: unknown) {
 		Setting.drawn.push(this);
 	}
@@ -214,6 +217,26 @@ export class Setting {
 		const toggle = new ToggleComponent();
 		this.toggles.push(toggle);
 		build(toggle);
+		return this;
+	}
+	readonly colorPickers: { value: string; changed?: (value: string) => unknown; visible: boolean }[] = [];
+	addColorPicker(build: (picker: unknown) => unknown): this {
+		const picker = {
+			value: '',
+			changed: undefined as ((value: string) => unknown) | undefined,
+			visible: true,
+			setValue(value: string) {
+				picker.value = value;
+				return picker;
+			},
+			onChange(callback: (value: string) => unknown) {
+				picker.changed = callback;
+				return picker;
+			},
+		};
+		this.colorPickers.push(picker);
+		this.controlEl.lastElementChild = { toggleVisibility: (on: boolean) => (picker.visible = on) };
+		build(picker);
 		return this;
 	}
 	readonly dropdowns: DropdownComponent[] = [];

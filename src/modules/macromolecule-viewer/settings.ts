@@ -55,6 +55,9 @@ export interface MacromoleculeViewerSettings {
 	tabHeightPercent: number;
 	/** `![[file.pdb]]` embeds draw a viewer. */
 	embeds: boolean;
+	/** Behind every viewer: the note showing through, or `backgroundColor`. */
+	background: 'transparent' | 'color';
+	backgroundColor: string;
 	/** The scroll wheel over a viewer scrolls the page unless Cmd/Ctrl is held. */
 	holdToZoom: boolean;
 }
@@ -73,6 +76,8 @@ export const DEFAULT_MACROMOLECULE_VIEWER_SETTINGS: MacromoleculeViewerSettings 
 	tabHeight: 400,
 	tabHeightPercent: 50,
 	embeds: false,
+	background: 'transparent',
+	backgroundColor: '#ffffff',
 	holdToZoom: false,
 };
 
@@ -161,6 +166,31 @@ export function macromoleculeViewerSettingDefinitions(
 			'Viewer width',
 			'Width of each viewer in a note, in pixels or in % of the width of the note\'s text. A block\'s "width:" line sets its own.',
 			(row) => addSizeControls(row, BLOCK_WIDTH, settings, save),
+		),
+		settingRow(
+			'Viewer background',
+			'Behind every viewer: Transparent shows the note; Color fills it with the colour picked here.',
+			(row) => {
+				row.addColorPicker((picker) =>
+					picker.setValue(settings.backgroundColor).onChange(async (value) => {
+						settings.backgroundColor = value;
+						await save();
+					}),
+				);
+				// Hidden, not removed, so the description doesn't rewrap.
+				const pickerEl = row.controlEl.lastElementChild as HTMLElement | null;
+				pickerEl?.toggleVisibility(settings.background === 'color');
+				row.addDropdown((dropdown) =>
+					dropdown
+						.addOptions({ transparent: 'Transparent', color: 'Color' })
+						.setValue(settings.background)
+						.onChange(async (value) => {
+							settings.background = value as MacromoleculeViewerSettings['background'];
+							pickerEl?.toggleVisibility(value === 'color');
+							await save();
+						}),
+				);
+			},
 		),
 		settingRow(
 			`Hold ${Platform.isMacOS ? 'Cmd' : 'Ctrl'} to zoom`,

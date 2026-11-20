@@ -122,6 +122,7 @@ export class StructureFileView extends FileView implements LiveViewer {
 			this.fitPage();
 			this.drawing.resize();
 		}
+		this.drawing.settingsChanged(before);
 		if (now.renderer !== before.renderer) void this.redraw();
 		else if (now.style !== before.style) this.drawing.setStyle(now.style);
 	}

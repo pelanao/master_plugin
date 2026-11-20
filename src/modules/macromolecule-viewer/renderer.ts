@@ -18,6 +18,8 @@ export const STYLE_NAMES: Record<StructureStyle, string> = {
 export interface StructureRenderer {
 	load(data: string, format: StructureFormat): Promise<void>;
 	setStyle(style: StructureStyle): void;
+	/** A CSS hex colour, or null for transparent (the note shows through). */
+	setBackground(color: string | null): void;
 	/** Fit the drawing to the container's current size. */
 	resize(): void;
 	/** Free the WebGL context and everything else the viewer holds. */
