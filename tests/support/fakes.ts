@@ -123,6 +123,18 @@ export function fakePlugin(saved: SavedSettings, fake = fakeApp()): any {
 		async saveSettings() {
 			plugin.saves++;
 		},
+		/**
+		 * Like Obsidian 1.15.1's Component.unload: each child in turn, newest
+		 * first, then the plugin's own cleanups, which remove its settings
+		 * tabs. An error stops it there, as in Obsidian.
+		 */
+		unload() {
+			for (const c of [...children].reverse() as { unload(): void }[]) {
+				children.delete(c);
+				c.unload();
+			}
+			tabs.length = 0;
+		},
 	};
 	plugin.modules = new ModuleManager(plugin);
 	plugin.modules.loadAll();

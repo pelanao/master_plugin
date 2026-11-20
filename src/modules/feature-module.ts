@@ -1,4 +1,4 @@
-import { App, Command, Component, Hotkey, SettingDefinitionItem } from 'obsidian';
+import { App, Command, Component, Hotkey, Notice, SettingDefinitionItem } from 'obsidian';
 import type MasterPlugin from '../main';
 import {
 	Added,
@@ -58,6 +58,20 @@ export abstract class FeatureModule<
 	 * by settings search. See `settingRow` in `src/ui/setting-definitions.ts`.
 	 */
 	settingDefinitions?(): SettingDefinitionItem[];
+
+	/*
+	 * Obsidian unloads a plugin's children one after another, then its own
+	 * cleanups (like settings tabs); an error stops all that midway. So an
+	 * error unloading one module is reported here and the rest goes on.
+	 */
+	unload(): void {
+		try {
+			super.unload();
+		} catch (error) {
+			console.error(`Master Plugin: the "${this.name}" module failed to unload`, error);
+			new Notice(`Master Plugin: the "${this.name}" module failed to unload. See the developer console.`);
+		}
+	}
 
 	/** Persist `this.settings`. */
 	protected async saveSettings(): Promise<void> {
