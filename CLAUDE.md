@@ -6,6 +6,13 @@ The instructions should be exteremely concise so as to have the corrrect result 
 The objective is to replicate the desired core functionality of existing plugins with own code, such that there are no dwependencies, and much of the code is trimmed down and refactored.
 
 
+## Answers
+
+Answer as briefly as possible: the result first, no restating the
+question, no recaps of what wasn't asked, no lists where a sentence does.
+Never cut what matters: failures, skipped steps, what to check, and
+decisions waiting on the user.
+
 ## Scope: core functionality first
 
 Replicate the original plugins' core features. Bugs the original also has
