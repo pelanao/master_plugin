@@ -17,6 +17,8 @@ export default defineConfig(
 		'tsconfig.json',
 		// Tests run in Node, not Obsidian; see tests/run.mjs.
 		'tests',
+		// Other writers' git worktrees; each is linted in its own folder.
+		'.claude/worktrees',
 	]),
 	{
 		languageOptions: {
