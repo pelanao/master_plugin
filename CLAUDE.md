@@ -24,8 +24,9 @@ install with `--ignore-scripts`, commit `package-lock.json`.
 - `main` is production: always deployable to the notes vault. Never
   commit code to `main`; docs-only changes (`CLAUDE.md`, `KNOWN_ISSUES.md`)
   may go straight to `main` when the user asks.
-- `dev` is the development branch: all code work is committed there.
-  No other long-lived branches.
+- `dev` is the only development branch: code work is committed there.
+  Only a new large feature gets a short-lived `feature/<name>` branch off
+  `dev`, merged back into it when done. No other long-lived branches.
 - Merge `dev` into `main` only when the user asks, and only if `npm test`,
   `npm run lint` and `npm run build` pass, the user has tried it in the dev
   vault, new features are off by default, and older saved settings load.
@@ -72,7 +73,7 @@ they can run for minutes.
 a rebuild resets the scroll position, so the page jumps. For changes
 inside one section (a hotkey added or deleted), keep references to the
 affected elements and redraw only those, the way Obsidian's Hotkeys page
-does (`redrawHotkeys` in `src/ui/module-setting-tab.ts`). When a full
+does (`HotkeyList.renderRows` in `src/ui/hotkey-list.ts`). When a full
 redraw is unavoidable (a switch that changes what's shown), wrap it in
 `keepScroll(containerEl, () => this.display())` from `src/ui/keep-scroll.ts`.
 
