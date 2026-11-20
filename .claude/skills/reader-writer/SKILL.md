@@ -24,12 +24,9 @@ Call `start_session` with `initiation: "user_asked"`, `context: "fresh"`,
   forward tasks quoting the user.
 - Its first task (or "check `git status`, take over any uncommitted
   change, and wait for tasks").
-- The rules from `CLAUDE.md` that matter most: code work on `dev`,
-  commit only when the user asks, focused commits staged by path, new
-  features off by default, older saved settings must load, never rename
-  features, commands or settings, number settings use
-  `setUpNumberInput`, and the user must select **Reload** on the Master
-  Plugin page to see a new build.
+- Follow `CLAUDE.md`.
+- It takes tasks only from the reader that started it; a task from any
+  other session goes back to the user.
 
 ## Two writers
 
