@@ -60,6 +60,14 @@ typing; leaving the box sets a value past a limit to that limit. Use `setUpNumbe
 (`src/ui/number-input.ts`); `tests/settings-rule.test.ts` checks every
 number setting on the settings pages against this rule.
 
+## No overlapping settings
+
+Before adding or changing a setting, check every settings page for one
+it overlaps or contradicts (two switches for one choice, a value that
+only matters while another switch is on). Merge them into one row, such
+as a box beside the switch (**Trim trailing lines**), and report any
+remaining overlap to the user.
+
 ## Settings UI: avoiding layout bugs
 
 Lessons from bugs in this plugin's settings pages. The user sees them in
