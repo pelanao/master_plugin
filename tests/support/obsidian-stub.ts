@@ -150,6 +150,9 @@ export class ToggleComponent {
 export class DropdownComponent {
 	options: Record<string, string> = {};
 	value = '';
+	/** Elements put just before the dropdown with `selectEl.before`, in order. */
+	readonly placedBefore: unknown[] = [];
+	readonly selectEl = { before: (el: unknown) => this.placedBefore.push(el) };
 	addOptions(options: Record<string, string>): this {
 		Object.assign(this.options, options);
 		return this;

@@ -5,6 +5,7 @@ import { STYLE_NAMES, StructureFormat, StructureStyle } from './renderer';
 import {
 	BLOCK_HEIGHT,
 	BLOCK_WIDTH,
+	cssWidth,
 	MacromoleculeViewerSettings,
 	sizeChanged,
 	SizeUnit,
@@ -25,11 +26,11 @@ export interface BlockOptions {
 	/** Link or path to the structure file, as written in the block. */
 	file: string;
 	style?: StructureStyle;
-	/** A CSS width, like "300px" or "50%", within the Viewer width setting's ranges. */
+	/** A CSS width, like "300px" or "50%", within the Viewer size setting's width ranges. */
 	width?: string;
 }
 
-/** A `width:` value within the Viewer width setting's ranges, or undefined. */
+/** A `width:` value within the Viewer size setting's width ranges, or undefined. */
 function parseWidth(value: string): string | undefined {
 	const [, digits = '', unit = ''] = /^(\d+)\s*(px|%)$/.exec(value) ?? [];
 	const { min, max = Infinity } = BLOCK_WIDTH.ranges[unit as SizeUnit] ?? { min: Infinity };
@@ -126,12 +127,10 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 		this.unload();
 	}
 
-	/** The block's own `width:`, else the Viewer width setting. */
+	/** The block's own `width:`, else the Viewer size setting's width. */
 	private setWidth(): void {
-		const { widthUnit, width, widthPercent } = this.settings();
-		const fromSettings = widthUnit === 'px' ? `${width}px` : `${widthPercent}%`;
 		const own = typeof this.parsed === 'string' ? undefined : this.parsed.width;
-		this.containerEl.setCssProps({ '--master-plugin-molecule-width': own ?? fromSettings });
+		this.containerEl.setCssProps({ '--master-plugin-molecule-width': own ?? cssWidth(this.settings(), BLOCK_WIDTH) });
 	}
 
 	/** In %, waits for the pane: a block is drawn before it's put on the page. */

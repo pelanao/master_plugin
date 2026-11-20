@@ -23,8 +23,8 @@ export interface NumberRange {
 }
 
 /** The range shown under a setting's description, like "Range: 1-1000". */
-export function describeRange(range: NumberRange): string {
-	return `Range: ${range.max === undefined ? `${range.min} or more` : `${range.min}-${range.max}`}`;
+export function describeRange(range: NumberRange, label?: string): string {
+	return `${label ? `${label} range` : 'Range'}: ${range.max === undefined ? `${range.min} or more` : `${range.min}-${range.max}`}`;
 }
 
 /** Whether a number box's `value` has more than `decimals` decimals. */
@@ -66,13 +66,18 @@ export function parseInRange(value: string, range: NumberRange): number | null {
 	return number;
 }
 
-/** Make `text`, in `setting`'s row, a number box for `range` (shown under the description), saving each usable value with `save`. */
+/**
+ * Make `text`, in `setting`'s row, a number box for `range` (shown under the
+ * description, after `label` in a row with several boxes), saving each
+ * usable value with `save`.
+ */
 export function setUpNumberInput(
 	setting: Setting,
 	text: TextComponent,
 	range: NumberRange,
 	saved: () => number,
 	save: (value: number) => Promise<void>,
+	label?: string,
 ): void {
 	const input = text.inputEl;
 	input.type = 'number';
@@ -80,7 +85,7 @@ export function setUpNumberInput(
 	if (range.max !== undefined) input.max = String(range.max);
 	input.step = range.decimals === 0 ? '1' : 'any';
 	input.addClass('master-plugin-number-input');
-	setting.descEl.createDiv({ cls: 'master-plugin-range', text: describeRange(range) });
+	setting.descEl.createDiv({ cls: 'master-plugin-range', text: describeRange(range, label) });
 
 	// A number field reports '' for text it can't read (like "1,2,3"),
 	// so badInput is checked too.

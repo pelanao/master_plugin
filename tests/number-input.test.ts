@@ -14,6 +14,7 @@ describe('number boxes', () => {
 		assert.equal(describeRange({ min: 1, max: 1000, decimals: 0, digits: 4 }), 'Range: 1-1000');
 		assert.equal(describeRange({ min: 0, max: 5, decimals: 1, digits: 2 }), 'Range: 0-5');
 		assert.equal(describeRange({ min: 0, decimals: 2, digits: 2 }), 'Range: 0 or more');
+		assert.equal(describeRange({ min: 10, max: 100, decimals: 0, digits: 3 }, 'Width'), 'Width range: 10-100');
 	});
 
 	test('more than the allowed decimals is too many', () => {

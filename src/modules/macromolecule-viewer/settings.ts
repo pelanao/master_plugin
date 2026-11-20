@@ -1,13 +1,14 @@
-import { Platform, Setting, SettingDefinitionItem, TextComponent } from 'obsidian';
+import { Platform, Setting, SettingDefinitionItem, setTooltip, TextComponent } from 'obsidian';
 import { NumberRange, setUpNumberInput } from '../../ui/number-input';
 import { settingRow } from '../../ui/setting-definitions';
 import { RENDERERS, RendererId, STYLE_NAMES, StructureStyle } from './renderer';
 
 export type SizeUnit = 'px' | '%';
 
-/** The settings holding one size: its unit and a value per unit, so switching units loses nothing. */
+/** The settings holding one size: its unit (which sizes can share) and a value per unit, so switching units loses nothing. */
 export interface SizeKeys {
-	unit: 'heightUnit' | 'tabHeightUnit' | 'widthUnit';
+	name: 'Width' | 'Height';
+	unit: 'heightUnit' | 'tabHeightUnit';
 	px: 'height' | 'tabHeight' | 'width';
 	'%': 'heightPercent' | 'tabHeightPercent' | 'widthPercent';
 	ranges: Record<SizeUnit, NumberRange>;
@@ -18,15 +19,23 @@ const HEIGHT_RANGES: Record<SizeUnit, NumberRange> = {
 	'%': { min: 10, max: 100, decimals: 0, digits: 3 },
 };
 
-export const BLOCK_HEIGHT: SizeKeys = { unit: 'heightUnit', px: 'height', '%': 'heightPercent', ranges: HEIGHT_RANGES };
+export const BLOCK_HEIGHT: SizeKeys = {
+	name: 'Height',
+	unit: 'heightUnit',
+	px: 'height',
+	'%': 'heightPercent',
+	ranges: HEIGHT_RANGES,
+};
 export const TAB_HEIGHT: SizeKeys = {
+	name: 'Height',
 	unit: 'tabHeightUnit',
 	px: 'tabHeight',
 	'%': 'tabHeightPercent',
 	ranges: HEIGHT_RANGES,
 };
 export const BLOCK_WIDTH: SizeKeys = {
-	unit: 'widthUnit',
+	name: 'Width',
+	unit: 'heightUnit',
 	px: 'width',
 	'%': 'widthPercent',
 	ranges: { px: { min: 50, max: 2000, decimals: 0, digits: 4 }, '%': HEIGHT_RANGES['%'] },
@@ -37,14 +46,13 @@ export interface MacromoleculeViewerSettings {
 	renderer: RendererId;
 	/** Style for blocks without a `style:` line. */
 	style: StructureStyle;
-	/** Unit of a viewer's height in a note. */
+	/** Unit of a viewer's width and height in a note. */
 	heightUnit: SizeUnit;
 	/** Viewer height in pixels, while `heightUnit` is px. */
 	height: number;
 	/** Viewer height in % of the visible height of the note's pane, while `heightUnit` is %. */
 	heightPercent: number;
 	/** Like the height, for a viewer's width in a note; in % of the width of the note's text. */
-	widthUnit: SizeUnit;
 	width: number;
 	widthPercent: number;
 	/** Open structure files from the file list in a 3D viewer tab. */
@@ -68,8 +76,8 @@ export const DEFAULT_MACROMOLECULE_VIEWER_SETTINGS: MacromoleculeViewerSettings 
 	heightUnit: 'px',
 	height: 400,
 	heightPercent: 50,
-	widthUnit: '%',
-	width: 600,
+	// Obsidian's default readable line width.
+	width: 700,
 	widthPercent: 100,
 	openFiles: false,
 	tabHeightUnit: 'px',
@@ -86,6 +94,12 @@ export function viewerHeight(settings: MacromoleculeViewerSettings, keys: SizeKe
 	const unit = settings[keys.unit];
 	const value = settings[keys[unit]];
 	return unit === 'px' ? value : Math.round((paneHeight * value) / 100);
+}
+
+/** The width in `keys` as CSS: pixels, or % of the element it's in. */
+export function cssWidth(settings: MacromoleculeViewerSettings, keys: SizeKeys): string {
+	const unit = settings[keys.unit];
+	return `${settings[keys[unit]]}${unit}`;
 }
 
 export function sizeChanged(
@@ -135,7 +149,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Show embedded structure files',
-			'Embeds like ![[file.pdb]] of .pdb, .ent, .cif or .mmcif files in notes show a viewer instead of the file name, drawn with the viewer, default style and viewer height set here.',
+			'Embeds like ![[file.pdb]] of .pdb, .ent, .cif or .mmcif files in notes show a viewer instead of the file name, drawn with the viewer, default style and viewer size set here.',
 			(row) =>
 				row.addToggle((toggle) =>
 					toggle.setValue(settings.embeds).onChange(async (value) => {
@@ -145,10 +159,10 @@ export function macromoleculeViewerSettingDefinitions(
 				),
 		),
 		settingRow(
-			'Open structure files in a tab',
-			'Selecting a .pdb, .ent, .cif or .mmcif file in the file list opens it in a 3D viewer tab, drawn with the viewer and default style above, this tall in pixels or in % of the visible height of the tab. If another plugin already opens one of these file types, that type is left to it.',
+			'Enable structure tab',
+			"Open .pdb, .ent, .cif and .mmcif files from the file list in a 3D viewer tab, this tall in pixels or % of the tab's visible height. File types another plugin already opens are left to it.",
 			(row) => {
-				addSizeControls(row, TAB_HEIGHT, settings, save);
+				addSizeControls(row, [TAB_HEIGHT], settings, save);
 				row.addToggle((toggle) =>
 					toggle.setValue(settings.openFiles).onChange(async (value) => {
 						settings.openFiles = value;
@@ -158,14 +172,9 @@ export function macromoleculeViewerSettingDefinitions(
 			},
 		),
 		settingRow(
-			'Viewer height',
-			'Height of each viewer in a note, in pixels or in % of the visible height of the pane showing the note.',
-			(row) => addSizeControls(row, BLOCK_HEIGHT, settings, save),
-		),
-		settingRow(
-			'Viewer width',
-			'Width of each viewer in a note, in pixels or in % of the width of the note\'s text. A block\'s "width:" line sets its own.',
-			(row) => addSizeControls(row, BLOCK_WIDTH, settings, save),
+			'Viewer size',
+			'Width and height of each viewer in a note, in pixels or in % (of the note\'s text width / the pane\'s visible height). A block\'s "width:" line sets its own width.',
+			(row) => addSizeControls(row, [BLOCK_WIDTH, BLOCK_HEIGHT], settings, save),
 		),
 		settingRow(
 			'Viewer background',
@@ -206,47 +215,58 @@ export function macromoleculeViewerSettingDefinitions(
 	];
 }
 
-/** A number box and a px/% dropdown for the size in `keys`. */
+/** A number box for each size in `sizes`, in order, then one px/% dropdown: the unit they share. */
 function addSizeControls(
 	row: Setting,
-	keys: SizeKeys,
+	sizes: SizeKeys[],
 	settings: MacromoleculeViewerSettings,
 	save: () => Promise<void>,
 ): void {
-	let removeBox = addSizeBox(row, keys, settings, save);
-	row.addDropdown((dropdown) =>
-			dropdown
-				.addOptions({ px: 'px', '%': '%' })
-				.setValue(settings[keys.unit])
-				.onChange(async (value) => {
-					settings[keys.unit] = value as SizeUnit;
-					// Only this row's box and range line change, so the page keeps its scroll position.
-					removeBox();
-					removeBox = addSizeBox(row, keys, settings, save);
-					await save();
-				}),
-		);
+	const unit = sizes[0]?.unit ?? 'heightUnit';
+	let removeBoxes = (): void => {};
+	row.addDropdown((dropdown) => {
+		// All of the row's boxes are redrawn on a unit change, so their range lines keep their order.
+		const addBoxes = () => {
+			const removers = sizes.map((keys) => addSizeBox(row, keys, settings, save, dropdown.selectEl, sizes.length > 1));
+			removeBoxes = () => removers.forEach((remove) => remove());
+		};
+		dropdown
+			.addOptions({ px: 'px', '%': '%' })
+			.setValue(settings[unit])
+			.onChange(async (value) => {
+				settings[unit] = value as SizeUnit;
+				// Only this row's boxes and range lines change, so the page keeps its scroll position.
+				removeBoxes();
+				addBoxes();
+				await save();
+			});
+		addBoxes();
+	});
 }
 
-/** Add the number box for the current unit before the row's other controls; returns how to remove it. */
+/** Add the number box for the size's current unit before `dropdownEl`; returns how to remove it. */
 function addSizeBox(
 	row: Setting,
 	keys: SizeKeys,
 	settings: MacromoleculeViewerSettings,
 	save: () => Promise<void>,
+	dropdownEl: HTMLElement | undefined,
+	labelRange: boolean,
 ): () => void {
 	const unit = settings[keys.unit];
 	const key = keys[unit];
 	let box!: TextComponent;
 	row.addText((text) => {
 		box = text;
-		setUpNumberInput(row, text, keys.ranges[unit], () => settings[key], async (value) => {
+		const saveValue = async (value: number) => {
 			settings[key] = value;
 			await save();
-		});
+		};
+		setUpNumberInput(row, text, keys.ranges[unit], () => settings[key], saveValue, labelRange ? keys.name : undefined);
 	});
+	setTooltip(box.inputEl, keys.name);
 	const rangeLine = row.descEl.lastElementChild;
-	row.controlEl.prepend(box.inputEl);
+	dropdownEl?.before(box.inputEl);
 	return () => {
 		box.inputEl.remove();
 		rangeLine?.remove();

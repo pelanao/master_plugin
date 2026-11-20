@@ -70,12 +70,12 @@ function pages(overrides: Record<string, unknown> = {}): Page[] {
 		page('Macromolecule viewer', DEFAULT_MACROMOLECULE_VIEWER_SETTINGS, (s, save) =>
 			drawDefinitions(macromoleculeViewerSettingDefinitions(s, save)),
 		),
-		// Viewer height shows the box for its unit only: px above, % here.
+		// The size boxes show the box for their unit only: as saved above, the other unit here.
 		page(
 			'Macromolecule viewer, height in %',
 			DEFAULT_MACROMOLECULE_VIEWER_SETTINGS,
 			(s, save) => drawDefinitions(macromoleculeViewerSettingDefinitions(s, save)),
-			{ group: 'Macromolecule viewer', settings: { heightUnit: '%', tabHeightUnit: '%', widthUnit: 'px' } },
+			{ group: 'Macromolecule viewer', settings: { heightUnit: '%', tabHeightUnit: '%' } },
 		),
 	];
 }
@@ -157,8 +157,10 @@ describe('every number setting does what it shows', () => {
 	});
 
 	test('the range shown under the description is exactly the range the box enforces', () => {
-		for (const box of allBoxes()) {
-			assert.deepEqual(box.setting.descLines, [describeRange(box.range)], box.setting.name);
+		// One line per box, in the boxes' order; with several boxes, each named like its tooltip.
+		for (const [setting, boxes] of Map.groupBy(allBoxes(), (box) => box.setting)) {
+			const label = (box: NumberBox) => (boxes.length > 1 ? (box.input as unknown as { tooltip: string }).tooltip : undefined);
+			assert.deepEqual(setting.descLines, boxes.map((box) => describeRange(box.range, label(box))), setting.name);
 		}
 	});
 

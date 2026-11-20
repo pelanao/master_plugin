@@ -152,7 +152,7 @@ describe('opening structure files in a tab', () => {
 		const { mod, views } = plugin(false);
 		Setting.drawn = [];
 		drawDefinitions(mod.settingDefinitions());
-		const toggle = Setting.drawn.find((s) => s.name === 'Open structure files in a tab')?.toggles[0];
+		const toggle = Setting.drawn.find((s) => s.name === 'Enable structure tab')?.toggles[0];
 		await toggle?.changed?.(true);
 		assert.ok(views.has(VIEW));
 		await toggle?.changed?.(false);
@@ -312,7 +312,7 @@ describe('settings changes reach viewers already on screen', () => {
 
 	test('the height changes in place, without drawing again', async () => {
 		const { plain, sticks, row, off } = await setUp();
-		const input = row('Viewer height')?.texts[0]?.inputEl as unknown as { force(value: string): void };
+		const input = row('Viewer size')?.texts[1]?.inputEl as unknown as { force(value: string): void };
 		input.force('650'); // within Range: 50-1000
 		await settle();
 		for (const el of [plain, sticks]) assert.equal(el.css['--master-plugin-molecule-height'], '650px');
@@ -323,17 +323,19 @@ describe('settings changes reach viewers already on screen', () => {
 
 	const heightOf = (el: FakeEl) => el.css['--master-plugin-molecule-height'];
 	type Row = Setting | undefined;
+	/** A row's latest boxes: its last one, and (with two) the one before. */
 	const box = (row: Row) => row?.texts.at(-1)?.inputEl as unknown as FakeInput;
+	const firstBox = (row: Row) => row?.texts.at(-2)?.inputEl as unknown as FakeInput;
 
 	test('switching the height to % uses the pane height, and switching back restores the px value', async () => {
 		const { mod, plain, row, off } = await setUp();
-		const height = row('Viewer height');
-		assert.deepEqual(height?.descLines, ['Range: 50-1000']);
+		const height = row('Viewer size');
+		assert.deepEqual(height?.descLines, ['Width range: 50-2000', 'Height range: 50-1000']);
 		await height?.dropdowns[0]?.changed?.('%');
 		assert.equal(mod.settings.heightUnit, '%');
-		assert.deepEqual(height?.descLines, ['Range: 10-100'], 'the range line follows the unit');
+		assert.deepEqual(height?.descLines, ['Width range: 10-100', 'Height range: 10-100'], 'the lines follow the unit, in order');
 		assert.equal(box(height).value, '50');
-		assert.ok((height?.texts[0]?.inputEl as unknown as FakeInput).removed, 'the px box is gone');
+		assert.ok((height?.texts[1]?.inputEl as unknown as FakeInput).removed, 'the px box is gone');
 		await settle();
 		assert.equal(heightOf(plain), '400px', '50% of an 800 px pane');
 
@@ -345,7 +347,7 @@ describe('settings changes reach viewers already on screen', () => {
 		assert.equal(heightOf(plain), '300px', 'follows the pane');
 
 		await height?.dropdowns[0]?.changed?.('px');
-		assert.deepEqual(height?.descLines, ['Range: 50-1000']);
+		assert.deepEqual(height?.descLines, ['Width range: 50-2000', 'Height range: 50-1000']);
 		assert.equal(box(height).value, '400', 'the px value was kept');
 		await settle();
 		assert.equal(heightOf(plain), '400px');
@@ -356,9 +358,21 @@ describe('settings changes reach viewers already on screen', () => {
 		await off();
 	});
 
+	test('Viewer size: Width then Height, named by tooltips, then one unit for both', () => {
+		const settings = { ...DEFAULTS };
+		Setting.drawn = [];
+		drawDefinitions(macromoleculeViewerSettingDefinitions(settings, async () => {}));
+		const size = Setting.drawn.find((s) => s.name === 'Viewer size');
+		const [width, height] = size?.texts ?? [];
+		assert.equal(size?.dropdowns.length, 1);
+		assert.deepEqual(size?.dropdowns[0]?.placedBefore, [width?.inputEl, height?.inputEl]);
+		assert.deepEqual([width, height].map((t) => (t?.inputEl as unknown as { tooltip: string }).tooltip), ['Width', 'Height']);
+		assert.equal(Setting.drawn.some((s) => s.name === 'Viewer height' || s.name === 'Viewer width'), false, 'one row');
+	});
+
 	test("the tab's height, beside its switch, leaves the blocks alone", async () => {
 		const { mod, plain, row, off } = await setUp();
-		const tab = row('Open structure files in a tab');
+		const tab = row('Enable structure tab');
 		assert.deepEqual(tab?.descLines, ['Range: 50-1000']);
 		box(tab).force('700');
 		await tab?.dropdowns[0]?.changed?.('%');
@@ -369,26 +383,28 @@ describe('settings changes reach viewers already on screen', () => {
 		await off();
 	});
 
-	test("the Viewer width reaches blocks without their own width line", async () => {
+	test("the Viewer size width reaches blocks without their own width line", async () => {
 		const { mod, plain, row, off, block } = await setUp();
 		const narrow = await block('file: c.pdb\nwidth: 300px');
 		const widthOf = (el: FakeEl) => el.css['--master-plugin-molecule-width'];
-		assert.deepEqual([widthOf(plain), widthOf(narrow)], ['100%', '300px']);
-		const width = row('Viewer width');
-		assert.deepEqual(width?.descLines, ['Range: 10-100']);
-		await width?.dropdowns[0]?.changed?.('px');
-		assert.deepEqual(width?.descLines, ['Range: 50-2000']);
-		box(width).force('800');
+		assert.deepEqual([widthOf(plain), widthOf(narrow)], ['700px', '300px']);
+		const width = row('Viewer size');
+		firstBox(width).force('800');
 		await settle();
 		assert.equal(mod.settings.width, 800);
 		assert.deepEqual([widthOf(plain), widthOf(narrow)], ['800px', '300px']);
+		await width?.dropdowns[0]?.changed?.('%');
+		assert.deepEqual(width?.descLines, ['Width range: 10-100', 'Height range: 10-100']);
+		assert.deepEqual([firstBox(width).value, box(width).value], ['100', '50'], "each size's % value");
+		await settle();
+		assert.deepEqual([widthOf(plain), widthOf(narrow)], ['100%', '300px'], "the block's own width line keeps its unit");
 		await off();
 	});
 
 	test('a saved % height draws at that share of the pane', async () => {
 		const { plain, row, off } = await setUp({ heightUnit: '%', heightPercent: 75 });
 		assert.equal(heightOf(plain), '600px');
-		assert.equal(box(row('Viewer height')).value, '75');
+		assert.equal(box(row('Viewer size')).value, '75');
 		await off();
 	});
 
@@ -560,6 +576,16 @@ describe('structure tab', () => {
 });
 
 describe('older saved settings', () => {
+	test("width and height share the saved height's unit; the old width unit is dropped", () => {
+		const fake = fakeApp();
+		(fake.app.workspace as Record<string, unknown>).trigger = () => {};
+		const saved = { widthUnit: 'px', width: 600, heightUnit: '%', heightPercent: 50 };
+		const p = fakePlugin({ enabled: true, modules: { [ID]: { enabled: false, settings: saved } } }, fake);
+		const mod = p.modules.all.find((m: { id: string }) => m.id === ID);
+		assert.deepEqual([mod.settings.heightUnit, mod.settings.width, mod.settings.widthPercent], ['%', 600, 100]);
+		assert.equal('widthUnit' in mod.settings, false);
+	});
+
 	test('load with the height in px, unchanged', () => {
 		const fake = fakeApp();
 		(fake.app.workspace as Record<string, unknown>).trigger = () => {};
@@ -571,8 +597,8 @@ describe('older saved settings', () => {
 			'a height past the new limit is kept until the box is edited',
 		);
 		assert.deepEqual(
-			[mod.settings.tabHeightUnit, mod.settings.tabHeight, mod.settings.tabHeightPercent, mod.settings.widthUnit, mod.settings.widthPercent, mod.settings.background],
-			['px', 400, 50, '%', 100, 'transparent'],
+			[mod.settings.tabHeightUnit, mod.settings.tabHeight, mod.settings.tabHeightPercent, mod.settings.width, mod.settings.widthPercent, mod.settings.background],
+			['px', 400, 50, 700, 100, 'transparent'],
 			'the tab height and width start at the look they had before they were settings',
 		);
 	});
