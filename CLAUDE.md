@@ -86,14 +86,23 @@ only matters while another switch is on). Merge them into one row, such
 as a box beside the switch (**Trim trailing lines**), and report any
 remaining overlap to the user.
 
+## UI: native elements only
+
+Build every UI (settings, views, modals, menus, notices) from Obsidian's
+own components (`Setting`, `Modal`, `Menu`, `Notice`, `setIcon`, …) and
+its CSS classes, icons and labels, so it looks and behaves like the rest
+of the app. No custom controls or restyling of what Obsidian already
+draws; `styles.css` only fills gaps Obsidian's classes leave. If Obsidian
+has no equivalent, ask the user before building one.
+
 ## Settings UI: avoiding layout bugs
 
 Lessons from bugs in this plugin's settings pages. The user sees them in
 Obsidian; Claude can't, so check these before calling UI work done.
 
-**Mirror Obsidian before inventing.** Before building a control that
-Obsidian already has (hotkey rows, toggles with buttons, lists), read how
-Obsidian builds it and reuse its CSS classes, icons and labels. The app's
+**Mirror Obsidian before inventing.** For a control Obsidian has but
+doesn't expose in its API (hotkey rows, toggles with buttons, lists),
+read how Obsidian builds it and copy its elements and classes. The app's
 code is plain JS/CSS in
 `~/Library/Application Support/obsidian/obsidian-<version>.asar`; search
 it with a short Python script (`data.find(...)` on the bytes). Avoid
