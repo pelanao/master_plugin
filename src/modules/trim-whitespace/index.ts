@@ -17,7 +17,7 @@ import { findTrimEdits, TrimOptions } from './trim';
  */
 export class TrimWhitespaceModule extends FeatureModule<TrimWhitespaceSettings> {
 	readonly id = 'trim-whitespace';
-	readonly name = 'Trim whitespace on save';
+	readonly name = 'Trim whitespace';
 	readonly icon = 'eraser';
 	readonly description =
 		'Remove extra spaces, tabs and blank lines from a note when you save it with Cmd/Ctrl+S, or while you type.';
@@ -35,7 +35,7 @@ export class TrimWhitespaceModule extends FeatureModule<TrimWhitespaceSettings> 
 		if (unhook) {
 			this.register(unhook);
 		} else {
-			new Notice("Trim whitespace on save: couldn't find Obsidian's save command.");
+			new Notice("Trim whitespace: couldn't find Obsidian's save command.");
 		}
 
 		this.registerEvent(
