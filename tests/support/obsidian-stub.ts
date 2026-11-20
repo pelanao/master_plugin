@@ -78,6 +78,15 @@ export class FakeInput {
 	setAttribute(name: string, value: string): void {
 		this.attributes[name] = value;
 	}
+	blur(): void {
+		this.dispatch('blur');
+	}
+	/** Press `key` in the box. Returns false if the box prevented its default action. */
+	press(key: string): boolean {
+		let prevented = false;
+		this.dispatch('keydown', { key, preventDefault: () => (prevented = true) });
+		return !prevented;
+	}
 
 	/** Type `text` over the box's contents, as a user would. Returns false if the box refused it. */
 	typeIn(text: string): boolean {
@@ -135,6 +144,11 @@ export class Setting {
 	name = '';
 	desc = '';
 	readonly texts: TextComponent[] = [];
+	/** Lines added under the description with `descEl.createDiv`. */
+	readonly descLines: string[] = [];
+	readonly descEl = {
+		createDiv: ({ text = '' }: { text?: string }) => this.descLines.push(text),
+	};
 	constructor(public containerEl: unknown) {
 		Setting.drawn.push(this);
 	}

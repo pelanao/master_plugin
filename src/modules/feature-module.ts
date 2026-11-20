@@ -1,4 +1,4 @@
-import { App, Command, Component, Hotkey } from 'obsidian';
+import { App, Command, Component, Hotkey, Notice, SettingDefinitionItem } from 'obsidian';
 import type MasterPlugin from '../main';
 import {
 	Added,
@@ -34,6 +34,12 @@ export abstract class FeatureModule<
 	/** Default values for this module's own settings. */
 	abstract readonly defaultSettings: S;
 
+	/**
+	 * Optional: adapt settings saved by an older version of the module,
+	 * before they're merged with the defaults.
+	 */
+	upgradeSettings?(saved: Partial<S>): Partial<S>;
+
 	/** Current settings, merged from defaults and saved data before `onload` runs. */
 	settings!: S;
 
@@ -46,11 +52,26 @@ export abstract class FeatureModule<
 	}
 
 	/**
-	 * Optional: render this module's settings. Called inside the module's
-	 * own settings page (nested under Master Plugin in the settings sidebar),
-	 * below its on/off switch. Shown whether or not the module is running.
+	 * Optional: this module's settings, as rows for its own settings page
+	 * (nested under Master Plugin in the settings sidebar), below its
+	 * on/off switch. Shown whether or not the module is running, and found
+	 * by settings search. See `settingRow` in `src/ui/setting-definitions.ts`.
 	 */
-	displaySettings?(containerEl: HTMLElement): void;
+	settingDefinitions?(): SettingDefinitionItem[];
+
+	/*
+	 * Obsidian unloads a plugin's children one after another, then its own
+	 * cleanups (like settings tabs); an error stops all that midway. So an
+	 * error unloading one module is reported here and the rest goes on.
+	 */
+	unload(): void {
+		try {
+			super.unload();
+		} catch (error) {
+			console.error(`Master Plugin: the "${this.name}" module failed to unload`, error);
+			new Notice(`Master Plugin: the "${this.name}" module failed to unload. See the developer console.`);
+		}
+	}
 
 	/** Persist `this.settings`. */
 	protected async saveSettings(): Promise<void> {

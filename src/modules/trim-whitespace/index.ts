@@ -1,11 +1,12 @@
-import { App, Editor, MarkdownFileInfo, MarkdownView, Notice } from 'obsidian';
+import { Editor, MarkdownFileInfo, MarkdownView, Notice, SettingDefinitionItem } from 'obsidian';
 import { FeatureModule } from '../feature-module';
 import { AutoTrimmer, withoutEditsAtCursors } from './auto-trim';
 import { hookSaveCommand } from './save-hook';
 import {
 	DEFAULT_TRIM_WHITESPACE_SETTINGS,
-	renderTrimWhitespaceSettings,
+	trimWhitespaceSettingDefinitions,
 	TrimWhitespaceSettings,
+	upgradeTrimWhitespaceSettings,
 } from './settings';
 import { findTrimEdits, TrimOptions } from './trim';
 
@@ -17,7 +18,7 @@ import { findTrimEdits, TrimOptions } from './trim';
  */
 export class TrimWhitespaceModule extends FeatureModule<TrimWhitespaceSettings> {
 	readonly id = 'trim-whitespace';
-	readonly name = 'Trim whitespace on save';
+	readonly name = 'Trim whitespace';
 	readonly icon = 'eraser';
 	readonly description =
 		'Remove extra spaces, tabs and blank lines from a note when you save it with Cmd/Ctrl+S, or while you type.';
@@ -26,7 +27,7 @@ export class TrimWhitespaceModule extends FeatureModule<TrimWhitespaceSettings> 
 	readonly relatedCommandIds = ['editor:save-file'];
 
 	private readonly autoTrimmer = new AutoTrimmer<Editor>(
-		(editor) => trimEditor(editor, this.settings, editorTabSize(this.app), true),
+		(editor) => trimEditor(editor, this.settings, true),
 		() => this.settings.autoTrimDelay * 1000,
 	);
 
@@ -35,7 +36,7 @@ export class TrimWhitespaceModule extends FeatureModule<TrimWhitespaceSettings> 
 		if (unhook) {
 			this.register(unhook);
 		} else {
-			new Notice("Trim whitespace on save: couldn't find Obsidian's save command.");
+			new Notice("Trim whitespace: couldn't find Obsidian's save command.");
 		}
 
 		this.registerEvent(
@@ -46,15 +47,17 @@ export class TrimWhitespaceModule extends FeatureModule<TrimWhitespaceSettings> 
 		this.register(() => this.autoTrimmer.cancel());
 	}
 
-	displaySettings(containerEl: HTMLElement): void {
-		renderTrimWhitespaceSettings(containerEl, this.settings, () =>
-			this.saveSettings(),
-		);
+	upgradeSettings(saved: Partial<TrimWhitespaceSettings>): Partial<TrimWhitespaceSettings> {
+		return upgradeTrimWhitespaceSettings(saved);
+	}
+
+	settingDefinitions(): SettingDefinitionItem[] {
+		return trimWhitespaceSettingDefinitions(this.settings, () => this.saveSettings());
 	}
 
 	private trimActiveNote(): void {
 		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-		if (view) trimEditor(view.editor, this.settings, editorTabSize(this.app));
+		if (view) trimEditor(view.editor, this.settings);
 	}
 
 	/** Schedule a trim of a note being edited in a tab, if trimming while typing is on. */
@@ -72,14 +75,6 @@ export class TrimWhitespaceModule extends FeatureModule<TrimWhitespaceSettings> 
 	}
 }
 
-/** The tab width set in **Settings → Editor**; 4 if it can't be read. */
-function editorTabSize(app: App): number {
-	// getConfig isn't in Obsidian's public typings, so it's checked first.
-	const vault = app.vault as App['vault'] & { getConfig?(key: string): unknown };
-	const size = vault.getConfig?.('tabSize');
-	return typeof size === 'number' && size > 0 ? size : 4;
-}
-
 /**
  * Trim `editor`'s text in one undoable step. With `keepAtCursors`, the
  * whitespace touching each cursor, and anything selected, is left alone
@@ -88,11 +83,10 @@ function editorTabSize(app: App): number {
 export function trimEditor(
 	editor: Editor,
 	options: TrimOptions,
-	tabSize = 4,
 	keepAtCursors = false,
 ): void {
 	const text = editor.getValue();
-	let edits = findTrimEdits(text, options, tabSize);
+	let edits = findTrimEdits(text, options);
 	if (keepAtCursors && edits.length > 0) {
 		const selections = editor.listSelections().map((range): [number, number] => {
 			const anchor = editor.posToOffset(range.anchor);

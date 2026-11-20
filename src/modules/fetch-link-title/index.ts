@@ -1,10 +1,11 @@
-import { Command, Editor, Notice } from 'obsidian';
+import { Command, Editor, Notice, SettingDefinitionItem } from 'obsidian';
 import { FeatureModule } from '../feature-module';
 import { LinkInserter } from './link-inserter';
 import {
 	DEFAULT_FETCH_LINK_TITLE_SETTINGS,
 	FetchLinkTitleSettings,
-	renderFetchLinkTitleSettings,
+	fetchLinkTitleSettingDefinitions,
+	upgradeFetchLinkTitleSettings,
 } from './settings';
 import { findLinkAt, isImageUrl, isUrl } from './url';
 
@@ -62,10 +63,12 @@ export class FetchLinkTitleModule extends FeatureModule<FetchLinkTitleSettings> 
 		];
 	}
 
-	displaySettings(containerEl: HTMLElement): void {
-		renderFetchLinkTitleSettings(containerEl, this.settings, () =>
-			this.saveSettings(),
-		);
+	upgradeSettings(saved: Partial<FetchLinkTitleSettings>): Partial<FetchLinkTitleSettings> {
+		return upgradeFetchLinkTitleSettings(saved);
+	}
+
+	settingDefinitions(): SettingDefinitionItem[] {
+		return fetchLinkTitleSettingDefinitions(this.settings, () => this.saveSettings());
 	}
 
 	private onPaste(evt: ClipboardEvent, editor: Editor): void {

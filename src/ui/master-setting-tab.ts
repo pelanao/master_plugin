@@ -1,11 +1,19 @@
-import { App, PluginSettingTab, Setting, setIcon } from 'obsidian';
+import {
+	App,
+	PluginSettingTab,
+	SettingDefinition,
+	SettingDefinitionItem,
+	setIcon,
+} from 'obsidian';
 import type MasterPlugin from '../main';
+import type { FeatureModule } from '../modules/feature-module';
 import { PLUGIN_ICON } from '../settings';
 import { HotkeyList, HotkeyRow } from './hotkey-list';
+import { HotkeyRows, hotkeysGroup } from './hotkeys-group';
 import { moduleTabId, RELATED_DESC } from './module-setting-tab';
 import { openSettingsTab } from './open-settings';
-import { keepScroll } from './keep-scroll';
 import { reloadPlugin } from './reload-plugin';
+import { settingRow } from './setting-definitions';
 
 /** The Master Plugin page: the master switch and a list of features. */
 export class MasterSettingTab extends PluginSettingTab {
@@ -21,59 +29,70 @@ export class MasterSettingTab extends PluginSettingTab {
 		this.icon = PLUGIN_ICON;
 	}
 
-	display(): void {
-		const { containerEl } = this;
+	getSettingDefinitions(): SettingDefinitionItem[] {
 		const modules = this.plugin.modules;
-		containerEl.empty();
-		this.hotkeys.clear();
-
-		new Setting(containerEl)
-			.setName('Enable all features')
-			.setDesc(
+		const items: SettingDefinitionItem[] = [
+			settingRow(
+				'Enable all features',
 				'Turn off to pause every feature without turning off the plugin. Each feature keeps its own setting for when this is back on.',
-			)
-			.addToggle((toggle) =>
-				toggle
-					.setValue(modules.masterEnabled)
-					.onChange(async (value) => {
-						await modules.setMasterEnabled(value);
-						keepScroll(this.containerEl, () => this.display());
-					}),
-			);
-
-		new Setting(containerEl)
-			.setName('Reload plugin')
-			.setDesc(
+				(row) =>
+					row.addToggle((toggle) =>
+						toggle.setValue(modules.masterEnabled).onChange(async (value) => {
+							await modules.setMasterEnabled(value);
+							this.update();
+						}),
+					),
+			),
+			settingRow(
+				'Reload plugin',
 				'Load the latest build from disk, for example after npm run dev rebuilds it. Settings are kept.',
-			)
-			.addButton((button) =>
-				button.setButtonText('Reload').onClick(() => {
-					button.setDisabled(true);
-					void reloadPlugin(this.plugin);
-				}),
-			);
-
-		new Setting(containerEl).setName('Features').setHeading();
+				(row) =>
+					row.addButton((button) =>
+						button.setButtonText('Reload').onClick(() => {
+							button.setDisabled(true);
+							void reloadPlugin(this.plugin);
+						}),
+					),
+			),
+		];
 
 		if (modules.all.length === 0) {
-			containerEl.createEl('p', {
-				text: 'No features yet. Add one in src/modules/index.ts.',
+			items.push({
+				type: 'group',
+				heading: 'Features',
+				items: [{ name: 'No features yet. Add one in src/modules/index.ts.' }],
 			});
-			return;
+			return items;
 		}
 
-		for (const module of modules.all) {
-			const enabled = modules.isEnabled(module);
-			const row = new Setting(containerEl)
-				.setName(
-					createFragment((name) => {
-						name.createSpan({ cls: 'master-plugin-feature-icon' }, (icon) =>
-							setIcon(icon, module.icon),
-						);
-						name.appendText(module.name);
-					}),
-				)
-				.setDesc(module.description);
+		items.push(
+			{
+				type: 'group',
+				heading: 'Features',
+				items: modules.all.map((module) => this.featureRow(module)),
+			},
+			hotkeysGroup(this.hotkeys, () => this.hotkeyRows()),
+		);
+		return items;
+	}
+
+	hide(): void {
+		this.hotkeys.stop(); // Stop recording a hotkey if the page closes.
+		super.hide();
+	}
+
+	/** A feature's row: its icon and name, ⚙ to open its page, and its switch. */
+	private featureRow(module: FeatureModule<object>): SettingDefinition {
+		const modules = this.plugin.modules;
+		return settingRow(module.name, module.description, (row) => {
+			row.setName(
+				createFragment((name) => {
+					name.createSpan({ cls: 'master-plugin-feature-icon' }, (icon) =>
+						setIcon(icon, module.icon),
+					);
+					name.appendText(module.name);
+				}),
+			);
 
 			// Opens the feature's page even while it's off, when the page has
 			// no sidebar entry, so it can be set up before switching it on.
@@ -88,29 +107,19 @@ export class MasterSettingTab extends PluginSettingTab {
 
 			row.addToggle((toggle) =>
 				toggle
-					.setValue(enabled)
+					.setValue(modules.isEnabled(module))
 					.setDisabled(!modules.masterEnabled)
 					.onChange(async (value) => {
 						await modules.setEnabled(module, value);
-						keepScroll(this.containerEl, () => this.display());
+						this.update();
 					}),
 			);
-		}
-
-		this.displayHotkeys();
-	}
-
-	hide(): void {
-		this.hotkeys.stop(); // Stop recording a hotkey if the page closes.
-		super.hide();
+		});
 	}
 
 	/** Hotkeys of every feature that's on, each listed once. */
-	private displayHotkeys(): void {
-		const { containerEl } = this;
+	private hotkeyRows(): HotkeyRows {
 		const modules = this.plugin.modules;
-		new Setting(containerEl).setName('Hotkeys').setHeading();
-
 		const rows = new Map<string, HotkeyRow & { features: string[] }>();
 		for (const module of modules.all) {
 			if (!modules.isRunning(module)) continue;
@@ -122,23 +131,16 @@ export class MasterSettingTab extends PluginSettingTab {
 		}
 
 		if (rows.size === 0) {
-			containerEl.createEl('p', {
-				cls: 'setting-item-description',
-				text: modules.masterEnabled
-					? 'Turn on a feature to see its hotkeys here.'
-					: 'All features are paused.',
-			});
-			return;
+			return modules.masterEnabled
+				? 'Turn on a feature to see its hotkeys here.'
+				: 'All features are paused.';
 		}
 
-		this.hotkeys.render(
-			containerEl,
-			[...rows.values()].map(({ command, features }) => ({
-				command,
-				desc: [features.join(', '), command.related ? RELATED_DESC : '']
-					.filter(Boolean)
-					.join('. '),
-			})),
-		);
+		return [...rows.values()].map(({ command, features }) => ({
+			command,
+			desc: [features.join(', '), command.related ? RELATED_DESC : '']
+				.filter(Boolean)
+				.join('. '),
+		}));
 	}
 }

@@ -9,7 +9,8 @@ import {
 	TrimOptions,
 } from '../src/modules/trim-whitespace/trim';
 
-const defaults = DEFAULT_TRIM_WHITESPACE_SETTINGS;
+// Each test turns on the options it checks.
+const defaults = { ...DEFAULT_TRIM_WHITESPACE_SETTINGS, leadingSpaces: false, multipleSpaces: false };
 
 function trim(text: string, options: Partial<TrimOptions> = {}): string {
 	const opts = { ...defaults, ...options };
@@ -31,10 +32,11 @@ describe('trimming', () => {
 	});
 
 	test('trailing lines: removed, or a set number kept', () => {
+		const keep = (lines: number) => ({ trailingLinesToKeep: lines });
 		assert.equal(trim('a\n\n\n  \n'), 'a');
-		assert.equal(trim('a\n\n\n', { trailingLinesToKeep: 1 }), 'a\n');
-		assert.equal(trim('a', { trailingLinesToKeep: 1 }), 'a\n');
-		assert.equal(trim('a  \n\n', { trailingLinesToKeep: 2 }), 'a\n\n');
+		assert.equal(trim('a\n\n\n', keep(1)), 'a\n');
+		assert.equal(trim('a', keep(1)), 'a\n');
+		assert.equal(trim('a  \n\n', keep(2)), 'a\n\n');
 		assert.equal(trim('a\n\n', { trailingLines: false }), 'a\n\n');
 	});
 
@@ -64,7 +66,7 @@ describe('trimming', () => {
 describe('start of lines', () => {
 	const on = { leadingSpaces: true };
 
-	test('off by default', () => {
+	test('off', () => {
 		assert.equal(trim('  a\n\tb'), '  a\n\tb');
 	});
 
@@ -84,10 +86,8 @@ describe('start of lines', () => {
 		]);
 	});
 
-	test('space-only list items get tabs at the same nesting, unless told not to', () => {
-		const note = '- a\n  - b\n\t 1. c\n  text';
-		assert.equal(trim(note, on), '- a\n\t- b\n\t1. c\ntext');
-		assert.equal(trim(note, { ...on, preserveIndentedLists: false }), '- a\n- b\n\t1. c\ntext');
+	test('list items lose spaces like any line; tabs keep their nesting', () => {
+		assert.equal(trim('- a\n  - b\n\t 1. c\n  text', on), '- a\n- b\n\t1. c\ntext');
 	});
 
 	test('the bullet example: spaces go from tab-indented bullets', () => {
@@ -99,30 +99,12 @@ describe('start of lines', () => {
 		assert.equal(trim(' \t- a\n\t \t- b', on), '\t- a\n\t\t- b');
 	});
 
-	test('the note from lutein.md: 5 spaces become one tab level', () => {
+	test('the note from lutein.md: spaces are never turned into tabs', () => {
 		const note = '- produced in [[cempasúchil]]\n     - random text\n\t- qfewh\n\t- v. wecs je. 3rewf. 2.\n\t\t- ersdfe\n';
 		assert.equal(
 			trim(note, on),
-			'- produced in [[cempasúchil]]\n\t- random text\n\t- qfewh\n\t- v. wecs je. 3rewf. 2.\n\t\t- ersdfe',
+			'- produced in [[cempasúchil]]\n- random text\n\t- qfewh\n\t- v. wecs je. 3rewf. 2.\n\t\t- ersdfe',
 		);
-	});
-
-	test('nesting follows the items above, at any depth', () => {
-		const note = '- a\n  - b\n    - c\n  - d\n- e\n   - f';
-		assert.equal(trim(note, on), '- a\n\t- b\n\t\t- c\n\t- d\n- e\n\t- f');
-	});
-
-	test('tab width decides how deep mixed and spaced items are', () => {
-		// Two spaces are less deep than a 4-wide tab, but deeper than a 1-wide one.
-		const note = '- a\n\t- b\n  - c';
-		const opts = { ...defaults, ...on };
-		assert.equal(applyTrimEdits(note, findTrimEdits(note, opts, 4)), '- a\n\t- b\n\t- c');
-		assert.equal(applyTrimEdits(note, findTrimEdits(note, opts, 1)), '- a\n\t- b\n\t\t- c');
-	});
-
-	test('space-indented items with no list above keep their spaces', () => {
-		assert.equal(trim('# Heading\n  - a', on), '# Heading\n  - a');
-		assert.equal(trim('- x\ntext\n  - a', on), '- x\ntext\n  - a', 'a paragraph ends the list');
 	});
 
 	test('an empty list item keeps the space after its marker', () => {
@@ -143,7 +125,7 @@ describe('start of lines', () => {
 });
 
 describe('repeated whitespace', () => {
-	test('off by default', () => {
+	test('off', () => {
 		assert.equal(trim('a  b\n\n\n\nc'), 'a  b\n\n\n\nc');
 	});
 

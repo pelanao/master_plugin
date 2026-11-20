@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { Notice } from 'obsidian';
 import { fakeApp, fakePlugin, savedWith } from './support/fakes';
 
 describe('loading', () => {
@@ -7,14 +8,46 @@ describe('loading', () => {
 		const p = fakePlugin({
 			enabled: true,
 			modules: {
-				'fetch-link-title': { enabled: true, settings: { maxTitleLength: 50 } },
+				'fetch-link-title': { enabled: true, settings: { maxTitleLength: 30 } },
 			},
 		});
 		const mod = p.modules.all[0];
 		assert.equal(mod.id, 'fetch-link-title');
-		assert.equal(mod.settings.maxTitleLength, 50);
+		assert.equal(mod.settings.maxTitleLength, 30);
 		assert.equal(mod.settings.enhancePaste, true, 'missing ones from defaults');
 		assert.ok(p.modules.isRunning(mod));
+	});
+
+	test('a title length saved before its switch keeps working', () => {
+		const load = (saved: Record<string, unknown>) =>
+			fakePlugin({
+				enabled: true,
+				modules: { 'fetch-link-title': { enabled: true, settings: saved } },
+			}).modules.all[0].settings;
+		assert.deepEqual(
+			[load({ maxTitleLength: 30 }).limitTitleLength, load({ maxTitleLength: 30 }).maxTitleLength],
+			[true, 30],
+		);
+		assert.deepEqual(
+			[load({ maxTitleLength: 0 }).limitTitleLength, load({ maxTitleLength: 0 }).maxTitleLength],
+			[false, 100],
+			'0 meant no limit',
+		);
+		assert.equal(load({ limitTitleLength: false, maxTitleLength: 30 }).limitTitleLength, false);
+		assert.equal(load({}).limitTitleLength, false, 'off on a fresh install');
+	});
+
+	test('older line breaks to keep settings still load', () => {
+		const load = (saved: Record<string, unknown>) =>
+			fakePlugin({
+				enabled: true,
+				modules: { 'trim-whitespace': { enabled: true, settings: saved } },
+			}).modules.all.find((m) => m.id === 'trim-whitespace')!.settings as Record<string, unknown>;
+		assert.equal(load({ keepTrailingLines: false, trailingLinesToKeep: 3 }).trailingLinesToKeep, 0, 'switch off meant none');
+		assert.equal(load({ keepTrailingLines: true, trailingLinesToKeep: 3 }).trailingLinesToKeep, 3);
+		assert.equal(load({ trailingLinesToKeep: 40 }).trailingLinesToKeep, 5, 'above the new maximum');
+		assert.equal('keepTrailingLines' in load({ keepTrailingLines: true }), false, 'the old switch is dropped');
+		assert.equal(load({}).trailingLinesToKeep, 0);
 	});
 
 	test('fresh install: modules start off', () => {
@@ -110,5 +143,36 @@ describe('module cleanup', () => {
 		assert.deepEqual(trim.hotkeyCommands(), [
 			{ id: 'editor:save-file', name: 'Save current file', searchName: 'Save current file', related: true },
 		]);
+	});
+});
+
+describe('unloading the plugin', () => {
+	test("one module's unload error doesn't stop the others or the settings tabs", () => {
+		const p = fakePlugin({
+			enabled: true,
+			modules: {
+				'fetch-link-title': { enabled: true, settings: {} },
+				'trim-whitespace': { enabled: true, settings: {} },
+			},
+		});
+		p.addSettingTab({});
+		const [fetch, trim] = p.modules.all;
+		trim.onunload = () => {
+			throw new Error('broken');
+		};
+		const errors: unknown[][] = [];
+		const consoleError = console.error;
+		console.error = (...args: unknown[]) => errors.push(args);
+		Notice.shown = [];
+		try {
+			p.unload();
+		} finally {
+			console.error = consoleError;
+		}
+		assert.equal(fetch.unloads, 1, 'the other module unloaded');
+		assert.equal(p.tabs.length, 0, 'the settings tabs are gone');
+		assert.match(String(errors[0]?.[0]), /"Trim whitespace" module failed to unload/);
+		assert.match(String(errors[0]?.[1]), /broken/, 'the error itself is logged');
+		assert.match(Notice.shown.join('\n'), /"Trim whitespace" module failed to unload/);
 	});
 });

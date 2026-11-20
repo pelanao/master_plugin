@@ -6,10 +6,29 @@ The instructions should be exteremely concise so as to have the corrrect result 
 The objective is to replicate the desired core functionality of existing plugins with own code, such that there are no dwependencies, and much of the code is trimmed down and refactored.
 
 
+## Answers
+
+Answer as briefly as possible: the result first, no restating the
+question, no recaps of what wasn't asked, no lists where a sentence does.
+Never cut what matters: failures, skipped steps, what to check, and
+decisions waiting on the user.
+
 ## Scope: core functionality first
 
 Replicate the original plugins' core features. Bugs the original also has
 go in `KNOWN_ISSUES.md` and are not fixed unless the user asks.
+
+## Code style: legible and concise
+
+Write the shortest code that stays obvious to read: clear names over
+comments, no dead code, no duplicate logic, no needless abstraction.
+Comments say why, never restate what. Refactoring must not change
+behaviour; `npm test` passes before and after.
+
+**Unload first.** When adding a feature, write its `onunload` (undo
+everything `onload` registers: views, extensions, listeners, DOM) before
+the feature itself, and test that **Reload** with the feature on and its
+views open leaves no errors or duplicates.
 
 ## Dependencies: check before installing
 
@@ -43,25 +62,47 @@ install with `--ignore-scripts`, commit `package-lock.json`.
   When committing, each feature (module) gets its own commits: stage only
   its files (`git add <paths>`, or `git add -p` for a file two features
   share), never `git add -A`.
+- **Checkpoints.** When building several features in a row, once one
+  passes `npm test` and works after **Reload**, propose a commit on `dev`
+  (or its feature branch) and wait for a yes before starting the next, so a later
+  break can be rolled back.
 
 ## Behaviour must match what's shown
 
 No hidden behaviour: what a setting does must be exactly what its name and
 description say (no silent minimums, clamps or fallbacks). Number inputs
-state their allowed range (at most 2 digits, 1 decimal), stay `type="number"`, and
-mark input outside it as invalid while typing; leaving the box sets a
-value past a limit to that limit, as the description states. Use `setUpNumberInput`
+show their range under the description ("Range: 1-1000"; each range sets
+how many decimals and digits its box takes, digits just enough for its
+max), stay `type="number"`, and mark input outside it as invalid while
+typing; leaving the box sets a value past a limit to that limit. Use `setUpNumberInput`
 (`src/ui/number-input.ts`); `tests/settings-rule.test.ts` checks every
 number setting on the settings pages against this rule.
+
+## No overlapping settings
+
+Before adding or changing a setting, check every settings page for one
+it overlaps or contradicts (two switches for one choice, a value that
+only matters while another switch is on). Merge them into one row, such
+as a box beside the switch (**Trim trailing lines**), and report any
+remaining overlap to the user.
+
+## UI: native elements only
+
+Build every UI (settings, views, modals, menus, notices) from Obsidian's
+own components (`Setting`, `Modal`, `Menu`, `Notice`, `setIcon`, …) and
+its CSS classes, icons and labels, so it looks and behaves like the rest
+of the app. No custom controls or restyling of what Obsidian already
+draws; `styles.css` only fills gaps Obsidian's classes leave. If Obsidian
+has no equivalent, ask the user before building one.
 
 ## Settings UI: avoiding layout bugs
 
 Lessons from bugs in this plugin's settings pages. The user sees them in
 Obsidian; Claude can't, so check these before calling UI work done.
 
-**Mirror Obsidian before inventing.** Before building a control that
-Obsidian already has (hotkey rows, toggles with buttons, lists), read how
-Obsidian builds it and reuse its CSS classes, icons and labels. The app's
+**Mirror Obsidian before inventing.** For a control Obsidian has but
+doesn't expose in its API (hotkey rows, toggles with buttons, lists),
+read how Obsidian builds it and copy its elements and classes. The app's
 code is plain JS/CSS in
 `~/Library/Application Support/obsidian/obsidian-<version>.asar`; search
 it with a short Python script (`data.find(...)` on the bytes). Avoid

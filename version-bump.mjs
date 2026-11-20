@@ -1,17 +1,30 @@
-import { readFileSync, writeFileSync } from 'fs';
+// Sets the next release version from today's date: YYMMDD.N.0
+// (N = release number that day, starting at 1). Run with `npm run bump`.
+// Updates manifest.json, versions.json and package.json; commits nothing.
+import { existsSync, readFileSync, writeFileSync } from 'fs';
 
-const targetVersion = process.env.npm_package_version;
+const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
+const writeJson = (file, data) =>
+	writeFileSync(file, JSON.stringify(data, null, '\t') + '\n');
 
-// read minAppVersion from manifest.json and bump version to target version
-const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'));
-const { minAppVersion } = manifest;
-manifest.version = targetVersion;
-writeFileSync('manifest.json', JSON.stringify(manifest, null, '\t'));
+const now = new Date();
+const pad = (x) => String(x).padStart(2, '0');
+const date = `${pad(now.getFullYear() % 100)}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
 
-// update versions.json with target version and minAppVersion from manifest.json
-// but only if the target version is not already in versions.json
-const versions = JSON.parse(readFileSync('versions.json', 'utf8'));
-if (!(targetVersion in versions)) {
-	versions[targetVersion] = minAppVersion;
-	writeFileSync('versions.json', JSON.stringify(versions, null, '\t'));
-}
+const manifest = readJson('manifest.json');
+const [curDate, curN] = manifest.version.split('.');
+const n = curDate === date ? Number(curN) + 1 : 1;
+const version = `${date}.${n}.0`;
+
+manifest.version = version;
+writeJson('manifest.json', manifest);
+
+const versions = existsSync('versions.json') ? readJson('versions.json') : {};
+versions[version] = manifest.minAppVersion;
+writeJson('versions.json', versions);
+
+const pkg = readJson('package.json');
+pkg.version = version;
+writeJson('package.json', pkg);
+
+console.log(`Version set to ${version}`);

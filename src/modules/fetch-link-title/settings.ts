@@ -1,7 +1,8 @@
-import { Setting } from 'obsidian';
-import { describeRange, NumberRange, setUpNumberInput } from '../../ui/number-input';
+import type { SettingDefinitionItem } from 'obsidian';
+import { NumberRange, setUpNumberInput } from '../../ui/number-input';
+import { settingRow } from '../../ui/setting-definitions';
 
-const TITLE_LENGTH_RANGE: NumberRange = { min: 0, max: 99, integer: true };
+const TITLE_LENGTH_RANGE: NumberRange = { min: 1, max: 1000, decimals: 0, digits: 4 };
 
 export interface FetchLinkTitleSettings {
 	/** Fetch titles when pasting a link with the normal paste. */
@@ -10,7 +11,9 @@ export interface FetchLinkTitleSettings {
 	enhanceDrop: boolean;
 	/** Use selected text as the link title instead of fetching one. */
 	preserveSelectionAsTitle: boolean;
-	/** Longest title to insert, in characters. 0 means no limit. */
+	/** Cut titles longer than `maxTitleLength`. */
+	limitTitleLength: boolean;
+	/** Longest title to insert, in characters, while `limitTitleLength` is on. */
 	maxTitleLength: number;
 	/**
 	 * Load the page in a hidden browser window when the quick fetch gets a
@@ -23,69 +26,93 @@ export const DEFAULT_FETCH_LINK_TITLE_SETTINGS: FetchLinkTitleSettings = {
 	enhancePaste: true,
 	enhanceDrop: true,
 	preserveSelectionAsTitle: false,
-	maxTitleLength: 0,
+	limitTitleLength: false,
+	maxTitleLength: 100,
 	useBrowser: true,
 };
 
-/** Render the module's settings into `containerEl`. */
-export function renderFetchLinkTitleSettings(
-	containerEl: HTMLElement,
+/**
+ * Settings saved before the title length had a switch, when a length
+ * of 0 meant no limit: turn the switch on for a saved length above 0.
+ */
+export function upgradeFetchLinkTitleSettings(
+	saved: Partial<FetchLinkTitleSettings>,
+): Partial<FetchLinkTitleSettings> {
+	if (saved.limitTitleLength !== undefined || saved.maxTitleLength === undefined) return saved;
+	return saved.maxTitleLength > 0
+		? { ...saved, limitTitleLength: true }
+		: { ...saved, limitTitleLength: false, maxTitleLength: DEFAULT_FETCH_LINK_TITLE_SETTINGS.maxTitleLength };
+}
+
+/** The module's settings, as rows for its settings page. */
+export function fetchLinkTitleSettingDefinitions(
 	settings: FetchLinkTitleSettings,
 	save: () => Promise<void>,
-): void {
-	new Setting(containerEl)
-		.setName('Fetch titles on paste')
-		.setDesc('When you paste a web address, insert it as a link with the page title.')
-		.addToggle((toggle) =>
-			toggle.setValue(settings.enhancePaste).onChange(async (value) => {
-				settings.enhancePaste = value;
-				await save();
-			}),
-		);
-
-	new Setting(containerEl)
-		.setName('Fetch titles on drop')
-		.setDesc('Do the same when you drag a web address into a note.')
-		.addToggle((toggle) =>
-			toggle.setValue(settings.enhanceDrop).onChange(async (value) => {
-				settings.enhanceDrop = value;
-				await save();
-			}),
-		);
-
-	new Setting(containerEl)
-		.setName('Use selection as title')
-		.setDesc('When text is selected, paste the link with that text as its title instead.')
-		.addToggle((toggle) =>
-			toggle
-				.setValue(settings.preserveSelectionAsTitle)
-				.onChange(async (value) => {
-					settings.preserveSelectionAsTitle = value;
-					await save();
-				}),
-		);
-
-	new Setting(containerEl)
-		.setName('Maximum title length')
-		.setDesc(
-			`Longer titles are cut to this many characters, followed by "...". 0 means no limit. ${describeRange(TITLE_LENGTH_RANGE)}`,
-		)
-		.addText((text) =>
-			setUpNumberInput(text, TITLE_LENGTH_RANGE, () => settings.maxTitleLength, async (value) => {
-				settings.maxTitleLength = value;
-				await save();
-			}),
-		);
-
-	new Setting(containerEl)
-		.setName('Load protected pages in a hidden window')
-		.setDesc(
+): SettingDefinitionItem[] {
+	return [
+		settingRow(
+			'Fetch titles on paste',
+			'When you paste a web address, insert it as a link with the page title.',
+			(row) =>
+				row.addToggle((toggle) =>
+					toggle.setValue(settings.enhancePaste).onChange(async (value) => {
+						settings.enhancePaste = value;
+						await save();
+					}),
+				),
+		),
+		settingRow(
+			'Fetch titles on drop',
+			'Do the same when you drag a web address into a note.',
+			(row) =>
+				row.addToggle((toggle) =>
+					toggle.setValue(settings.enhanceDrop).onChange(async (value) => {
+						settings.enhanceDrop = value;
+						await save();
+					}),
+				),
+		),
+		settingRow(
+			'Use selection as title',
+			'When text is selected, paste the link with that text as its title instead.',
+			(row) =>
+				row.addToggle((toggle) =>
+					toggle
+						.setValue(settings.preserveSelectionAsTitle)
+						.onChange(async (value) => {
+							settings.preserveSelectionAsTitle = value;
+							await save();
+						}),
+				),
+		),
+		settingRow(
+			'Maximum title length',
+			'When on, longer titles are cut to this many characters, followed by "...".',
+			(row) =>
+				row
+					.addText((text) =>
+						setUpNumberInput(row, text, TITLE_LENGTH_RANGE, () => settings.maxTitleLength, async (value) => {
+							settings.maxTitleLength = value;
+							await save();
+						}),
+					)
+					.addToggle((toggle) =>
+						toggle.setValue(settings.limitTitleLength).onChange(async (value) => {
+							settings.limitTitleLength = value;
+							await save();
+						}),
+					),
+		),
+		settingRow(
+			'Load protected pages in a hidden window',
 			'When a site answers with a "checking your browser" page or no title, open the page in a hidden, private browser window to get its real title. Runs the page\'s scripts and takes a few seconds. Desktop only.',
-		)
-		.addToggle((toggle) =>
-			toggle.setValue(settings.useBrowser).onChange(async (value) => {
-				settings.useBrowser = value;
-				await save();
-			}),
-		);
+			(row) =>
+				row.addToggle((toggle) =>
+					toggle.setValue(settings.useBrowser).onChange(async (value) => {
+						settings.useBrowser = value;
+						await save();
+					}),
+				),
+		),
+	];
 }

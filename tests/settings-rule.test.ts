@@ -1,10 +1,10 @@
 /*
  * The rule in CLAUDE.md: a setting does exactly what its name and
  * description say. These tests draw the real settings pages and check
- * every number setting against it: the box is a number field, its
- * description states the range the box enforces, values outside the
- * range are marked and not saved while typing, leaving the box sets a
- * value past a limit to that limit (as the description says), and the
+ * every number setting against it: the box is a number field, the range
+ * shown under its description is the one the box enforces, values outside
+ * the range are marked and not saved while typing, leaving the box sets a
+ * value past a limit to that limit, and the
  * code uses the saved value as it is.
  */
 
@@ -12,15 +12,22 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { FakeInput, Setting } from 'obsidian';
 import { TrimWhitespaceModule } from '../src/modules/trim-whitespace';
-import { renderTrimWhitespaceSettings, DEFAULT_TRIM_WHITESPACE_SETTINGS } from '../src/modules/trim-whitespace/settings';
+import {
+	DEFAULT_TRIM_WHITESPACE_SETTINGS,
+	trimWhitespaceSettingDefinitions,
+} from '../src/modules/trim-whitespace/settings';
 import {
 	DEFAULT_FETCH_LINK_TITLE_SETTINGS,
-	renderFetchLinkTitleSettings,
+	fetchLinkTitleSettingDefinitions,
 } from '../src/modules/fetch-link-title/settings';
+import { drawDefinitions } from './support/draw-definitions';
 import { shortenTitle } from '../src/modules/fetch-link-title/url';
-import { describeRange, hasTooManyDigits, MAX_DIGITS, NumberRange } from '../src/ui/number-input';
+import { describeRange, hasTooManyDigits, NumberRange } from '../src/ui/number-input';
 
 const INVALID = 'master-plugin-invalid';
+
+/** Decimals each box takes; not shown, so listed here. Others take whole numbers. */
+const DECIMALS: Record<string, number> = { autoTrimDelay: 1 };
 
 interface Page {
 	name: string;
@@ -46,10 +53,10 @@ function pages(overrides: Record<string, unknown> = {}): Page[] {
 	});
 	return [
 		page('Trim whitespace', DEFAULT_TRIM_WHITESPACE_SETTINGS, (s, save) =>
-			renderTrimWhitespaceSettings({} as HTMLElement, s, save),
+			drawDefinitions(trimWhitespaceSettingDefinitions(s, save)),
 		),
 		page('Fetch link title', DEFAULT_FETCH_LINK_TITLE_SETTINGS, (s, save) =>
-			renderFetchLinkTitleSettings({} as HTMLElement, s, save),
+			drawDefinitions(fetchLinkTitleSettingDefinitions(s, save)),
 		),
 	];
 }
@@ -58,10 +65,12 @@ interface NumberBox {
 	page: Page;
 	setting: Setting;
 	input: FakeInput;
-	/** The range the box enforces, read from its attributes. */
-	range: NumberRange;
+	/** The range the box enforces, read from its attributes and, for decimals, `DECIMALS`. */
+	range: Omit<NumberRange, 'digits'>;
 	/** The saved setting this box changes. */
 	key: string;
+	/** Most digits the box should take: just enough for its largest value. */
+	digits: number;
 }
 
 /** Draw `page` and return its number boxes. */
@@ -75,23 +84,33 @@ function numberBoxes(page: Page): NumberBox[] {
 		for (const text of setting.texts) {
 			const input = text.inputEl as unknown as FakeInput;
 			if (input.type !== 'number') continue;
-			const range: NumberRange = {
+			const key = keyChangedBy(page, input);
+			const range: NumberBox['range'] = {
 				min: Number(input.min),
 				...(input.max === '' ? {} : { max: Number(input.max) }),
-				...(input.step === '1' ? { integer: true } : {}),
+				decimals: DECIMALS[key] ?? 0,
 			};
-			boxes.push({ page, setting, input, range, key: keyShownIn(page, input) });
+			const digits = String(range.max).length + range.decimals;
+			boxes.push({ page, setting, input, range, key, digits });
 		}
 	}
 	return boxes;
 }
 
-/** The numeric setting whose saved value the box shows. */
-function keyShownIn(page: Page, input: FakeInput): string {
-	const keys = Object.keys(page.settings).filter(
-		(key) => typeof page.settings[key] === 'number' && String(page.settings[key]) === input.value,
-	);
-	assert.equal(keys.length, 1, `${page.name}: can't tell which setting "${input.value}" belongs to`);
+/**
+ * The setting the box changes: type another value it allows, see which
+ * setting changes, then put everything back. Several settings can share
+ * a value, so the value shown isn't enough.
+ */
+function keyChangedBy(page: Page, input: FakeInput): string {
+	const before = { ...page.settings };
+	const shown = input.value;
+	const min = Number(input.min);
+	input.force(String(shown === String(min) ? min + 1 : min));
+	const keys = Object.keys(before).filter((key) => page.settings[key] !== before[key]);
+	input.force(shown);
+	Object.assign(page.settings, before);
+	assert.equal(keys.length, 1, `${page.name}: can't tell which setting "${shown}" belongs to`);
 	return keys[0] ?? '';
 }
 
@@ -117,12 +136,9 @@ describe('every number setting does what it shows', () => {
 		}
 	});
 
-	test('the description states exactly the range the box enforces', () => {
+	test('the range shown under the description is exactly the range the box enforces', () => {
 		for (const box of allBoxes()) {
-			assert.ok(
-				box.setting.desc.includes(describeRange(box.range)),
-				`${box.setting.name}: "${box.setting.desc}" doesn't state ${describeRange(box.range)}`,
-			);
+			assert.deepEqual(box.setting.descLines, [describeRange(box.range)], box.setting.name);
 		}
 	});
 
@@ -144,9 +160,9 @@ describe('every number setting does what it shows', () => {
 	test('values outside the range are marked and not saved while typing', () => {
 		for (const box of allBoxes()) {
 			const outside = [box.range.min - 1, ...(box.range.max === undefined ? [] : [box.range.max + 1])];
-			if (box.range.integer) outside.push(box.range.min + 0.5);
+			if (box.range.decimals === 0) outside.push(box.range.min + 0.5);
 			// Values with too many digits can't be typed at all (tested below).
-			for (const value of outside.filter((v) => !hasTooManyDigits(String(v)))) {
+			for (const value of outside.filter((v) => !hasTooManyDigits(String(v), box.digits))) {
 				const saved = box.page.settings[box.key];
 				const savesBefore = box.page.saves;
 				box.input.force(String(value));
@@ -171,7 +187,7 @@ describe('every number setting does what it shows', () => {
 		for (const box of allBoxes()) {
 			const limits: [string, number][] = [[String(box.range.min - 1), box.range.min]];
 			if (box.range.max !== undefined) limits.push([String(box.range.max + 1), box.range.max]);
-			for (const [typed, limit] of limits.filter(([t]) => !hasTooManyDigits(t))) {
+			for (const [typed, limit] of limits.filter(([t]) => !hasTooManyDigits(t, box.digits))) {
 				box.page.settings[box.key] = box.range.min + 1; // Saved value isn't the limit.
 				box.input.force(typed);
 				box.input.dispatch('blur');
@@ -179,6 +195,21 @@ describe('every number setting does what it shows', () => {
 				assert.equal(box.page.settings[box.key], limit, `${box.setting.name}: ${typed}`);
 				assert.equal(box.input.classes.has(INVALID), false, box.setting.name);
 			}
+		}
+	});
+
+	test('Escape puts the saved value back and leaves the box', () => {
+		for (const box of allBoxes()) {
+			const saved = box.page.settings[box.key];
+			let left = false;
+			box.input.addEventListener('blur', () => (left = true));
+			box.input.force(String(box.range.min - 1));
+			assert.equal(box.input.press('Escape'), false, `${box.setting.name}: Escape not handled`);
+			assert.equal(box.input.value, String(saved), box.setting.name);
+			assert.equal(box.page.settings[box.key], saved, box.setting.name);
+			assert.equal(box.input.classes.has(INVALID), false, box.setting.name);
+			assert.ok(left, `${box.setting.name}: still in the box`);
+			assert.ok(box.input.press('a'), `${box.setting.name}: other keys are left alone`);
 		}
 	});
 
@@ -193,23 +224,24 @@ describe('every number setting does what it shows', () => {
 		}
 	});
 
-	test(`every range fits in ${MAX_DIGITS} digits, and a further digit is refused`, () => {
+	test('a box takes the digits its largest value needs, and refuses a further digit', () => {
 		for (const box of allBoxes()) {
 			assert.ok(box.range.max !== undefined, `${box.setting.name}: no upper limit stated`);
-			assert.ok(!hasTooManyDigits(String(box.range.max)), `${box.setting.name}: max ${box.range.max}`);
+			assert.ok(!hasTooManyDigits(String(box.range.max), box.digits), `${box.setting.name}: max ${box.range.max}`);
 			assert.ok(box.input.typeIn('1'), box.setting.name);
-			box.input.force('1'.padEnd(MAX_DIGITS + 1, '2')); // e.g. "122"
+			box.input.force('1'.padEnd(box.digits + 1, '2')); // e.g. "122"
 			assert.equal(box.input.value, '1', box.setting.name);
 			assert.equal(box.page.settings[box.key], 1, box.setting.name);
 		}
 	});
 
-	test('a second decimal is refused', () => {
-		for (const box of allBoxes().filter((b) => !b.range.integer)) {
-			assert.ok(box.input.typeIn('0.5'), box.setting.name);
-			box.input.force('0.55');
-			assert.equal(box.input.value, '0.5', box.setting.name);
-			assert.equal(box.page.settings[box.key], 0.5, box.setting.name);
+	test('a decimal past the allowed ones is refused', () => {
+		for (const box of allBoxes().filter((b) => b.range.decimals > 0)) {
+			const allowed = `0.${'5'.repeat(box.range.decimals)}`; // e.g. "0.5"
+			assert.ok(box.input.typeIn(allowed), box.setting.name);
+			box.input.force(`${allowed}5`);
+			assert.equal(box.input.value, allowed, box.setting.name);
+			assert.equal(box.page.settings[box.key], Number(allowed), box.setting.name);
 		}
 	});
 
@@ -218,7 +250,7 @@ describe('every number setting does what it shows', () => {
 			for (const text of ['e', 'E', '+', '-', '1e3']) {
 				assert.equal(box.input.typeIn(text), false, `${box.setting.name}: ${text}`);
 			}
-			if (box.range.integer) assert.equal(box.input.typeIn('.'), false, box.setting.name);
+			if (box.range.decimals === 0) assert.equal(box.input.typeIn('.'), false, box.setting.name);
 		}
 	});
 

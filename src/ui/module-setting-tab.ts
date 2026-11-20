@@ -1,8 +1,9 @@
-import { App, PluginSettingTab, Setting } from 'obsidian';
+import { App, PluginSettingTab, SettingDefinitionItem } from 'obsidian';
 import type MasterPlugin from '../main';
 import type { FeatureModule } from '../modules/feature-module';
 import { HotkeyList } from './hotkey-list';
-import { keepScroll } from './keep-scroll';
+import { HotkeyRows, hotkeysGroup } from './hotkeys-group';
+import { settingRow } from './setting-definitions';
 
 /*
  * A settings tab's ID, name and sidebar item aren't in Obsidian's public
@@ -70,33 +71,29 @@ export class ModuleSettingTab extends PluginSettingTab {
 		(this as unknown as TabInternals).navEl?.toggle(shown);
 	}
 
-	display(): void {
-		const { containerEl, module } = this;
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		const { module } = this;
 		const modules = this.plugin.modules;
-		containerEl.empty();
-		this.hotkeys.clear();
-
-		if (!modules.masterEnabled) {
-			containerEl.createEl('p', {
-				cls: 'mod-warning',
-				text: 'All features are paused. Turn them back on with the switch on the plugin\'s main page.',
-			});
-		}
-
-		new Setting(containerEl)
-			.setName('Enabled')
-			.setDesc(module.description)
-			.addToggle((toggle) =>
-				toggle
-					.setValue(modules.isEnabled(module))
-					.onChange(async (value) => {
+		return [
+			{
+				name: 'All features are paused. Turn them back on with the switch on the plugin\'s main page.',
+				searchable: false,
+				visible: () => !modules.masterEnabled,
+				render: (row) => {
+					row.nameEl.addClass('mod-warning');
+				},
+			},
+			settingRow('Enabled', module.description, (row) =>
+				row.addToggle((toggle) =>
+					toggle.setValue(modules.isEnabled(module)).onChange(async (value) => {
 						await modules.setEnabled(module, value);
-						keepScroll(containerEl, () => this.display());
+						this.update();
 					}),
-			);
-
-		module.displaySettings?.(containerEl.createDiv());
-		this.displayHotkeys();
+				),
+			),
+			...(module.settingDefinitions?.() ?? []),
+			hotkeysGroup(this.hotkeys, () => this.hotkeyRows()),
+		];
 	}
 
 	hide(): void {
@@ -108,23 +105,12 @@ export class ModuleSettingTab extends PluginSettingTab {
 	 * The hotkeys of the module's commands and of related commands (such
 	 * as Obsidian's save), editable whether or not the module is on.
 	 */
-	private displayHotkeys(): void {
-		const { containerEl, module } = this;
-		new Setting(containerEl).setName('Hotkeys').setHeading();
-		const commands = module.hotkeyCommands();
-		if (commands.length === 0) {
-			containerEl.createEl('p', {
-				cls: 'setting-item-description',
-				text: 'This feature has no commands.',
-			});
-			return;
-		}
-		this.hotkeys.render(
-			containerEl,
-			commands.map((command) => ({
-				command,
-				desc: command.related ? RELATED_DESC : undefined,
-			})),
-		);
+	private hotkeyRows(): HotkeyRows {
+		const commands = this.module.hotkeyCommands();
+		if (commands.length === 0) return 'This feature has no commands.';
+		return commands.map((command) => ({
+			command,
+			desc: command.related ? RELATED_DESC : undefined,
+		}));
 	}
 }
