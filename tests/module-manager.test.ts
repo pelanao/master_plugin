@@ -36,19 +36,17 @@ describe('loading', () => {
 		assert.equal(load({}).limitTitleLength, false, 'off on a fresh install');
 	});
 
-	test('line breaks to keep saved before their switch keep working', () => {
-		const load = (saved: Record<string, unknown>) => {
-			const { keepTrailingLines, trailingLinesToKeep } = fakePlugin({
+	test('older line breaks to keep settings still load', () => {
+		const load = (saved: Record<string, unknown>) =>
+			fakePlugin({
 				enabled: true,
 				modules: { 'trim-whitespace': { enabled: true, settings: saved } },
 			}).modules.all.find((m) => m.id === 'trim-whitespace')!.settings as Record<string, unknown>;
-			return [keepTrailingLines, trailingLinesToKeep];
-		};
-		assert.deepEqual(load({ trailingLinesToKeep: 0 }), [false, 1], '0 meant none');
-		assert.deepEqual(load({ trailingLinesToKeep: 2 }), [true, 2]);
-		assert.deepEqual(load({ trailingLinesToKeep: 40 }), [true, 5], 'above the new maximum');
-		assert.deepEqual(load({ keepTrailingLines: false, trailingLinesToKeep: 3 }), [false, 3]);
-		assert.deepEqual(load({}), [false, 1], 'off on a fresh install');
+		assert.equal(load({ keepTrailingLines: false, trailingLinesToKeep: 3 }).trailingLinesToKeep, 0, 'switch off meant none');
+		assert.equal(load({ keepTrailingLines: true, trailingLinesToKeep: 3 }).trailingLinesToKeep, 3);
+		assert.equal(load({ trailingLinesToKeep: 40 }).trailingLinesToKeep, 5, 'above the new maximum');
+		assert.equal('keepTrailingLines' in load({ keepTrailingLines: true }), false, 'the old switch is dropped');
+		assert.equal(load({}).trailingLinesToKeep, 0);
 	});
 
 	test('fresh install: modules start off', () => {

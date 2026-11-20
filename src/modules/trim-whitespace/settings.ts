@@ -23,8 +23,7 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 	trailingSpaces: true,
 	trailingTabs: true,
 	trailingLines: true,
-	keepTrailingLines: false,
-	trailingLinesToKeep: 1,
+	trailingLinesToKeep: 0,
 	leadingSpaces: true,
 	preserveIndentedLists: true,
 	multipleSpaces: true,
@@ -34,24 +33,18 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 };
 
 const DELAY_RANGE: NumberRange = { min: 0, max: 5, decimals: 1, digits: 2 };
-const LINES_RANGE = { min: 1, max: 5, decimals: 0, digits: 1 } satisfies NumberRange;
+const LINES_RANGE = { min: 0, max: 5, decimals: 0, digits: 1 } satisfies NumberRange;
 
 /**
- * Settings saved before the line breaks to keep had a switch, when 0
- * meant none: turn the switch on for a saved number above 0, at most 5.
+ * Older saved settings: for a while line breaks to keep had its own
+ * switch (off meant none), and before that it allowed up to 99.
  */
 export function upgradeTrimWhitespaceSettings(
-	saved: Partial<TrimWhitespaceSettings>,
+	saved: Partial<TrimWhitespaceSettings> & { keepTrailingLines?: boolean },
 ): Partial<TrimWhitespaceSettings> {
-	const lines = saved.trailingLinesToKeep;
-	if (saved.keepTrailingLines !== undefined || lines === undefined) return saved;
-	return lines > 0
-		? { ...saved, keepTrailingLines: true, trailingLinesToKeep: Math.min(lines, LINES_RANGE.max) }
-		: {
-				...saved,
-				keepTrailingLines: false,
-				trailingLinesToKeep: DEFAULT_TRIM_WHITESPACE_SETTINGS.trailingLinesToKeep,
-			};
+	const { keepTrailingLines, ...rest } = saved;
+	const lines = keepTrailingLines === false ? 0 : rest.trailingLinesToKeep;
+	return lines === undefined ? rest : { ...rest, trailingLinesToKeep: Math.min(lines, LINES_RANGE.max) };
 }
 
 type Settings = TrimWhitespaceSettings;
@@ -103,18 +96,13 @@ export function trimWhitespaceSettingDefinitions(
 				'trailingSpaces',
 			),
 			toggle('Trim trailing tabs', 'Remove tabs at the end of each line.', 'trailingTabs'),
-			toggle(
-				'Trim trailing lines',
-				'Remove empty lines at the end of the note.',
-				'trailingLines',
-			),
 			settingRow(
-				'Line breaks to keep at the end',
-				'Used with trim trailing lines. When on, this many line breaks are kept at the end of the note; when off, none are.',
+				'Trim trailing lines',
+				'Remove empty lines at the end of the note, keeping this many line breaks.',
 				(row) =>
 					row
 						.addText(numberInput(row, LINES_RANGE, 'trailingLinesToKeep'))
-						.addToggle(toggleInput('keepTrailingLines')),
+						.addToggle(toggleInput('trailingLines')),
 			),
 		]),
 

@@ -15,9 +15,7 @@ export interface TrimOptions {
 	trailingTabs: boolean;
 	/** Remove empty lines (and other whitespace) at the end of the note. */
 	trailingLines: boolean;
-	/** Leave `trailingLinesToKeep` line breaks at the very end when `trailingLines` is on; none if off. */
-	keepTrailingLines: boolean;
-	/** Line breaks to leave at the very end while `keepTrailingLines` is on. */
+	/** Line breaks to leave at the very end when `trailingLines` is on. */
 	trailingLinesToKeep: number;
 	/**
 	 * Remove spaces from each line's indentation, also between or after
@@ -133,7 +131,7 @@ export function findTrimEdits(text: string, options: TrimOptions, tabSize = 4): 
 
 	// A note that ends inside an unclosed fence ends with code: leave it.
 	if (!options.trailingLines || fence !== null) return edits;
-	return withEndTrimmed(text, edits, options.keepTrailingLines ? options.trailingLinesToKeep : 0);
+	return withEndTrimmed(text, edits, options.trailingLinesToKeep);
 }
 
 /** Apply `edits` (as found by `findTrimEdits`) to `text`. */
