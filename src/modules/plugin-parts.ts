@@ -1,3 +1,4 @@
+import type { Extension } from '@codemirror/state';
 import type { App, Command, Plugin, Workspace } from 'obsidian';
 
 /*
@@ -110,4 +111,31 @@ export function addStatusBarItem(plugin: Plugin): Added<HTMLElement> {
 
 	const el = plugin.addStatusBarItem();
 	return { value: el, remove: () => el.detach() };
+}
+
+/** Per plugin: the one array it registered as its editor extension, which modules add to. */
+const editorExtensions = new WeakMap<Plugin, Extension[]>();
+
+/*
+ * Plugin.registerEditorExtension can't be undone before the plugin
+ * unloads, but the array it's given can change: Obsidian rereads it on
+ * Workspace.updateOptions (public API).
+ */
+export function addEditorExtension(plugin: Plugin, extension: Extension): Added<Extension> {
+	let extensions = editorExtensions.get(plugin);
+	if (!extensions) {
+		extensions = [];
+		editorExtensions.set(plugin, extensions);
+		plugin.registerEditorExtension(extensions);
+	}
+	const list = extensions;
+	list.push(extension);
+	plugin.app.workspace.updateOptions();
+	return {
+		value: extension,
+		remove: () => {
+			list.splice(list.indexOf(extension), 1);
+			plugin.app.workspace.updateOptions();
+		},
+	};
 }

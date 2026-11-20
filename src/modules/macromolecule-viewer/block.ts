@@ -74,7 +74,7 @@ export function formatOf(file: TFile): StructureFormat | undefined {
 	return FORMATS_BY_EXTENSION[file.extension.toLowerCase()];
 }
 
-/** A code block's viewer: draws its file and follows settings changes until the block goes away. */
+/** A code block's or embed's viewer: draws its file and follows settings changes until it goes away. */
 export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 	private readonly drawing: StructureDrawing;
 	private options: BlockOptions | null = null;

@@ -123,8 +123,8 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 }
 
 /*
- * The open-in-tab button's own bar, where Obsidian has none (reading
- * view): Obsidian's Live Preview embed actions rules, for the viewer.
+ * The open-in-tab button's own bar, where Obsidian has none (reading view,
+ * embeds): Obsidian's Live Preview embed actions rules, for the viewer.
  */
 .master-plugin-molecule {
 	position: relative;
@@ -162,6 +162,11 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 /* A viewer's width in a note: the Viewer width setting, or its block's "width:" line. */
 .master-plugin-molecule {
 	width: var(--master-plugin-molecule-width);
+}
+
+/* An embed showing a viewer drops Obsidian's file name box. */
+.file-embed-title:has(~ .master-plugin-molecule-embed) {
+	display: none;
 }
 
 .master-plugin-molecule-error {

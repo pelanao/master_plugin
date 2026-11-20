@@ -53,6 +53,8 @@ export interface MacromoleculeViewerSettings {
 	tabHeightUnit: SizeUnit;
 	tabHeight: number;
 	tabHeightPercent: number;
+	/** `![[file.pdb]]` embeds draw a viewer. */
+	embeds: boolean;
 	/** The scroll wheel over a viewer scrolls the page unless Cmd/Ctrl is held. */
 	holdToZoom: boolean;
 }
@@ -70,6 +72,7 @@ export const DEFAULT_MACROMOLECULE_VIEWER_SETTINGS: MacromoleculeViewerSettings 
 	tabHeightUnit: 'px',
 	tabHeight: 400,
 	tabHeightPercent: 50,
+	embeds: false,
 	holdToZoom: false,
 };
 
@@ -123,6 +126,17 @@ export function macromoleculeViewerSettingDefinitions(
 							settings.style = value as StructureStyle;
 							await save();
 						}),
+				),
+		),
+		settingRow(
+			'Show embedded structure files',
+			'Embeds like ![[file.pdb]] of .pdb, .ent, .cif or .mmcif files in notes show a viewer instead of the file name, drawn with the viewer, default style and viewer height set here.',
+			(row) =>
+				row.addToggle((toggle) =>
+					toggle.setValue(settings.embeds).onChange(async (value) => {
+						settings.embeds = value;
+						await save();
+					}),
 				),
 		),
 		settingRow(

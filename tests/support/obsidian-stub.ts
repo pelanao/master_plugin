@@ -242,6 +242,9 @@ export class FakeElement {
 	readonly style: Record<string, string> = {};
 	contentEditable = 'inherit';
 	spellcheck = true;
+	readonly attrs: Record<string, string> = {};
+	/** The top of a page: an element is connected while one is among its ancestors. */
+	isPageRoot = false;
 	private readonly listeners: Record<string, ((evt: unknown) => void)[]> = {};
 	private readonly clicks: ((evt: unknown) => void)[] = [];
 	constructor(cls = '') {
@@ -271,6 +274,7 @@ export class FakeElement {
 	}
 	remove(): void {
 		if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
+		this.parent = null;
 	}
 	prepend(el: FakeElement): void {
 		el.remove();
@@ -282,8 +286,17 @@ export class FakeElement {
 		const names = selector.split(',').map((s) => s.trim().replace(/^\./, ''));
 		return names.some((n) => this.classes.has(n)) ? this : (this.parent?.closest(selector) ?? null);
 	}
-	addClass(cls: string): void {
-		this.classes.add(cls);
+	get isConnected(): boolean {
+		return this.parent ? this.parent.isConnected : this.isPageRoot;
+	}
+	getAttribute(name: string): string | null {
+		return this.attrs[name] ?? null;
+	}
+	addClass(...cls: string[]): void {
+		for (const c of cls) this.classes.add(c);
+	}
+	removeClass(...cls: string[]): void {
+		for (const c of cls) this.classes.delete(c);
 	}
 	hasClass(cls: string): boolean {
 		return this.classes.has(cls);
@@ -319,9 +332,10 @@ export class FakeElement {
 	get textContent(): string {
 		return this.text + this.children.map((c) => c.textContent).join('');
 	}
-	/** Descendants with class `cls`. */
+	/** Descendants with class `cls` (a leading "." is ignored). */
 	findAll(cls: string): FakeElement[] {
-		return this.children.flatMap((c) => [...(c.classes.has(cls) ? [c] : []), ...c.findAll(cls)]);
+		const name = cls.replace(/^\./, '');
+		return this.children.flatMap((c) => [...(c.classes.has(name) ? [c] : []), ...c.findAll(name)]);
 	}
 	find(selector: string): FakeElement | null {
 		return this.findAll(selector.replace(/^\./, ''))[0] ?? null;
@@ -383,6 +397,8 @@ export function setTooltip(el: { tooltip?: string }, text: string): void {
 	el.tooltip = text;
 }
 /** Like Obsidian's: the link without its #heading or #^block part. */
+/** What the code reads the editor's file from. */
+export const editorInfoField = { name: 'editorInfoField' };
 export function getLinkpath(link: string): string {
 	return link.replace(/#.*$/, '');
 }

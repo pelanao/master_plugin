@@ -1,8 +1,11 @@
 import type { SettingDefinitionItem } from 'obsidian';
+import type { TFile } from 'obsidian';
 import { FeatureModule } from '../feature-module';
-import { CODE_BLOCK_LANGUAGE, parseBlock, StructureBlock } from './block';
+import { addEditorExtension } from '../plugin-parts';
+import { BlockOptions, CODE_BLOCK_LANGUAGE, parseBlock, StructureBlock } from './block';
 import { registerCodeBlock } from './code-block';
 import type { LiveViewer } from './drawing';
+import { registerEmbeds } from './embed';
 import { registerStructureFileView } from './file-view';
 import {
 	DEFAULT_MACROMOLECULE_VIEWER_SETTINGS,
@@ -19,6 +22,8 @@ import { ViewerFiles } from './viewer-files';
  *     file: [[1crn.pdb]]
  *     style: cartoon
  *     ```
+ *
+ * and, with their switches on, in `![[1crn.pdb]]` embeds and in a tab.
  *
  * Reads only the linked file; makes no network requests.
  */
@@ -39,40 +44,42 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 	/** Settings as the viewers on screen last saw them. */
 	private shown!: MacromoleculeViewerSettings;
 	private running = false;
-	/** Undoes the file view while it's registered. */
-	private removeFileView: (() => void) | null = null;
+	/** The file view and the embeds, each registered while the module runs with its switch on. */
+	private readonly fileView = new WhileWanted(() =>
+		registerStructureFileView(this.app, () => this.settings, this.viewers, this.viewerFiles),
+	);
+	private readonly embeds = new WhileWanted(() =>
+		registerEmbeds(
+			this.app,
+			(extension) => {
+				const added = addEditorExtension(this.plugin, extension);
+				return () => added.remove();
+			},
+			(el, file: TFile, sourcePath) => this.newViewer(el, { file: file.path }, sourcePath),
+		),
+	);
 
 	onload(): void {
 		this.register(
 			registerCodeBlock(this.app, CODE_BLOCK_LANGUAGE, (source, el, ctx) => {
-				const block = new StructureBlock(
-					el,
-					this.app,
-					parseBlock(source),
-					ctx.sourcePath,
-					() => this.settings,
-					this.viewerFiles,
-				);
-				block.register(() => this.viewers.delete(block));
-				this.viewers.add(block);
-				ctx.addChild(block);
+				ctx.addChild(this.newViewer(el, parseBlock(source), ctx.sourcePath));
 			}),
 		);
 		this.shown = { ...this.settings };
 		this.running = true;
-		this.syncFileView();
+		this.syncSwitches();
 	}
 
 	onunload(): void {
 		this.running = false;
-		this.syncFileView();
+		this.syncSwitches();
 		for (const viewer of [...this.viewers]) viewer.shutDown();
 	}
 
 	settingDefinitions(): SettingDefinitionItem[] {
 		return macromoleculeViewerSettingDefinitions(this.settings, async () => {
 			await this.saveSettings();
-			this.syncFileView();
+			this.syncSwitches();
 			this.updateViewers();
 		});
 	}
@@ -83,14 +90,32 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 		this.shown = { ...this.settings };
 	}
 
-	/** Register the file view while the module runs with its switch on, and only then. */
-	private syncFileView(): void {
-		const wanted = this.running && this.settings.openFiles;
-		if (wanted && !this.removeFileView) {
-			this.removeFileView = registerStructureFileView(this.app, () => this.settings, this.viewers, this.viewerFiles);
-		} else if (!wanted && this.removeFileView) {
-			this.removeFileView();
-			this.removeFileView = null;
+	private syncSwitches(): void {
+		this.fileView.sync(this.running && this.settings.openFiles);
+		this.embeds.sync(this.running && this.settings.embeds);
+	}
+
+	/** A viewer kept up to date with the settings until it unloads; not loaded yet. */
+	private newViewer(el: HTMLElement, options: BlockOptions | string, sourcePath: string): StructureBlock {
+		const viewer = new StructureBlock(el, this.app, options, sourcePath, () => this.settings, this.viewerFiles);
+		viewer.register(() => this.viewers.delete(viewer));
+		this.viewers.add(viewer);
+		return viewer;
+	}
+}
+
+/** Something added by `add` (which returns how to undo it) only while it's wanted. */
+class WhileWanted {
+	private undo: (() => void) | null = null;
+
+	constructor(private readonly add: () => () => void) {}
+
+	sync(wanted: boolean): void {
+		if (wanted && !this.undo) {
+			this.undo = this.add();
+		} else if (!wanted && this.undo) {
+			this.undo();
+			this.undo = null;
 		}
 	}
 }

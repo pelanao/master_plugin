@@ -546,8 +546,8 @@ describe('older saved settings', () => {
 		const p = fakePlugin({ enabled: true, modules: { [ID]: { enabled: false, settings: { height: 1500, style: 'stick' } } } }, fake);
 		const mod = p.modules.all.find((m: { id: string }) => m.id === ID);
 		assert.deepEqual(
-			[mod.settings.heightUnit, mod.settings.height, mod.settings.heightPercent, mod.settings.style, mod.settings.holdToZoom],
-			['px', 1500, 50, 'stick', false],
+			[mod.settings.heightUnit, mod.settings.height, mod.settings.heightPercent, mod.settings.style, mod.settings.holdToZoom, mod.settings.embeds],
+			['px', 1500, 50, 'stick', false, false],
 			'a height past the new limit is kept until the box is edited',
 		);
 		assert.deepEqual(
