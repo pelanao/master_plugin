@@ -1,6 +1,6 @@
 import type { SettingDefinitionItem } from 'obsidian';
 import { FeatureModule } from '../feature-module';
-import { CODE_BLOCK_LANGUAGE, StructureBlock } from './block';
+import { CODE_BLOCK_LANGUAGE, parseBlock, StructureBlock } from './block';
 import { registerCodeBlock } from './code-block';
 import type { LiveViewer } from './drawing';
 import { registerStructureFileView } from './file-view';
@@ -45,7 +45,14 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 	onload(): void {
 		this.register(
 			registerCodeBlock(this.app, CODE_BLOCK_LANGUAGE, (source, el, ctx) => {
-				const block = new StructureBlock(el, this.app, source, ctx.sourcePath, () => this.settings, this.viewerFiles);
+				const block = new StructureBlock(
+					el,
+					this.app,
+					parseBlock(source),
+					ctx.sourcePath,
+					() => this.settings,
+					this.viewerFiles,
+				);
 				block.register(() => this.viewers.delete(block));
 				this.viewers.add(block);
 				ctx.addChild(block);

@@ -272,6 +272,16 @@ export class FakeElement {
 	remove(): void {
 		if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
 	}
+	prepend(el: FakeElement): void {
+		el.remove();
+		el.parent = this;
+		this.children.unshift(el);
+	}
+	/** The nearest of itself and its ancestors with one of the classes in `selector` (".a, .b"). */
+	closest(selector: string): FakeElement | null {
+		const names = selector.split(',').map((s) => s.trim().replace(/^\./, ''));
+		return names.some((n) => this.classes.has(n)) ? this : (this.parent?.closest(selector) ?? null);
+	}
 	addClass(cls: string): void {
 		this.classes.add(cls);
 	}
@@ -301,6 +311,9 @@ export class FakeElement {
 	}
 	click(evt: unknown = {}): void {
 		for (const listener of this.clicks) listener(evt);
+	}
+	dispatch(type: string, evt: object = {}): void {
+		for (const listener of this.listeners[type] ?? []) listener(evt);
 	}
 	/** All text inside, in order. */
 	get textContent(): string {
@@ -366,13 +379,18 @@ export class MarkdownPreviewRenderer {
 export class MarkdownView {}
 export class PluginSettingTab {}
 export function setIcon(): void {}
-export function setTooltip(): void {}
+export function setTooltip(el: { tooltip?: string }, text: string): void {
+	el.tooltip = text;
+}
 /** Like Obsidian's: the link without its #heading or #^block part. */
 export function getLinkpath(link: string): string {
 	return link.replace(/#.*$/, '');
 }
 export const Keymap = {
 	isModEvent: (evt?: { metaKey?: boolean }) => Boolean(evt?.metaKey),
+	/** As on macOS, where Mod is Cmd. */
+	isModifier: (evt: { metaKey?: boolean; ctrlKey?: boolean }, modifier: string) =>
+		Boolean(modifier === 'Mod' || modifier === 'Meta' ? evt.metaKey : modifier === 'Ctrl' && evt.ctrlKey),
 };
 /** Runs at once, so tests needn't wait; `cancel` is there for cleanup. */
 export function debounce<T extends unknown[]>(fn: (...args: T) => unknown) {

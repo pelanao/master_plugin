@@ -1,4 +1,4 @@
-import type { Setting, SettingDefinitionItem, TextComponent } from 'obsidian';
+import { Platform, Setting, SettingDefinitionItem, TextComponent } from 'obsidian';
 import { NumberRange, setUpNumberInput } from '../../ui/number-input';
 import { settingRow } from '../../ui/setting-definitions';
 import { RENDERERS, RendererId, STYLE_NAMES, StructureStyle } from './renderer';
@@ -7,9 +7,9 @@ export type SizeUnit = 'px' | '%';
 
 /** The settings holding one size: its unit and a value per unit, so switching units loses nothing. */
 export interface SizeKeys {
-	unit: 'heightUnit' | 'tabHeightUnit';
-	px: 'height' | 'tabHeight';
-	'%': 'heightPercent' | 'tabHeightPercent';
+	unit: 'heightUnit' | 'tabHeightUnit' | 'widthUnit';
+	px: 'height' | 'tabHeight' | 'width';
+	'%': 'heightPercent' | 'tabHeightPercent' | 'widthPercent';
 	ranges: Record<SizeUnit, NumberRange>;
 }
 
@@ -25,6 +25,12 @@ export const TAB_HEIGHT: SizeKeys = {
 	'%': 'tabHeightPercent',
 	ranges: HEIGHT_RANGES,
 };
+export const BLOCK_WIDTH: SizeKeys = {
+	unit: 'widthUnit',
+	px: 'width',
+	'%': 'widthPercent',
+	ranges: { px: { min: 50, max: 2000, decimals: 0, digits: 4 }, '%': HEIGHT_RANGES['%'] },
+};
 
 export interface MacromoleculeViewerSettings {
 	/** Library that draws the structures. */
@@ -37,12 +43,18 @@ export interface MacromoleculeViewerSettings {
 	height: number;
 	/** Viewer height in % of the visible height of the note's pane, while `heightUnit` is %. */
 	heightPercent: number;
+	/** Like the height, for a viewer's width in a note; in % of the width of the note's text. */
+	widthUnit: SizeUnit;
+	width: number;
+	widthPercent: number;
 	/** Open structure files from the file list in a 3D viewer tab. */
 	openFiles: boolean;
 	/** Like `heightUnit`, `height` and `heightPercent`, for the viewer in a structure file's tab. */
 	tabHeightUnit: SizeUnit;
 	tabHeight: number;
 	tabHeightPercent: number;
+	/** The scroll wheel over a viewer scrolls the page unless Cmd/Ctrl is held. */
+	holdToZoom: boolean;
 }
 
 export const DEFAULT_MACROMOLECULE_VIEWER_SETTINGS: MacromoleculeViewerSettings = {
@@ -51,10 +63,14 @@ export const DEFAULT_MACROMOLECULE_VIEWER_SETTINGS: MacromoleculeViewerSettings 
 	heightUnit: 'px',
 	height: 400,
 	heightPercent: 50,
+	widthUnit: '%',
+	width: 600,
+	widthPercent: 100,
 	openFiles: false,
 	tabHeightUnit: 'px',
 	tabHeight: 400,
 	tabHeightPercent: 50,
+	holdToZoom: false,
 };
 
 /** The height in `keys` in pixels, in a pane whose visible height is `paneHeight`. */
@@ -126,6 +142,22 @@ export function macromoleculeViewerSettingDefinitions(
 			'Viewer height',
 			'Height of each viewer in a note, in pixels or in % of the visible height of the pane showing the note.',
 			(row) => addSizeControls(row, BLOCK_HEIGHT, settings, save),
+		),
+		settingRow(
+			'Viewer width',
+			'Width of each viewer in a note, in pixels or in % of the width of the note\'s text. A block\'s "width:" line sets its own.',
+			(row) => addSizeControls(row, BLOCK_WIDTH, settings, save),
+		),
+		settingRow(
+			`Hold ${Platform.isMacOS ? 'Cmd' : 'Ctrl'} to zoom`,
+			`Over a viewer, the scroll wheel scrolls the page and zooms only while ${Platform.isMacOS ? 'Cmd or Ctrl' : 'Ctrl'} is held. A trackpad pinch still zooms.`,
+			(row) =>
+				row.addToggle((toggle) =>
+					toggle.setValue(settings.holdToZoom).onChange(async (value) => {
+						settings.holdToZoom = value;
+						await save();
+					}),
+				),
 		),
 	];
 }

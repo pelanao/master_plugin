@@ -1,3 +1,4 @@
+import { Keymap } from 'obsidian';
 import { RENDERERS, RendererId, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
 import type { ViewerFiles } from './viewer-files';
 import type { MacromoleculeViewerSettings } from './settings';
@@ -25,6 +26,7 @@ export class StructureDrawing {
 	constructor(
 		private readonly el: HTMLElement,
 		private readonly files: ViewerFiles,
+		private readonly settings: () => MacromoleculeViewerSettings,
 	) {}
 
 	/** Draw `structure`, replacing what was drawn. Rejects if the backend fails. */
@@ -34,6 +36,12 @@ export class StructureDrawing {
 		const viewer = await this.files.load(RENDERERS[renderer].file);
 		if (draw !== this.draws) return;
 		const viewerEl = this.el.createDiv('master-plugin-molecule-viewer');
+		// Removed with viewerEl on dispose. Caught on the way down to 3Dmol's
+		// canvas, whose wheel listener zooms and stops the page scrolling.
+		const guardWheel = (evt: WheelEvent) => {
+			if (this.settings().holdToZoom && !zoomsWith(evt)) evt.stopPropagation();
+		};
+		viewerEl.addEventListener('wheel', guardWheel, { capture: true });
 		const created = viewer.createRenderer(viewerEl);
 		this.renderer = created;
 		// Loading fits the structure to the viewer, so wait for its final size.
@@ -56,6 +64,11 @@ export class StructureDrawing {
 		this.renderer?.dispose();
 		this.renderer = null;
 	}
+}
+
+/** Cmd (Ctrl off macOS), or Ctrl, which a trackpad pinch arrives with. */
+function zoomsWith(evt: WheelEvent): boolean {
+	return evt.ctrlKey || Keymap.isModifier(evt, 'Mod');
 }
 
 /**

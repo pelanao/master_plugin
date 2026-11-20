@@ -75,7 +75,7 @@ function pages(overrides: Record<string, unknown> = {}): Page[] {
 			'Macromolecule viewer, height in %',
 			DEFAULT_MACROMOLECULE_VIEWER_SETTINGS,
 			(s, save) => drawDefinitions(macromoleculeViewerSettingDefinitions(s, save)),
-			{ group: 'Macromolecule viewer', settings: { heightUnit: '%', tabHeightUnit: '%' } },
+			{ group: 'Macromolecule viewer', settings: { heightUnit: '%', tabHeightUnit: '%', widthUnit: 'px' } },
 		),
 	];
 }

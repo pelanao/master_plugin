@@ -33,6 +33,14 @@ describe('molecule code block', () => {
 		assert.match(parseBlock('file: a.pdb\ncolour: red') as string, /Can't read "colour: red"/);
 		assert.match(parseBlock('[[a.pdb]]') as string, /Can't read/);
 	});
+
+	test('a width line takes px or % within the Viewer width ranges', () => {
+		assert.deepEqual(parseBlock('file: a.pdb\nwidth: 50%'), { file: 'a.pdb', width: '50%' });
+		assert.deepEqual(parseBlock('file: a.pdb\nwidth: 300 px'), { file: 'a.pdb', width: '300px' });
+		for (const width of ['5%', '120%', '20px', '3000px', 'wide', '50']) {
+			assert.match(parseBlock(`file: a.pdb\nwidth: ${width}`) as string, /Write 50-2000px or 10-100%/, width);
+		}
+	});
 });
 
 const registered = () => Object.hasOwn(MarkdownPreviewRenderer.codeBlockPostProcessors, 'molecule');
@@ -194,12 +202,15 @@ describe('settings changes reach viewers already on screen', () => {
 		isConnected: boolean;
 		offsetWidth: number;
 		offsetHeight: number;
-		closest(): unknown;
+		closest(selector: string): unknown;
 		onNodeInserted(): () => void;
 		css: Record<string, string>;
 		children: FakeEl[];
 		text: string;
 		addClass(): void;
+		addEventListener(): void;
+		prepend(): void;
+		toggle(): void;
 		setCssProps(props: Record<string, string>): void;
 		empty(): void;
 		createDiv(opts?: unknown): FakeEl;
@@ -213,12 +224,15 @@ describe('settings changes reach viewers already on screen', () => {
 			isConnected: true,
 			offsetWidth: 600,
 			offsetHeight: 400,
-			closest: () => pane,
+			closest: (selector) => (selector === '.cm-embed-block' ? null : pane),
 			onNodeInserted: () => () => {},
 			css: {},
 			children: [],
 			text: '',
 			addClass() {},
+			addEventListener() {},
+			prepend() {},
+			toggle() {},
 			setCssProps: (props) => Object.assign(el.css, props),
 			empty: () => {
 				el.children = [];
@@ -291,7 +305,7 @@ describe('settings changes reach viewers already on screen', () => {
 		drawDefinitions(mod.settingDefinitions());
 		const row = (name: string) => Setting.drawn.find((s) => s.name === name);
 		const off = () => p.modules.setEnabled(mod, false);
-		return { mod, plain, sticks, row, off };
+		return { mod, plain, sticks, row, off, block };
 	}
 
 	test('the height changes in place, without drawing again', async () => {
@@ -350,6 +364,22 @@ describe('settings changes reach viewers already on screen', () => {
 		assert.deepEqual([mod.settings.tabHeight, mod.settings.tabHeightUnit, mod.settings.height], [700, '%', 400]);
 		assert.equal(heightOf(plain), '400px');
 		assert.deepEqual(drawn.map((d) => d.resizes), [0, 0], 'no block resized');
+		await off();
+	});
+
+	test("the Viewer width reaches blocks without their own width line", async () => {
+		const { mod, plain, row, off, block } = await setUp();
+		const narrow = await block('file: c.pdb\nwidth: 300px');
+		const widthOf = (el: FakeEl) => el.css['--master-plugin-molecule-width'];
+		assert.deepEqual([widthOf(plain), widthOf(narrow)], ['100%', '300px']);
+		const width = row('Viewer width');
+		assert.deepEqual(width?.descLines, ['Range: 10-100']);
+		await width?.dropdowns[0]?.changed?.('px');
+		assert.deepEqual(width?.descLines, ['Range: 50-2000']);
+		box(width).force('800');
+		await settle();
+		assert.equal(mod.settings.width, 800);
+		assert.deepEqual([widthOf(plain), widthOf(narrow)], ['800px', '300px']);
 		await off();
 	});
 
@@ -516,14 +546,14 @@ describe('older saved settings', () => {
 		const p = fakePlugin({ enabled: true, modules: { [ID]: { enabled: false, settings: { height: 1500, style: 'stick' } } } }, fake);
 		const mod = p.modules.all.find((m: { id: string }) => m.id === ID);
 		assert.deepEqual(
-			[mod.settings.heightUnit, mod.settings.height, mod.settings.heightPercent, mod.settings.style],
-			['px', 1500, 50, 'stick'],
+			[mod.settings.heightUnit, mod.settings.height, mod.settings.heightPercent, mod.settings.style, mod.settings.holdToZoom],
+			['px', 1500, 50, 'stick', false],
 			'a height past the new limit is kept until the box is edited',
 		);
 		assert.deepEqual(
-			[mod.settings.tabHeightUnit, mod.settings.tabHeight, mod.settings.tabHeightPercent],
-			['px', 400, 50],
-			"the tab's height starts at the size it had before it was its own setting",
+			[mod.settings.tabHeightUnit, mod.settings.tabHeight, mod.settings.tabHeightPercent, mod.settings.widthUnit, mod.settings.widthPercent],
+			['px', 400, 50, '%', 100],
+			'the tab height and width start at the look they had before they were settings',
 		);
 	});
 });
@@ -660,7 +690,7 @@ describe('the viewer fits the structure once it has its size', () => {
 		// Not laid out yet, like a tab that isn't shown.
 		const { files, calls, containers } = recordingFiles(0);
 		const stage = new FakeElement();
-		const drawing = new StructureDrawing(stage as never, files);
+		const drawing = new StructureDrawing(stage as never, files, () => DEFAULTS);
 		const drawn = drawing.draw({ data: 'ATOM', format: 'pdb' }, '3dmol', 'cartoon');
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		const viewer = containers[0];
@@ -691,6 +721,47 @@ describe('the viewer fits the structure once it has its size', () => {
 		header?.click();
 		await settle();
 		assert.deepEqual(calls, ['fit at 600x400'], 'no resize, no second fit');
+	});
+});
+
+describe('Hold Cmd to zoom', () => {
+	/** Whether a wheel event over a drawn viewer reaches 3Dmol, with the switch `on`. */
+	async function reaches3Dmol(on: boolean, keys: { metaKey?: boolean; ctrlKey?: boolean } = {}) {
+		const viewers: FakeElement[] = [];
+		const files = {
+			load: async () => ({
+				createRenderer: (container: FakeElement) => {
+					viewers.push(container);
+					return { load: async () => {}, setStyle() {}, resize() {}, dispose: () => container.remove() };
+				},
+			}),
+		} as never;
+		const drawing = new StructureDrawing(new FakeElement() as never, files, () => ({ ...DEFAULTS, holdToZoom: on }));
+		await drawing.draw({ data: 'ATOM', format: 'pdb' }, '3dmol', 'cartoon');
+		let stopped = false;
+		viewers[0]?.dispatch('wheel', { ...keys, stopPropagation: () => (stopped = true) });
+		return !stopped;
+	}
+
+	test('off by default: the wheel always zooms', async () => {
+		assert.equal(DEFAULTS.holdToZoom, false);
+		assert.ok(await reaches3Dmol(false));
+	});
+
+	test('on: the wheel scrolls the page unless Cmd or Ctrl (a pinch) is held', async () => {
+		assert.equal(await reaches3Dmol(true), false);
+		assert.ok(await reaches3Dmol(true, { metaKey: true }));
+		assert.ok(await reaches3Dmol(true, { ctrlKey: true }));
+	});
+
+	test('the switch saves the setting', async () => {
+		const settings = { ...DEFAULTS };
+		Setting.drawn = [];
+		drawDefinitions(macromoleculeViewerSettingDefinitions(settings, async () => {}));
+		const row = Setting.drawn.find((s) => s.name === 'Hold Cmd to zoom');
+		assert.match(String(row?.desc), /zooms only while Cmd or Ctrl is held/);
+		await row?.toggles[0]?.changed?.(true);
+		assert.equal(settings.holdToZoom, true);
 	});
 });
 

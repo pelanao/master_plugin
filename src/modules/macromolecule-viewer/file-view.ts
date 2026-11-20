@@ -49,7 +49,7 @@ export class StructureFileView extends FileView implements LiveViewer {
 		// Obsidian's CSS hides it while Show inline title is off.
 		this.inlineTitleEl = sizerEl.createDiv('mod-header mod-ui').createDiv('inline-title');
 		this.stageEl = sizerEl.createDiv('master-plugin-molecule-stage');
-		this.drawing = new StructureDrawing(this.stageEl, files);
+		this.drawing = new StructureDrawing(this.stageEl, files, settings);
 		this.backlinks = new BacklinksSection(sizerEl.createDiv('mod-footer mod-ui'), this.app);
 		this.setUpTitle();
 	}
