@@ -36,6 +36,21 @@ describe('loading', () => {
 		assert.equal(load({}).limitTitleLength, false, 'off on a fresh install');
 	});
 
+	test('line breaks to keep saved before their switch keep working', () => {
+		const load = (saved: Record<string, unknown>) => {
+			const { keepTrailingLines, trailingLinesToKeep } = fakePlugin({
+				enabled: true,
+				modules: { 'trim-whitespace': { enabled: true, settings: saved } },
+			}).modules.all.find((m) => m.id === 'trim-whitespace')!.settings as Record<string, unknown>;
+			return [keepTrailingLines, trailingLinesToKeep];
+		};
+		assert.deepEqual(load({ trailingLinesToKeep: 0 }), [false, 1], '0 meant none');
+		assert.deepEqual(load({ trailingLinesToKeep: 2 }), [true, 2]);
+		assert.deepEqual(load({ trailingLinesToKeep: 40 }), [true, 5], 'above the new maximum');
+		assert.deepEqual(load({ keepTrailingLines: false, trailingLinesToKeep: 3 }), [false, 3]);
+		assert.deepEqual(load({}), [false, 1], 'off on a fresh install');
+	});
+
 	test('fresh install: modules start off', () => {
 		const p = fakePlugin({ enabled: true, modules: {} });
 		assert.equal(p.children.size, 0);

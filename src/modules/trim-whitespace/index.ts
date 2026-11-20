@@ -6,6 +6,7 @@ import {
 	DEFAULT_TRIM_WHITESPACE_SETTINGS,
 	trimWhitespaceSettingDefinitions,
 	TrimWhitespaceSettings,
+	upgradeTrimWhitespaceSettings,
 } from './settings';
 import { findTrimEdits, TrimOptions } from './trim';
 
@@ -44,6 +45,10 @@ export class TrimWhitespaceModule extends FeatureModule<TrimWhitespaceSettings> 
 			),
 		);
 		this.register(() => this.autoTrimmer.cancel());
+	}
+
+	upgradeSettings(saved: Partial<TrimWhitespaceSettings>): Partial<TrimWhitespaceSettings> {
+		return upgradeTrimWhitespaceSettings(saved);
 	}
 
 	settingDefinitions(): SettingDefinitionItem[] {

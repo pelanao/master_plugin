@@ -32,10 +32,12 @@ describe('trimming', () => {
 	});
 
 	test('trailing lines: removed, or a set number kept', () => {
+		const keep = (lines: number) => ({ keepTrailingLines: true, trailingLinesToKeep: lines });
 		assert.equal(trim('a\n\n\n  \n'), 'a');
-		assert.equal(trim('a\n\n\n', { trailingLinesToKeep: 1 }), 'a\n');
-		assert.equal(trim('a', { trailingLinesToKeep: 1 }), 'a\n');
-		assert.equal(trim('a  \n\n', { trailingLinesToKeep: 2 }), 'a\n\n');
+		assert.equal(trim('a\n\n\n', { trailingLinesToKeep: 3 }), 'a', 'none kept while the switch is off');
+		assert.equal(trim('a\n\n\n', keep(1)), 'a\n');
+		assert.equal(trim('a', keep(1)), 'a\n');
+		assert.equal(trim('a  \n\n', keep(2)), 'a\n\n');
 		assert.equal(trim('a\n\n', { trailingLines: false }), 'a\n\n');
 	});
 
@@ -130,7 +132,7 @@ describe('start of lines', () => {
 		assert.equal(trim('a\n- \nb'), 'a\n- \nb');
 		assert.equal(trim('a\n-  \t\n1. \n- [ ]  \n> - \nb'), 'a\n- \n1. \n- [ ] \n> - \nb');
 		assert.equal(trim('a\n- \n\n'), 'a\n- ', 'also at the end of the note');
-		assert.equal(trim('a\n- ', { trailingLinesToKeep: 1 }), 'a\n- \n');
+		assert.equal(trim('a\n- ', { keepTrailingLines: true, trailingLinesToKeep: 1 }), 'a\n- \n');
 		assert.equal(trim('a\n-', {}), 'a\n-', 'nothing is added');
 	});
 
@@ -181,6 +183,7 @@ describe('repeated whitespace', () => {
 			multipleSpaces: true,
 			multipleTabs: true,
 			multipleLines: true,
+			keepTrailingLines: true,
 			trailingLinesToKeep: 1,
 		};
 		const note = '  a  b  \n\n \t\n\n\t-  c\t\t\n\n\n';

@@ -84,7 +84,7 @@ function numberBoxes(page: Page): NumberBox[] {
 		for (const text of setting.texts) {
 			const input = text.inputEl as unknown as FakeInput;
 			if (input.type !== 'number') continue;
-			const key = keyShownIn(page, input);
+			const key = keyChangedBy(page, input);
 			const range: NumberBox['range'] = {
 				min: Number(input.min),
 				...(input.max === '' ? {} : { max: Number(input.max) }),
@@ -97,12 +97,20 @@ function numberBoxes(page: Page): NumberBox[] {
 	return boxes;
 }
 
-/** The numeric setting whose saved value the box shows. */
-function keyShownIn(page: Page, input: FakeInput): string {
-	const keys = Object.keys(page.settings).filter(
-		(key) => typeof page.settings[key] === 'number' && String(page.settings[key]) === input.value,
-	);
-	assert.equal(keys.length, 1, `${page.name}: can't tell which setting "${input.value}" belongs to`);
+/**
+ * The setting the box changes: type another value it allows, see which
+ * setting changes, then put everything back. Several settings can share
+ * a value, so the value shown isn't enough.
+ */
+function keyChangedBy(page: Page, input: FakeInput): string {
+	const before = { ...page.settings };
+	const shown = input.value;
+	const min = Number(input.min);
+	input.force(String(shown === String(min) ? min + 1 : min));
+	const keys = Object.keys(before).filter((key) => page.settings[key] !== before[key]);
+	input.force(shown);
+	Object.assign(page.settings, before);
+	assert.equal(keys.length, 1, `${page.name}: can't tell which setting "${shown}" belongs to`);
 	return keys[0] ?? '';
 }
 

@@ -23,7 +23,8 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 	trailingSpaces: true,
 	trailingTabs: true,
 	trailingLines: true,
-	trailingLinesToKeep: 0,
+	keepTrailingLines: false,
+	trailingLinesToKeep: 1,
 	leadingSpaces: true,
 	preserveIndentedLists: true,
 	multipleSpaces: true,
@@ -33,7 +34,25 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 };
 
 const DELAY_RANGE: NumberRange = { min: 0, max: 5, decimals: 1, digits: 2 };
-const LINES_RANGE: NumberRange = { min: 0, max: 99, decimals: 0, digits: 2 };
+const LINES_RANGE = { min: 1, max: 5, decimals: 0, digits: 1 } satisfies NumberRange;
+
+/**
+ * Settings saved before the line breaks to keep had a switch, when 0
+ * meant none: turn the switch on for a saved number above 0, at most 5.
+ */
+export function upgradeTrimWhitespaceSettings(
+	saved: Partial<TrimWhitespaceSettings>,
+): Partial<TrimWhitespaceSettings> {
+	const lines = saved.trailingLinesToKeep;
+	if (saved.keepTrailingLines !== undefined || lines === undefined) return saved;
+	return lines > 0
+		? { ...saved, keepTrailingLines: true, trailingLinesToKeep: Math.min(lines, LINES_RANGE.max) }
+		: {
+				...saved,
+				keepTrailingLines: false,
+				trailingLinesToKeep: DEFAULT_TRIM_WHITESPACE_SETTINGS.trailingLinesToKeep,
+			};
+}
 
 type Settings = TrimWhitespaceSettings;
 type KeyOf<V> = { [K in keyof Settings]: Settings[K] extends V ? K : never }[keyof Settings];
@@ -91,8 +110,11 @@ export function trimWhitespaceSettingDefinitions(
 			),
 			settingRow(
 				'Line breaks to keep at the end',
-				'Used with trim trailing lines. Use 1 to end every note with a single line break.',
-				(row) => row.addText(numberInput(row, LINES_RANGE, 'trailingLinesToKeep')),
+				'Used with trim trailing lines. When on, this many line breaks are kept at the end of the note; when off, none are.',
+				(row) =>
+					row
+						.addText(numberInput(row, LINES_RANGE, 'trailingLinesToKeep'))
+						.addToggle(toggleInput('keepTrailingLines')),
 			),
 		]),
 
