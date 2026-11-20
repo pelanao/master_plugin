@@ -64,6 +64,11 @@
 	width: 5em;
 }
 
+/* The range a number setting allows, under its description. */
+.master-plugin-range {
+	color: var(--text-accent);
+}
+
 /*
  * A number box holding something that can't be used (not saved yet).
  * Also while focused: Obsidian's input[type=number]:focus and

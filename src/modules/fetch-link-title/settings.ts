@@ -1,5 +1,5 @@
 import type { SettingDefinitionItem } from 'obsidian';
-import { describeRange, NumberRange, setUpNumberInput } from '../../ui/number-input';
+import { NumberRange, setUpNumberInput } from '../../ui/number-input';
 import { settingRow } from '../../ui/setting-definitions';
 
 const TITLE_LENGTH_RANGE: NumberRange = { min: 1, max: 1000, decimals: 0, digits: 4 };
@@ -87,7 +87,7 @@ export function fetchLinkTitleSettingDefinitions(
 		),
 		settingRow(
 			'Maximum title length',
-			`When on, longer titles are cut to this many characters, followed by "...". ${describeRange(TITLE_LENGTH_RANGE)}`,
+			'When on, longer titles are cut to this many characters, followed by "...".',
 			(row) =>
 				row
 					.addText((text) =>

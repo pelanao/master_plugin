@@ -144,8 +144,11 @@ export class Setting {
 	name = '';
 	desc = '';
 	readonly texts: TextComponent[] = [];
-	/** The message `setErrorMessage` shows under the controls, or null. */
-	errorMessage: string | null = null;
+	/** Lines added under the description with `descEl.createDiv`. */
+	readonly descLines: string[] = [];
+	readonly descEl = {
+		createDiv: ({ text = '' }: { text?: string }) => this.descLines.push(text),
+	};
 	constructor(public containerEl: unknown) {
 		Setting.drawn.push(this);
 	}
@@ -158,10 +161,6 @@ export class Setting {
 		return this;
 	}
 	setHeading(): this {
-		return this;
-	}
-	setErrorMessage(message: string | null): this {
-		this.errorMessage = message;
 		return this;
 	}
 	addText(build: (text: TextComponent) => unknown): this {

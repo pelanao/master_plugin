@@ -4,9 +4,8 @@ import type { Setting, TextComponent } from 'obsidian';
  * Number boxes for settings. The box is a real number field (so it uses
  * your system's number format), only digits and a decimal separator
  * can be typed (as many digits and decimals as the range allows), its
- * allowed range is part of the setting's description, and anything
- * outside that range is marked in red, explained under the box (as
- * Obsidian's own number boxes do) and not saved. Leaving the box sets a
+ * range is shown under the setting's description, and anything outside
+ * that range is marked in red and not saved. Leaving the box sets a
  * value past a limit to that limit; anything else unusable (like an empty
  * box) shows the saved value again. Escape puts the saved value back and
  * leaves the box.
@@ -23,15 +22,9 @@ export interface NumberRange {
 	digits: number;
 }
 
-/** The range in words, for a setting's description. */
+/** The range shown under a setting's description, like "Range: 1-1000". */
 export function describeRange(range: NumberRange): string {
-	const kind =
-		range.decimals === 0
-			? 'whole number'
-			: `number with up to ${range.decimals} decimal${range.decimals === 1 ? '' : 's'}`;
-	const limits =
-		range.max === undefined ? `${range.min} or more` : `${range.min} to ${range.max}`;
-	return `Allowed: a ${kind}, ${limits}. Values past a limit are set to it.`;
+	return `Range: ${range.max === undefined ? `${range.min} or more` : `${range.min}-${range.max}`}`;
 }
 
 /** Whether a number box's `value` has more than `decimals` decimals. */
@@ -73,7 +66,7 @@ export function parseInRange(value: string, range: NumberRange): number | null {
 	return number;
 }
 
-/** Make `text`, in `setting`'s row, a number box for `range`, saving each usable value with `save`. */
+/** Make `text`, in `setting`'s row, a number box for `range` (shown under the description), saving each usable value with `save`. */
 export function setUpNumberInput(
 	setting: Setting,
 	text: TextComponent,
@@ -87,23 +80,15 @@ export function setUpNumberInput(
 	if (range.max !== undefined) input.max = String(range.max);
 	input.step = range.decimals === 0 ? '1' : 'any';
 	input.addClass('master-plugin-number-input');
+	setting.descEl.createDiv({ cls: 'master-plugin-range', text: describeRange(range) });
 
 	// A number field reports '' for text it can't read (like "1,2,3"),
 	// so badInput is checked too.
 	const read = () => (input.validity.badInput ? null : parseInRange(input.value, range));
-	// What's wrong with the box's value, in Obsidian's words, or null.
-	const problem = (): string | null => {
-		if (read() !== null) return null;
-		const number = input.validity.badInput || input.value.trim() === '' ? NaN : Number(input.value);
-		if (number < range.min) return `Value must be at least ${range.min}`;
-		if (range.max !== undefined && number > range.max) return `Value must be at most ${range.max}`;
-		return 'Invalid number';
-	};
 	const mark = () => {
-		const message = problem();
-		input.toggleClass('master-plugin-invalid', message !== null);
-		input.setAttribute('aria-invalid', String(message !== null));
-		setting.setErrorMessage(message);
+		const invalid = read() === null;
+		input.toggleClass('master-plugin-invalid', invalid);
+		input.setAttribute('aria-invalid', String(invalid));
 	};
 
 	// Refuse characters that can't be part of an allowed number, typed or pasted.

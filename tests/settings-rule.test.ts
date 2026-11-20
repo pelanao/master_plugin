@@ -1,10 +1,10 @@
 /*
  * The rule in CLAUDE.md: a setting does exactly what its name and
  * description say. These tests draw the real settings pages and check
- * every number setting against it: the box is a number field, its
- * description states the range the box enforces, values outside the
- * range are marked and not saved while typing, leaving the box sets a
- * value past a limit to that limit (as the description says), and the
+ * every number setting against it: the box is a number field, the range
+ * shown under its description is the one the box enforces, values outside
+ * the range are marked and not saved while typing, leaving the box sets a
+ * value past a limit to that limit, and the
  * code uses the saved value as it is.
  */
 
@@ -25,6 +25,9 @@ import { shortenTitle } from '../src/modules/fetch-link-title/url';
 import { describeRange, hasTooManyDigits, NumberRange } from '../src/ui/number-input';
 
 const INVALID = 'master-plugin-invalid';
+
+/** Decimals each box takes; not shown, so listed here. Others take whole numbers. */
+const DECIMALS: Record<string, number> = { autoTrimDelay: 1 };
 
 interface Page {
 	name: string;
@@ -62,7 +65,7 @@ interface NumberBox {
 	page: Page;
 	setting: Setting;
 	input: FakeInput;
-	/** The range the box enforces, read from its attributes and, for decimals, its description. */
+	/** The range the box enforces, read from its attributes and, for decimals, `DECIMALS`. */
 	range: Omit<NumberRange, 'digits'>;
 	/** The saved setting this box changes. */
 	key: string;
@@ -81,13 +84,14 @@ function numberBoxes(page: Page): NumberBox[] {
 		for (const text of setting.texts) {
 			const input = text.inputEl as unknown as FakeInput;
 			if (input.type !== 'number') continue;
+			const key = keyShownIn(page, input);
 			const range: NumberBox['range'] = {
 				min: Number(input.min),
 				...(input.max === '' ? {} : { max: Number(input.max) }),
-				decimals: Number(/up to (\d+) decimal/.exec(setting.desc)?.[1] ?? 0),
+				decimals: DECIMALS[key] ?? 0,
 			};
 			const digits = String(range.max).length + range.decimals;
-			boxes.push({ page, setting, input, range, key: keyShownIn(page, input), digits });
+			boxes.push({ page, setting, input, range, key, digits });
 		}
 	}
 	return boxes;
@@ -124,12 +128,9 @@ describe('every number setting does what it shows', () => {
 		}
 	});
 
-	test('the description states exactly the range the box enforces', () => {
+	test('the range shown under the description is exactly the range the box enforces', () => {
 		for (const box of allBoxes()) {
-			assert.ok(
-				box.setting.desc.includes(describeRange(box.range)),
-				`${box.setting.name}: "${box.setting.desc}" doesn't state ${describeRange(box.range)}`,
-			);
+			assert.deepEqual(box.setting.descLines, [describeRange(box.range)], box.setting.name);
 		}
 	});
 
@@ -189,33 +190,6 @@ describe('every number setting does what it shows', () => {
 		}
 	});
 
-	test('a value outside the range is explained under the box, as Obsidian does', () => {
-		for (const box of allBoxes()) {
-			const cases: [string, string][] = [
-				[String(box.range.min - 1), `Value must be at least ${box.range.min}`],
-				['', 'Invalid number'],
-				['1,2,3', 'Invalid number'],
-			];
-			if (box.range.max !== undefined) cases.push([String(box.range.max + 1), `Value must be at most ${box.range.max}`]);
-			for (const [typed, message] of cases.filter(([t]) => !hasTooManyDigits(t, box.digits))) {
-				box.input.force(typed);
-				assert.equal(box.setting.errorMessage, message, `${box.setting.name}: "${typed}"`);
-			}
-			box.input.force(String(box.range.min));
-			assert.equal(box.setting.errorMessage, null, `${box.setting.name}: kept once valid`);
-		}
-	});
-
-	test('leaving the box clears the explanation', () => {
-		for (const box of allBoxes()) {
-			for (const typed of [String(box.range.min - 1), '']) {
-				box.input.force(typed);
-				box.input.blur();
-				assert.equal(box.setting.errorMessage, null, `${box.setting.name}: "${typed}"`);
-			}
-		}
-	});
-
 	test('Escape puts the saved value back and leaves the box', () => {
 		for (const box of allBoxes()) {
 			const saved = box.page.settings[box.key];
@@ -226,7 +200,6 @@ describe('every number setting does what it shows', () => {
 			assert.equal(box.input.value, String(saved), box.setting.name);
 			assert.equal(box.page.settings[box.key], saved, box.setting.name);
 			assert.equal(box.input.classes.has(INVALID), false, box.setting.name);
-			assert.equal(box.setting.errorMessage, null, box.setting.name);
 			assert.ok(left, `${box.setting.name}: still in the box`);
 			assert.ok(box.input.press('a'), `${box.setting.name}: other keys are left alone`);
 		}
@@ -279,7 +252,6 @@ describe('every number setting does what it shows', () => {
 			const saved = box.page.settings[box.key] as number;
 			const inRange = saved >= box.range.min && (box.range.max === undefined || saved <= box.range.max);
 			assert.equal(box.input.classes.has(INVALID), !inRange, box.setting.name);
-			assert.equal(box.setting.errorMessage !== null, !inRange, box.setting.name);
 		}
 	});
 });

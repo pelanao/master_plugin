@@ -5,7 +5,7 @@ import type {
 	TextComponent,
 	ToggleComponent,
 } from 'obsidian';
-import { describeRange, NumberRange, setUpNumberInput } from '../../ui/number-input';
+import { NumberRange, setUpNumberInput } from '../../ui/number-input';
 import { settingRow } from '../../ui/setting-definitions';
 import type { TrimOptions } from './trim';
 
@@ -65,7 +65,7 @@ export function trimWhitespaceSettingDefinitions(
 	return [
 		settingRow(
 			'Trim while typing',
-			`Also trim the note this many seconds after you stop typing, not only when you save. 0 trims right after each change. Whitespace at the cursor and anything selected are left alone. ${describeRange(DELAY_RANGE)}`,
+			'Also trim the note this many seconds after you stop typing, not only when you save. 0 trims right after each change. Whitespace at the cursor and anything selected are left alone.',
 			(row) =>
 				row
 					.addText(numberInput(row, DELAY_RANGE, 'autoTrimDelay'))
@@ -91,7 +91,7 @@ export function trimWhitespaceSettingDefinitions(
 			),
 			settingRow(
 				'Line breaks to keep at the end',
-				`Used with trim trailing lines. Use 1 to end every note with a single line break. ${describeRange(LINES_RANGE)}`,
+				'Used with trim trailing lines. Use 1 to end every note with a single line break.',
 				(row) => row.addText(numberInput(row, LINES_RANGE, 'trailingLinesToKeep')),
 			),
 		]),

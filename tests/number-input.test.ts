@@ -11,10 +11,9 @@ import {
 
 describe('number boxes', () => {
 	test('the range is spelled out', () => {
-		const snap = ' Values past a limit are set to it.';
-		assert.equal(describeRange({ min: 0, decimals: 1, digits: 2 }), `Allowed: a number with up to 1 decimal, 0 or more.${snap}`);
-		assert.equal(describeRange({ min: 0, decimals: 0, digits: 2 }), `Allowed: a whole number, 0 or more.${snap}`);
-		assert.equal(describeRange({ min: 1, max: 5, decimals: 1, digits: 2 }), `Allowed: a number with up to 1 decimal, 1 to 5.${snap}`);
+		assert.equal(describeRange({ min: 1, max: 1000, decimals: 0, digits: 4 }), 'Range: 1-1000');
+		assert.equal(describeRange({ min: 0, max: 5, decimals: 1, digits: 2 }), 'Range: 0-5');
+		assert.equal(describeRange({ min: 0, decimals: 2, digits: 2 }), 'Range: 0 or more');
 	});
 
 	test('more than the allowed decimals is too many', () => {
