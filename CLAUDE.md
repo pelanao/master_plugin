@@ -11,6 +11,14 @@ The objective is to replicate the desired core functionality of existing plugins
 Replicate the original plugins' core features. Bugs the original also has
 go in `KNOWN_ISSUES.md` and are not fixed unless the user asks.
 
+## Dependencies: check before installing
+
+Before `npm install` of any package or version: its publish date is at
+least 2 weeks old, its maintainer and repo match the known project, it
+has no install scripts (`npm view <pkg>@<ver> scripts`), `npm audit` is
+clean, and the same holds for its dependencies. Pin exact versions,
+install with `--ignore-scripts`, commit `package-lock.json`.
+
 ## Branching: `dev` and `main`, tagged releases
 
 - `main` is production: always deployable to the notes vault. Never
