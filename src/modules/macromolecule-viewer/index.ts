@@ -76,11 +76,10 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 		for (const viewer of [...this.viewers]) viewer.shutDown();
 	}
 
-	/** Width and height in a note share `heightUnit` now; a `widthUnit` saved before is dropped. */
+	/** Width and height in a note share `heightUnit` now and the viewer fills the structure tab, so `widthUnit` and the tab height saved before are dropped. */
 	upgradeSettings(saved: Partial<MacromoleculeViewerSettings>): Partial<MacromoleculeViewerSettings> {
-		const upgraded: Partial<MacromoleculeViewerSettings> & { widthUnit?: unknown } = { ...saved };
-		delete upgraded.widthUnit;
-		return upgraded;
+		const { widthUnit, tabHeightUnit, tabHeight, tabHeightPercent, ...kept } = saved as Record<string, unknown>;
+		return kept;
 	}
 
 	settingDefinitions(): SettingDefinitionItem[] {

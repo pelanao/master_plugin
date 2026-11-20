@@ -8,9 +8,9 @@ export type SizeUnit = 'px' | '%';
 /** The settings holding one size: its unit (which sizes can share) and a value per unit, so switching units loses nothing. */
 export interface SizeKeys {
 	name: 'Width' | 'Height';
-	unit: 'heightUnit' | 'tabHeightUnit';
-	px: 'height' | 'tabHeight' | 'width';
-	'%': 'heightPercent' | 'tabHeightPercent' | 'widthPercent';
+	unit: 'heightUnit';
+	px: 'height' | 'width';
+	'%': 'heightPercent' | 'widthPercent';
 	ranges: Record<SizeUnit, NumberRange>;
 }
 
@@ -24,13 +24,6 @@ export const BLOCK_HEIGHT: SizeKeys = {
 	unit: 'heightUnit',
 	px: 'height',
 	'%': 'heightPercent',
-	ranges: HEIGHT_RANGES,
-};
-export const TAB_HEIGHT: SizeKeys = {
-	name: 'Height',
-	unit: 'tabHeightUnit',
-	px: 'tabHeight',
-	'%': 'tabHeightPercent',
 	ranges: HEIGHT_RANGES,
 };
 export const BLOCK_WIDTH: SizeKeys = {
@@ -57,10 +50,6 @@ export interface MacromoleculeViewerSettings {
 	widthPercent: number;
 	/** Open structure files from the file list in a 3D viewer tab. */
 	openFiles: boolean;
-	/** Like `heightUnit`, `height` and `heightPercent`, for the viewer in a structure file's tab. */
-	tabHeightUnit: SizeUnit;
-	tabHeight: number;
-	tabHeightPercent: number;
 	/** `![[file.pdb]]` embeds draw a viewer. */
 	embeds: boolean;
 	/** Behind every viewer: the note showing through, or `backgroundColor`. */
@@ -80,9 +69,6 @@ export const DEFAULT_MACROMOLECULE_VIEWER_SETTINGS: MacromoleculeViewerSettings 
 	width: 700,
 	widthPercent: 100,
 	openFiles: false,
-	tabHeightUnit: 'px',
-	tabHeight: 400,
-	tabHeightPercent: 50,
 	embeds: false,
 	background: 'transparent',
 	backgroundColor: '#ffffff',
@@ -160,16 +146,14 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Enable structure tab',
-			"Open .pdb, .ent, .cif and .mmcif files from the file list in a 3D viewer tab, this tall in pixels or % of the tab's visible height. File types another plugin already opens are left to it.",
-			(row) => {
-				addSizeControls(row, [TAB_HEIGHT], settings, save);
+			'Open .pdb, .ent, .cif and .mmcif files from the file list in a 3D viewer tab. File types another plugin already opens are left to it.',
+			(row) =>
 				row.addToggle((toggle) =>
 					toggle.setValue(settings.openFiles).onChange(async (value) => {
 						settings.openFiles = value;
 						await save();
 					}),
-				);
-			},
+				),
 		),
 		settingRow(
 			'Viewer size',
