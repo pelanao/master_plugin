@@ -116,7 +116,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Default style',
-			'How structures are drawn when a block has no "style:" line.',
+			'How structures are drawn when a block has no "style:" line. Cartoon draws chains as cartoon and everything else, like ligands and small molecules, as sticks, without water.',
 			(row) =>
 				row.addDropdown((dropdown) =>
 					dropdown

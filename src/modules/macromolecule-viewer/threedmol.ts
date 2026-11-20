@@ -1,5 +1,6 @@
 import { createViewer, GLViewer } from '3dmol';
 import type { StructureFormat, StructureRenderer, StructureStyle } from './renderer';
+import { STYLE_RULES } from './threedmol-styles';
 
 /*
  * Entry point of viewer-3dmol.js (see esbuild.config.mjs), which
@@ -10,13 +11,6 @@ export function createRenderer(container: HTMLElement): StructureRenderer {
 }
 
 const FORMATS: Record<StructureFormat, string> = { pdb: 'pdb', mmcif: 'cif' };
-
-const STYLES: Record<StructureStyle, object> = {
-	cartoon: { cartoon: { color: 'spectrum' } },
-	stick: { stick: {} },
-	sphere: { sphere: {} },
-	line: { line: {} },
-};
 
 /** Watchers 3Dmol keeps but never stops (checked against 3dmol 2.5.5). */
 interface ViewerWatchers {
@@ -37,7 +31,7 @@ class ThreeDmolRenderer implements StructureRenderer {
 	}
 
 	setStyle(style: StructureStyle): void {
-		this.viewer.setStyle({}, STYLES[style]);
+		for (const [selection, look] of STYLE_RULES[style]) this.viewer.setStyle(selection, look);
 		this.viewer.render();
 	}
 
