@@ -1,12 +1,12 @@
 ---
 name: reader-writer
-description: Work on this plugin with two linked Claude Code sessions, one read-only reader that answers questions and forwards tasks and one writer that edits and commits. Use when the user asks to start, assign, replace or refresh a reader or writer session, or to send the writer a task.
+description: Work on this plugin with two linked Claude Code sessions, one read-only reader that answers questions and forwards tasks and one writer (or two, on separate feature branches) that edits and commits. Use when the user asks to start, assign, replace or refresh a reader or writer session, or to send the writer a task.
 ---
 
 # Reader and writer sessions
 
 Two sessions writing in the same folder overwrite each other's work, so
-only one session writes.
+only one session writes in each folder.
 
 - **Reader**: the session the user asks questions in. It never edits
   project files or commits. It forwards tasks to the writer and checks
@@ -31,9 +31,27 @@ Call `start_session` with `initiation: "user_asked"`, `context: "fresh"`,
   `setUpNumberInput`, and the user must select **Reload** on the Master
   Plugin page to see a new build.
 
+## Two writers
+
+- **Writer 1 (app writer)**: the writer above, in `master_plugin`. Its
+  branch is the one the user tries in Obsidian.
+- **Writer 2 (worktree writer)**: started like writer 1 but with
+  `use_worktree: true` and `name: "writer-2"`. It works in its own git
+  worktree (`.claude/worktrees/`, the user's choice) on its own feature
+  branch cut from `dev`, and first runs `npm ci --ignore-scripts` there
+  (installs only what the lock file has). It can run `npm test`, lint and
+  build, but Obsidian loads its work only once its branch is checked out
+  or merged in `master_plugin`, and only while writer 1 has nothing
+  uncommitted.
+- Keep them on separate features: they never edit the same feature's
+  files. Warn the user before both change shared files (`settings.ts`,
+  `styles.css`, `plugin-parts.ts`): that conflicts at merge.
+- Both follow the same commit rules.
+
 ## Forward a task
 
-Use `SendMessage` with `to` set to the writer's `local_…` session id.
+Use `SendMessage` with `to` set to the writer's `local_…` session id
+(with two writers, the one whose branch the task belongs to).
 Quote the user's words, and say what done looks like. Don't ask the
 writer to do anything that was refused in the reader.
 
