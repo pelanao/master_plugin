@@ -1,7 +1,7 @@
 import { App, MarkdownRenderChild, TFile } from 'obsidian';
 import { LiveViewer, Structure, StructureDrawing } from './drawing';
 import { STYLE_NAMES, StructureFormat, StructureStyle } from './renderer';
-import type { MacromoleculeViewerSettings } from './settings';
+import { BLOCK_HEIGHT, MacromoleculeViewerSettings, sizeChanged, viewerHeight } from './settings';
 import type { ViewerFiles } from './viewer-files';
 
 export const CODE_BLOCK_LANGUAGE = 'molecule';
@@ -82,11 +82,7 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 
 	settingsChanged(before: MacromoleculeViewerSettings): void {
 		const now = this.settings();
-		if (
-			now.heightUnit !== before.heightUnit ||
-			now.height !== before.height ||
-			now.heightPercent !== before.heightPercent
-		) {
+		if (sizeChanged(now, before, BLOCK_HEIGHT)) {
 			this.setHeight();
 			this.drawing.resize();
 		}
@@ -100,12 +96,9 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 
 	/** In %, waits for the pane: a block is drawn before it's put on the page. */
 	private setHeight(): void {
-		const { heightUnit, height, heightPercent } = this.settings();
-		if (heightUnit === 'px') return this.setCssHeight(height);
-		if (this.pane) this.setCssHeight(Math.round((this.pane.clientHeight * heightPercent) / 100));
-	}
-
-	private setCssHeight(px: number): void {
+		const settings = this.settings();
+		if (settings.heightUnit === '%' && !this.pane) return;
+		const px = viewerHeight(settings, BLOCK_HEIGHT, this.pane?.clientHeight ?? 0);
 		this.containerEl.setCssProps({ '--master-plugin-molecule-height': `${px}px` });
 	}
 

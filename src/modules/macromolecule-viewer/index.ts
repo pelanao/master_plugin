@@ -25,7 +25,7 @@ import { ViewerFiles } from './viewer-files';
 export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewerSettings> {
 	readonly id = 'macromolecule-viewer';
 	readonly name = 'Macromolecule viewer';
-	readonly icon = 'atom';
+	readonly icon = 'dna';
 	readonly description =
 		'Show 3D structures of proteins from PDB and mmCIF files in the vault, in a "molecule" code block.';
 	readonly defaultSettings = DEFAULT_MACROMOLECULE_VIEWER_SETTINGS;

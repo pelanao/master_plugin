@@ -126,12 +126,15 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	color: var(--text-error);
 }
 
-/* A structure file opened in its own tab fills the pane. */
+/*
+ * A structure file's tab is built like a note in reading view, so Obsidian's
+ * own classes style it; this is Obsidian's rule for a note's tab.
+ */
 .master-plugin-molecule-view {
 	padding: 0;
 	overflow: hidden;
 }
 
-.master-plugin-molecule-view .master-plugin-molecule-viewer {
-	height: 100%;
+.master-plugin-molecule-view .markdown-preview-sizer {
+	padding-bottom: var(--master-plugin-page-end);
 }

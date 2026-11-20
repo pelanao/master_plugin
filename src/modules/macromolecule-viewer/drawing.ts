@@ -33,8 +33,12 @@ export class StructureDrawing {
 		const draw = this.draws;
 		const viewer = await this.files.load(RENDERERS[renderer].file);
 		if (draw !== this.draws) return;
-		const created = viewer.createRenderer(this.el.createDiv('master-plugin-molecule-viewer'));
+		const viewerEl = this.el.createDiv('master-plugin-molecule-viewer');
+		const created = viewer.createRenderer(viewerEl);
 		this.renderer = created;
+		// Loading fits the structure to the viewer, so wait for its final size.
+		await laidOut(viewerEl);
+		if (draw !== this.draws) return;
 		await created.load(structure.data, structure.format);
 		created.setStyle(style);
 	}
@@ -52,4 +56,19 @@ export class StructureDrawing {
 		this.renderer?.dispose();
 		this.renderer = null;
 	}
+}
+
+/**
+ * Resolves once `el` has a size and the layout around it has settled (the
+ * frame after). A tab or block can be drawn before it's shown or sized.
+ */
+function laidOut(el: HTMLElement): Promise<void> {
+	return new Promise((resolve) => {
+		const observer = new ResizeObserver(() => {
+			if (!el.offsetWidth || !el.offsetHeight) return;
+			observer.disconnect();
+			window.requestAnimationFrame(() => resolve());
+		});
+		observer.observe(el);
+	});
 }

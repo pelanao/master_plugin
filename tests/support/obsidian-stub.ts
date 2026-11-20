@@ -32,7 +32,10 @@ export class Component {
 	register(cb: () => void): void {
 		this._events.push(cb);
 	}
-	registerEvent(): void {}
+	/** Like Obsidian: the event is detached on unload (here through the fake ref's `off`). */
+	registerEvent(ref?: { off?(): void }): void {
+		if (ref?.off) this.register(() => ref.off?.());
+	}
 }
 
 export class Notice {
@@ -221,17 +224,115 @@ export class Setting {
 		return this;
 	}
 }
+/**
+ * An element with the Obsidian DOM helpers the code uses. Records its
+ * children, text and classes; `click()` runs its click listeners.
+ */
+export class FakeElement {
+	children: FakeElement[] = [];
+	text = '';
+	readonly classes = new Set<string>();
+	hidden = false;
+	parent: FakeElement | null = null;
+	/** Laid out at a fixed size unless a test changes it. */
+	offsetWidth = 600;
+	offsetHeight = 400;
+	clientHeight = 800;
+	/** CSS properties set with setCssProps. */
+	readonly style: Record<string, string> = {};
+	contentEditable = 'inherit';
+	spellcheck = true;
+	private readonly listeners: Record<string, ((evt: unknown) => void)[]> = {};
+	private readonly clicks: ((evt: unknown) => void)[] = [];
+	constructor(cls = '') {
+		for (const c of cls.split(' ').filter(Boolean)) this.classes.add(c);
+	}
+	private child(opts?: string | { cls?: string; text?: string }): FakeElement {
+		const el = new FakeElement(typeof opts === 'string' ? opts : (opts?.cls ?? ''));
+		el.text = typeof opts === 'string' ? '' : (opts?.text ?? '');
+		el.parent = this;
+		this.children.push(el);
+		return el;
+	}
+	createDiv(opts?: string | { cls?: string; text?: string }): FakeElement {
+		return this.child(opts);
+	}
+	createSpan(opts?: string | { cls?: string; text?: string }): FakeElement {
+		return this.child(opts);
+	}
+	appendText(text: string): void {
+		this.child({ text });
+	}
+	setText(text: string): void {
+		this.text = text;
+	}
+	empty(): void {
+		this.children = [];
+	}
+	remove(): void {
+		if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
+	}
+	addClass(cls: string): void {
+		this.classes.add(cls);
+	}
+	hasClass(cls: string): boolean {
+		return this.classes.has(cls);
+	}
+	toggleClass(cls: string, on: boolean): void {
+		if (on) this.classes.add(cls);
+		else this.classes.delete(cls);
+	}
+	toggle(show: boolean): void {
+		this.hidden = !show;
+	}
+	setCssProps(props: Record<string, string>): void {
+		Object.assign(this.style, props);
+	}
+	addEventListener(type: string, listener: (evt: unknown) => void): void {
+		if (type === 'click') this.clicks.push(listener);
+		(this.listeners[type] ??= []).push(listener);
+	}
+	getText(): string {
+		return this.text;
+	}
+	/** Leaving the element runs its blur listeners. */
+	blur(): void {
+		for (const listener of this.listeners.blur ?? []) listener({});
+	}
+	click(evt: unknown = {}): void {
+		for (const listener of this.clicks) listener(evt);
+	}
+	/** All text inside, in order. */
+	get textContent(): string {
+		return this.text + this.children.map((c) => c.textContent).join('');
+	}
+	/** Descendants with class `cls`. */
+	findAll(cls: string): FakeElement[] {
+		return this.children.flatMap((c) => [...(c.classes.has(cls) ? [c] : []), ...c.findAll(cls)]);
+	}
+	find(selector: string): FakeElement | null {
+		return this.findAll(selector.replace(/^\./, ''))[0] ?? null;
+	}
+}
+
 /** Closed by its leaf: in Obsidian, leaf.detach() calls view.close(). */
 export class FileView extends Component {
-	contentEl = { addClass() {}, empty() {}, createDiv: () => ({ remove() {} }) };
-	constructor(public leaf: unknown) {
+	contentEl = new FakeElement();
+	/** ItemView's: the title in the tab's header. */
+	titleEl = new FakeElement('view-header-title');
+	file: unknown = null;
+	/** Like Obsidian: the view's app is its leaf's. */
+	app: unknown;
+	constructor(public leaf: { app?: unknown }) {
 		super();
+		this.app = leaf.app;
 	}
 	async close(): Promise<void> {
 		this.unload();
 		await this.onClose();
 	}
 	async onClose(): Promise<void> {}
+	async onRename(): Promise<void> {}
 }
 export class MarkdownRenderChild extends Component {
 	constructor(public containerEl: unknown) {
@@ -266,6 +367,17 @@ export class MarkdownView {}
 export class PluginSettingTab {}
 export function setIcon(): void {}
 export function setTooltip(): void {}
+/** Like Obsidian's: the link without its #heading or #^block part. */
+export function getLinkpath(link: string): string {
+	return link.replace(/#.*$/, '');
+}
+export const Keymap = {
+	isModEvent: (evt?: { metaKey?: boolean }) => Boolean(evt?.metaKey),
+};
+/** Runs at once, so tests needn't wait; `cancel` is there for cleanup. */
+export function debounce<T extends unknown[]>(fn: (...args: T) => unknown) {
+	return Object.assign((...args: T) => void fn(...args), { cancel() {} });
+}
 type KeyHandler = (evt: KeyboardEvent, ctx: unknown) => unknown;
 
 /** Keeps its handlers, so tests can simulate key presses. */
