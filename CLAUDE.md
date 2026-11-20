@@ -25,13 +25,27 @@ comments, no dead code, no duplicate logic, no needless abstraction.
 Comments say why, never restate what. Refactoring must not change
 behaviour; `npm test` passes before and after.
 
+**Unload first.** When adding a feature, write its `onunload` (undo
+everything `onload` registers: views, extensions, listeners, DOM) before
+the feature itself, and test that **Reload** with the feature on and its
+views open leaves no errors or duplicates.
+
+## Dependencies: check before installing
+
+Before `npm install` of any package or version: its publish date is at
+least 2 weeks old, its maintainer and repo match the known project, it
+has no install scripts (`npm view <pkg>@<ver> scripts`), `npm audit` is
+clean, and the same holds for its dependencies. Pin exact versions,
+install with `--ignore-scripts`, commit `package-lock.json`.
+
 ## Branching: `dev` and `main`, tagged releases
 
 - `main` is production: always deployable to the notes vault. Never
   commit code to `main`; docs-only changes (`CLAUDE.md`, `KNOWN_ISSUES.md`)
   may go straight to `main` when the user asks.
-- `dev` is the development branch: all code work is committed there.
-  No other long-lived branches.
+- `dev` is the only development branch: code work is committed there.
+  Only a new large feature gets a short-lived `feature/<name>` branch off
+  `dev`, merged back into it when done. No other long-lived branches.
 - Merge `dev` into `main` only when the user asks, and only if `npm test`,
   `npm run lint` and `npm run build` pass, the user has tried it in the dev
   vault, new features are off by default, and older saved settings load.
@@ -48,6 +62,10 @@ behaviour; `npm test` passes before and after.
   When committing, each feature (module) gets its own commits: stage only
   its files (`git add <paths>`, or `git add -p` for a file two features
   share), never `git add -A`.
+- **Checkpoints.** When building several features in a row, once one
+  passes `npm test` and works after **Reload**, propose a commit on `dev`
+  (or its feature branch) and wait for a yes before starting the next, so a later
+  break can be rolled back.
 
 ## Behaviour must match what's shown
 
@@ -87,7 +105,7 @@ they can run for minutes.
 a rebuild resets the scroll position, so the page jumps. For changes
 inside one section (a hotkey added or deleted), keep references to the
 affected elements and redraw only those, the way Obsidian's Hotkeys page
-does (`redrawHotkeys` in `src/ui/module-setting-tab.ts`). When a full
+does (`HotkeyList.renderRows` in `src/ui/hotkey-list.ts`). When a full
 redraw is unavoidable (a switch that changes what's shown), wrap it in
 `keepScroll(containerEl, () => this.display())` from `src/ui/keep-scroll.ts`.
 

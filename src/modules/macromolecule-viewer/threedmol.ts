@@ -1,0 +1,62 @@
+import { createViewer, GLViewer } from '3dmol';
+import type { StructureFormat, StructureRenderer, StructureStyle } from './renderer';
+import { STYLE_RULES } from './threedmol-styles';
+
+/*
+ * Entry point of viewer-3dmol.js (see esbuild.config.mjs), which
+ * also cuts 3Dmol's download code out.
+ */
+export function createRenderer(container: HTMLElement): StructureRenderer {
+	return new ThreeDmolRenderer(container);
+}
+
+const FORMATS: Record<StructureFormat, string> = { pdb: 'pdb', mmcif: 'cif' };
+
+/** Watchers 3Dmol keeps but never stops (checked against 3dmol 2.5.5). */
+interface ViewerWatchers {
+	divwatcher?: ResizeObserver;
+	intwatcher?: IntersectionObserver;
+}
+
+class ThreeDmolRenderer implements StructureRenderer {
+	private readonly viewer: GLViewer;
+
+	constructor(private readonly container: HTMLElement) {
+		this.viewer = createViewer(container, { backgroundAlpha: 0 });
+	}
+
+	async load(data: string, format: StructureFormat): Promise<void> {
+		this.viewer.addModel(data, FORMATS[format]);
+		this.viewer.zoomTo();
+	}
+
+	setStyle(style: StructureStyle): void {
+		for (const [selection, look] of STYLE_RULES[style]) this.viewer.setStyle(selection, look);
+		this.viewer.render();
+	}
+
+	setBackground(color: string | null): void {
+		if (color) this.viewer.setBackgroundColor(color, 1);
+		else this.viewer.setBackgroundColor(0x000000, 0);
+	}
+
+	resize(): void {
+		this.viewer.resize();
+	}
+
+	/*
+	 * 3Dmol has no dispose. Its window resize and body mouseup listeners
+	 * can't be removed (bound without a reference); with the container
+	 * detached and the context lost they find a zero size and do nothing.
+	 */
+	dispose(): void {
+		const watchers = this.viewer as unknown as ViewerWatchers;
+		watchers.divwatcher?.disconnect();
+		watchers.intwatcher?.disconnect();
+		this.viewer.clear();
+		const canvas = this.viewer.getCanvas();
+		const gl = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
+		gl?.getExtension('WEBGL_lose_context')?.loseContext();
+		this.container.remove();
+	}
+}

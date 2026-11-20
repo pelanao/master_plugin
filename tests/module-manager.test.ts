@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { Notice } from 'obsidian';
 import { fakeApp, fakePlugin, savedWith } from './support/fakes';
 
 describe('loading', () => {
@@ -142,5 +143,36 @@ describe('module cleanup', () => {
 		assert.deepEqual(trim.hotkeyCommands(), [
 			{ id: 'editor:save-file', name: 'Save current file', searchName: 'Save current file', related: true },
 		]);
+	});
+});
+
+describe('unloading the plugin', () => {
+	test("one module's unload error doesn't stop the others or the settings tabs", () => {
+		const p = fakePlugin({
+			enabled: true,
+			modules: {
+				'fetch-link-title': { enabled: true, settings: {} },
+				'trim-whitespace': { enabled: true, settings: {} },
+			},
+		});
+		p.addSettingTab({});
+		const [fetch, trim] = p.modules.all;
+		trim.onunload = () => {
+			throw new Error('broken');
+		};
+		const errors: unknown[][] = [];
+		const consoleError = console.error;
+		console.error = (...args: unknown[]) => errors.push(args);
+		Notice.shown = [];
+		try {
+			p.unload();
+		} finally {
+			console.error = consoleError;
+		}
+		assert.equal(fetch.unloads, 1, 'the other module unloaded');
+		assert.equal(p.tabs.length, 0, 'the settings tabs are gone');
+		assert.match(String(errors[0]?.[0]), /"Trim whitespace" module failed to unload/);
+		assert.match(String(errors[0]?.[1]), /broken/, 'the error itself is logged');
+		assert.match(Notice.shown.join('\n'), /"Trim whitespace" module failed to unload/);
 	});
 });

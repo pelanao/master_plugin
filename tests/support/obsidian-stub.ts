@@ -32,7 +32,10 @@ export class Component {
 	register(cb: () => void): void {
 		this._events.push(cb);
 	}
-	registerEvent(): void {}
+	/** Like Obsidian: the event is detached on unload (here through the fake ref's `off`). */
+	registerEvent(ref?: { off?(): void }): void {
+		if (ref?.off) this.register(() => ref.off?.());
+	}
 }
 
 export class Notice {
@@ -64,6 +67,10 @@ export class FakeInput {
 	}
 	dispatch(type: string, evt: object = {}): void {
 		for (const listener of this.listeners[type] ?? []) listener(evt);
+	}
+	removed = false;
+	remove(): void {
+		this.removed = true;
 	}
 	addClass(cls: string): void {
 		this.classes.add(cls);
@@ -129,11 +136,31 @@ export class TextComponent {
 
 export class ToggleComponent {
 	value = false;
+	changed: ((value: boolean) => unknown) | null = null;
 	setValue(value: boolean): this {
 		this.value = value;
 		return this;
 	}
-	onChange(): this {
+	onChange(callback: (value: boolean) => unknown): this {
+		this.changed = callback;
+		return this;
+	}
+}
+
+export class DropdownComponent {
+	options: Record<string, string> = {};
+	value = '';
+	addOptions(options: Record<string, string>): this {
+		Object.assign(this.options, options);
+		return this;
+	}
+	changed: ((value: string) => unknown) | null = null;
+	setValue(value: string): this {
+		this.value = value;
+		return this;
+	}
+	onChange(callback: (value: string) => unknown): this {
+		this.changed = callback;
 		return this;
 	}
 }
@@ -144,10 +171,22 @@ export class Setting {
 	name = '';
 	desc = '';
 	readonly texts: TextComponent[] = [];
-	/** Lines added under the description with `descEl.createDiv`. */
+	/** Lines added under the description with `descEl.createDiv`, and not removed since. */
 	readonly descLines: string[] = [];
 	readonly descEl = {
-		createDiv: ({ text = '' }: { text?: string }) => this.descLines.push(text),
+		lastElementChild: null as { remove(): void } | null,
+		createDiv: ({ text = '' }: { text?: string }) => {
+			this.descLines.push(text);
+			const line = { remove: () => this.descLines.splice(this.descLines.indexOf(text), 1) };
+			this.descEl.lastElementChild = line;
+			return line;
+		},
+	};
+	/** Inputs moved to the front of the controls with `controlEl.prepend`. */
+	readonly prepended: unknown[] = [];
+	readonly controlEl = {
+		prepend: (el: unknown) => this.prepended.push(el),
+		lastElementChild: null as unknown,
 	};
 	constructor(public containerEl: unknown) {
 		Setting.drawn.push(this);
@@ -173,15 +212,229 @@ export class Setting {
 		build(new TextComponent());
 		return this;
 	}
+	readonly toggles: ToggleComponent[] = [];
 	addToggle(build: (toggle: ToggleComponent) => unknown): this {
-		build(new ToggleComponent());
+		const toggle = new ToggleComponent();
+		this.toggles.push(toggle);
+		build(toggle);
 		return this;
+	}
+	readonly colorPickers: { value: string; changed?: (value: string) => unknown; visible: boolean }[] = [];
+	addColorPicker(build: (picker: unknown) => unknown): this {
+		const picker = {
+			value: '',
+			changed: undefined as ((value: string) => unknown) | undefined,
+			visible: true,
+			setValue(value: string) {
+				picker.value = value;
+				return picker;
+			},
+			onChange(callback: (value: string) => unknown) {
+				picker.changed = callback;
+				return picker;
+			},
+		};
+		this.colorPickers.push(picker);
+		this.controlEl.lastElementChild = { toggleVisibility: (on: boolean) => (picker.visible = on) };
+		build(picker);
+		return this;
+	}
+	readonly dropdowns: DropdownComponent[] = [];
+	addDropdown(build: (dropdown: DropdownComponent) => unknown): this {
+		const dropdown = new DropdownComponent();
+		this.dropdowns.push(dropdown);
+		build(dropdown);
+		return this;
+	}
+}
+/**
+ * An element with the Obsidian DOM helpers the code uses. Records its
+ * children, text and classes; `click()` runs its click listeners.
+ */
+export class FakeElement {
+	children: FakeElement[] = [];
+	text = '';
+	readonly classes = new Set<string>();
+	hidden = false;
+	parent: FakeElement | null = null;
+	/** Laid out at a fixed size unless a test changes it. */
+	offsetWidth = 600;
+	offsetHeight = 400;
+	clientHeight = 800;
+	/** CSS properties set with setCssProps. */
+	readonly style: Record<string, string> = {};
+	contentEditable = 'inherit';
+	spellcheck = true;
+	readonly attrs: Record<string, string> = {};
+	/** The top of a page: an element is connected while one is among its ancestors. */
+	isPageRoot = false;
+	private readonly listeners: Record<string, ((evt: unknown) => void)[]> = {};
+	private readonly clicks: ((evt: unknown) => void)[] = [];
+	constructor(cls = '') {
+		for (const c of cls.split(' ').filter(Boolean)) this.classes.add(c);
+	}
+	private child(opts?: string | { cls?: string; text?: string }): FakeElement {
+		const el = new FakeElement(typeof opts === 'string' ? opts : (opts?.cls ?? ''));
+		el.text = typeof opts === 'string' ? '' : (opts?.text ?? '');
+		el.parent = this;
+		this.children.push(el);
+		return el;
+	}
+	createDiv(opts?: string | { cls?: string; text?: string }): FakeElement {
+		return this.child(opts);
+	}
+	createSpan(opts?: string | { cls?: string; text?: string }): FakeElement {
+		return this.child(opts);
+	}
+	appendText(text: string): void {
+		this.child({ text });
+	}
+	setText(text: string): void {
+		this.text = text;
+	}
+	empty(): void {
+		this.children = [];
+	}
+	remove(): void {
+		if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
+		this.parent = null;
+	}
+	prepend(el: FakeElement): void {
+		el.remove();
+		el.parent = this;
+		this.children.unshift(el);
+	}
+	/** The nearest of itself and its ancestors with one of the classes in `selector` (".a, .b"). */
+	closest(selector: string): FakeElement | null {
+		const names = selector.split(',').map((s) => s.trim().replace(/^\./, ''));
+		return names.some((n) => this.classes.has(n)) ? this : (this.parent?.closest(selector) ?? null);
+	}
+	get isConnected(): boolean {
+		return this.parent ? this.parent.isConnected : this.isPageRoot;
+	}
+	getAttribute(name: string): string | null {
+		return this.attrs[name] ?? null;
+	}
+	addClass(...cls: string[]): void {
+		for (const c of cls) this.classes.add(c);
+	}
+	removeClass(...cls: string[]): void {
+		for (const c of cls) this.classes.delete(c);
+	}
+	hasClass(cls: string): boolean {
+		return this.classes.has(cls);
+	}
+	toggleClass(cls: string, on: boolean): void {
+		if (on) this.classes.add(cls);
+		else this.classes.delete(cls);
+	}
+	toggle(show: boolean): void {
+		this.hidden = !show;
+	}
+	setCssProps(props: Record<string, string>): void {
+		Object.assign(this.style, props);
+	}
+	addEventListener(type: string, listener: (evt: unknown) => void): void {
+		if (type === 'click') this.clicks.push(listener);
+		(this.listeners[type] ??= []).push(listener);
+	}
+	getText(): string {
+		return this.text;
+	}
+	/** Leaving the element runs its blur listeners. */
+	blur(): void {
+		for (const listener of this.listeners.blur ?? []) listener({});
+	}
+	click(evt: unknown = {}): void {
+		for (const listener of this.clicks) listener(evt);
+	}
+	dispatch(type: string, evt: object = {}): void {
+		for (const listener of this.listeners[type] ?? []) listener(evt);
+	}
+	/** All text inside, in order. */
+	get textContent(): string {
+		return this.text + this.children.map((c) => c.textContent).join('');
+	}
+	/** Descendants with class `cls` (a leading "." is ignored). */
+	findAll(cls: string): FakeElement[] {
+		const name = cls.replace(/^\./, '');
+		return this.children.flatMap((c) => [...(c.classes.has(name) ? [c] : []), ...c.findAll(name)]);
+	}
+	find(selector: string): FakeElement | null {
+		return this.findAll(selector.replace(/^\./, ''))[0] ?? null;
+	}
+}
+
+/** Closed by its leaf: in Obsidian, leaf.detach() calls view.close(). */
+export class FileView extends Component {
+	contentEl = new FakeElement();
+	/** ItemView's: the title in the tab's header. */
+	titleEl = new FakeElement('view-header-title');
+	file: unknown = null;
+	/** Like Obsidian: the view's app is its leaf's. */
+	app: unknown;
+	constructor(public leaf: { app?: unknown }) {
+		super();
+		this.app = leaf.app;
+	}
+	async close(): Promise<void> {
+		this.unload();
+		await this.onClose();
+	}
+	async onClose(): Promise<void> {}
+	async onRename(): Promise<void> {}
+}
+export class MarkdownRenderChild extends Component {
+	constructor(public containerEl: unknown) {
+		super();
+	}
+}
+type CodeBlockHandler = (source: string, el: unknown, ctx: unknown) => unknown;
+/** Records the post processors and code block handlers registered, like Obsidian 1.15.1. */
+export class MarkdownPreviewRenderer {
+	static postProcessors = new Set<unknown>();
+	static codeBlockPostProcessors: Record<string, CodeBlockHandler> = {};
+	static createCodeBlockPostProcessor(language: string, handler: CodeBlockHandler): unknown {
+		return { language, handler };
+	}
+	static registerPostProcessor(postProcessor: unknown): void {
+		this.postProcessors.add(postProcessor);
+	}
+	static unregisterPostProcessor(postProcessor: unknown): void {
+		this.postProcessors.delete(postProcessor);
+	}
+	static registerCodeBlockPostProcessor(language: string, handler: CodeBlockHandler): void {
+		if (Object.hasOwn(this.codeBlockPostProcessors, language)) {
+			throw new Error(`Code block postprocessor for language ${language} is already registered`);
+		}
+		this.codeBlockPostProcessors[language] = handler;
+	}
+	static unregisterCodeBlockPostProcessor(language: string): void {
+		delete this.codeBlockPostProcessors[language];
 	}
 }
 export class MarkdownView {}
 export class PluginSettingTab {}
 export function setIcon(): void {}
-export function setTooltip(): void {}
+export function setTooltip(el: { tooltip?: string }, text: string): void {
+	el.tooltip = text;
+}
+/** Like Obsidian's: the link without its #heading or #^block part. */
+/** What the code reads the editor's file from. */
+export const editorInfoField = { name: 'editorInfoField' };
+export function getLinkpath(link: string): string {
+	return link.replace(/#.*$/, '');
+}
+export const Keymap = {
+	isModEvent: (evt?: { metaKey?: boolean }) => Boolean(evt?.metaKey),
+	/** As on macOS, where Mod is Cmd. */
+	isModifier: (evt: { metaKey?: boolean; ctrlKey?: boolean }, modifier: string) =>
+		Boolean(modifier === 'Mod' || modifier === 'Meta' ? evt.metaKey : modifier === 'Ctrl' && evt.ctrlKey),
+};
+/** Runs at once, so tests needn't wait; `cancel` is there for cleanup. */
+export function debounce<T extends unknown[]>(fn: (...args: T) => unknown) {
+	return Object.assign((...args: T) => void fn(...args), { cancel() {} });
+}
 type KeyHandler = (evt: KeyboardEvent, ctx: unknown) => unknown;
 
 /** Keeps its handlers, so tests can simulate key presses. */

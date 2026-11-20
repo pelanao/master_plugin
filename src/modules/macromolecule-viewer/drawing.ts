@@ -1,0 +1,98 @@
+import { Keymap } from 'obsidian';
+import { RENDERERS, RendererId, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
+import type { ViewerFiles } from './viewer-files';
+import type { MacromoleculeViewerSettings } from './settings';
+
+/** A viewer on screen: told when the module's settings change, shut down when the module turns off. */
+export interface LiveViewer {
+	/** `before` is the settings as they were; the new ones are read live. */
+	settingsChanged(before: MacromoleculeViewerSettings): void;
+	/** Not `close`: that would override Obsidian's View.close, which detaching a tab calls. */
+	shutDown(): void;
+}
+
+/** A structure file's contents, ready to draw. */
+export interface Structure {
+	data: string;
+	format: StructureFormat;
+}
+
+/** One structure drawn into `el`, redrawn or restyled in place. */
+export class StructureDrawing {
+	private renderer: StructureRenderer | null = null;
+	/** Bumped on each draw and dispose, so a draw that finishes late is dropped. */
+	private draws = 0;
+
+	constructor(
+		private readonly el: HTMLElement,
+		private readonly files: ViewerFiles,
+		private readonly settings: () => MacromoleculeViewerSettings,
+	) {}
+
+	/** Draw `structure`, replacing what was drawn. Rejects if the backend fails. */
+	async draw(structure: Structure, renderer: RendererId, style: StructureStyle): Promise<void> {
+		this.dispose();
+		const draw = this.draws;
+		const viewer = await this.files.load(RENDERERS[renderer].file);
+		if (draw !== this.draws) return;
+		const viewerEl = this.el.createDiv('master-plugin-molecule-viewer');
+		// Removed with viewerEl on dispose. Caught on the way down to 3Dmol's
+		// canvas, whose wheel listener zooms and stops the page scrolling.
+		const guardWheel = (evt: WheelEvent) => {
+			if (this.settings().holdToZoom && !zoomsWith(evt)) evt.stopPropagation();
+		};
+		viewerEl.addEventListener('wheel', guardWheel, { capture: true });
+		const created = viewer.createRenderer(viewerEl);
+		this.renderer = created;
+		// Loading fits the structure to the viewer, so wait for its final size.
+		await laidOut(viewerEl);
+		if (draw !== this.draws) return;
+		await created.load(structure.data, structure.format);
+		created.setStyle(style);
+		created.setBackground(backgroundOf(this.settings()));
+	}
+
+	setStyle(style: StructureStyle): void {
+		this.renderer?.setStyle(style);
+	}
+
+	/** Settings every viewer shares, applied in place. */
+	settingsChanged(before: MacromoleculeViewerSettings): void {
+		const now = this.settings();
+		if (backgroundOf(now) !== backgroundOf(before)) this.renderer?.setBackground(backgroundOf(now));
+	}
+
+	resize(): void {
+		this.renderer?.resize();
+	}
+
+	dispose(): void {
+		this.draws++;
+		this.renderer?.dispose();
+		this.renderer = null;
+	}
+}
+
+function backgroundOf({ background, backgroundColor }: MacromoleculeViewerSettings): string | null {
+	return background === 'color' ? backgroundColor : null;
+}
+
+/** Cmd (Ctrl off macOS), or Ctrl, which a trackpad pinch arrives with. */
+function zoomsWith(evt: WheelEvent): boolean {
+	return evt.ctrlKey || Keymap.isModifier(evt, 'Mod');
+}
+
+/**
+ * Resolves once `el` has a size and the layout around it has settled (the
+ * frame after). A tab or block can be drawn before it's shown or sized.
+ */
+function laidOut(el: HTMLElement): Promise<void> {
+	return new Promise((resolve) => {
+		const observer = new ResizeObserver(() => {
+			if (!el.offsetWidth || !el.offsetHeight) return;
+			observer.disconnect();
+			window.requestAnimationFrame(() => resolve());
+		});
+		observer.observe(el);
+	});
+}

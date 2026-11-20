@@ -64,7 +64,7 @@ export interface FakeApp {
 export function fakeApp(withInternals = true): FakeApp {
 	const commands = new Map<string, { id: string; name: string }>();
 	const ribbonActions = new Set<string>();
-	const app: Record<string, unknown> = { workspace: { on: () => ({}) } };
+	const app: Record<string, unknown> = { workspace: { on: () => ({}), updateOptions() {} } };
 	if (withInternals) {
 		app.commands = {
 			addCommand: (c: { id: string; name: string }) => commands.set(c.id, c),
@@ -115,6 +115,11 @@ export function fakePlugin(saved: SavedSettings, fake = fakeApp()): any {
 			children.delete(c);
 			c.unload();
 		},
+		/** Like Obsidian: what the plugin registered, reread on Workspace.updateOptions. */
+		editorExtensions: [] as unknown[],
+		registerEditorExtension(extension: unknown) {
+			plugin.editorExtensions.push(extension);
+		},
 		// Like Obsidian: builds the sidebar item when the tab is added.
 		addSettingTab(tab: { navEl?: FakeNavEl }) {
 			tab.navEl = fakeNavEl();
@@ -122,6 +127,18 @@ export function fakePlugin(saved: SavedSettings, fake = fakeApp()): any {
 		},
 		async saveSettings() {
 			plugin.saves++;
+		},
+		/**
+		 * Like Obsidian 1.15.1's Component.unload: each child in turn, newest
+		 * first, then the plugin's own cleanups, which remove its settings
+		 * tabs. An error stops it there, as in Obsidian.
+		 */
+		unload() {
+			for (const c of [...children].reverse() as { unload(): void }[]) {
+				children.delete(c);
+				c.unload();
+			}
+			tabs.length = 0;
 		},
 	};
 	plugin.modules = new ModuleManager(plugin);

@@ -114,3 +114,74 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 .master-plugin-hotkeys-row > :not(.master-plugin-hotkeys-list) {
 	display: none;
 }
+
+/* Macromolecule viewer: 3D structure blocks. The height comes from settings. */
+.master-plugin-molecule-viewer {
+	position: relative;
+	width: 100%;
+	height: var(--master-plugin-molecule-height);
+}
+
+/*
+ * The open-in-tab button's own bar, where Obsidian has none (reading view,
+ * embeds): Obsidian's Live Preview embed actions rules, for the viewer.
+ */
+.master-plugin-molecule {
+	position: relative;
+}
+
+.master-plugin-molecule > .embed-actions {
+	position: absolute;
+	top: var(--size-2-2);
+	inset-inline-end: var(--size-2-2);
+	z-index: 1;
+	display: flex;
+	gap: var(--size-2-1);
+	opacity: 0;
+	transition: opacity 0.07s ease-out;
+}
+
+.master-plugin-molecule:hover > .embed-actions {
+	opacity: 1;
+}
+
+.master-plugin-molecule > .embed-actions > .embed-action {
+	display: flex;
+	padding: var(--size-2-2) var(--size-2-3);
+	color: var(--embed-action-color);
+	border-radius: var(--embed-action-radius);
+	cursor: var(--cursor);
+}
+
+@media (hover: hover) {
+	.master-plugin-molecule > .embed-actions > .embed-action:hover {
+		background-color: var(--background-modifier-hover);
+	}
+}
+
+/* A viewer's width in a note: the Viewer width setting, or its block's "width:" line. */
+.master-plugin-molecule {
+	width: var(--master-plugin-molecule-width);
+}
+
+/* An embed showing a viewer drops Obsidian's file name box. */
+.file-embed-title:has(~ .master-plugin-molecule-embed) {
+	display: none;
+}
+
+.master-plugin-molecule-error {
+	color: var(--text-error);
+}
+
+/*
+ * A structure file's tab is built like a note in reading view, so Obsidian's
+ * own classes style it; this is Obsidian's rule for a note's tab.
+ */
+.master-plugin-molecule-view {
+	padding: 0;
+	overflow: hidden;
+}
+
+.master-plugin-molecule-view .markdown-preview-sizer {
+	padding-bottom: var(--master-plugin-page-end);
+}
