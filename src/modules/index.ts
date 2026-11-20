@@ -1,3 +1,4 @@
+import { CommandsModule } from './commands';
 import type { FeatureModuleClass } from './feature-module';
 import { FetchLinkTitleModule } from './fetch-link-title';
 import { MacromoleculeViewerModule } from './macromolecule-viewer';
@@ -11,4 +12,5 @@ export const MODULES: FeatureModuleClass[] = [
 	FetchLinkTitleModule,
 	TrimWhitespaceModule,
 	MacromoleculeViewerModule,
+	CommandsModule,
 ];

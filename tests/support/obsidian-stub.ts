@@ -2,12 +2,14 @@
  * Stand-in for the 'obsidian' package, which only exists inside the app.
  * Only covers what the plugin's code touches when loading and switching
  * modules; it renders no UI. Component mirrors Obsidian 1.15.1's: load()
- * runs onload once, unload() runs every registered cleanup then onunload.
+ * runs onload once, unload() unloads children, runs every registered
+ * cleanup, then onunload.
  */
 
 export class Component {
 	_loaded = false;
 	_events: (() => void)[] = [];
+	_children: Component[] = [];
 	/** Test helpers: how often load()/unload() actually ran. */
 	loads = 0;
 	unloads = 0;
@@ -23,12 +25,26 @@ export class Component {
 		if (!this._loaded) return;
 		this._loaded = false;
 		this.unloads++;
+		for (const child of this._children.splice(0)) child.unload();
 		while (this._events.length > 0) this._events.pop()?.();
 		this.onunload();
 	}
 
 	onload(): void {}
 	onunload(): void {}
+	addChild<T extends Component>(child: T): T {
+		this._children.push(child);
+		if (this._loaded) child.load();
+		return child;
+	}
+	removeChild<T extends Component>(child: T): T {
+		const i = this._children.indexOf(child);
+		if (i >= 0) {
+			this._children.splice(i, 1);
+			child.unload();
+		}
+		return child;
+	}
 	register(cb: () => void): void {
 		this._events.push(cb);
 	}
@@ -417,6 +433,15 @@ export class MarkdownPreviewRenderer {
 	}
 }
 export class MarkdownView {}
+export class TAbstractFile {
+	constructor(public path = '') {}
+}
+export class TFile extends TAbstractFile {
+	stat = { ctime: 0, mtime: 0, size: 0 };
+	get extension(): string {
+		return this.path.split('.').pop() ?? '';
+	}
+}
 export class PluginSettingTab {}
 export function setIcon(): void {}
 export function setTooltip(el: { tooltip?: string }, text: string): void {
