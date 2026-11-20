@@ -12,6 +12,7 @@ export default defineConfig(
 		'export',
 		'versions.json',
 		'main.js',
+		'viewer-*.js',
 		'package.json',
 		'package-lock.json',
 		'tsconfig.json',

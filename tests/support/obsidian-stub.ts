@@ -65,6 +65,10 @@ export class FakeInput {
 	dispatch(type: string, evt: object = {}): void {
 		for (const listener of this.listeners[type] ?? []) listener(evt);
 	}
+	removed = false;
+	remove(): void {
+		this.removed = true;
+	}
 	addClass(cls: string): void {
 		this.classes.add(cls);
 	}
@@ -129,11 +133,31 @@ export class TextComponent {
 
 export class ToggleComponent {
 	value = false;
+	changed: ((value: boolean) => unknown) | null = null;
 	setValue(value: boolean): this {
 		this.value = value;
 		return this;
 	}
-	onChange(): this {
+	onChange(callback: (value: boolean) => unknown): this {
+		this.changed = callback;
+		return this;
+	}
+}
+
+export class DropdownComponent {
+	options: Record<string, string> = {};
+	value = '';
+	addOptions(options: Record<string, string>): this {
+		Object.assign(this.options, options);
+		return this;
+	}
+	changed: ((value: string) => unknown) | null = null;
+	setValue(value: string): this {
+		this.value = value;
+		return this;
+	}
+	onChange(callback: (value: string) => unknown): this {
+		this.changed = callback;
 		return this;
 	}
 }
@@ -144,11 +168,20 @@ export class Setting {
 	name = '';
 	desc = '';
 	readonly texts: TextComponent[] = [];
-	/** Lines added under the description with `descEl.createDiv`. */
+	/** Lines added under the description with `descEl.createDiv`, and not removed since. */
 	readonly descLines: string[] = [];
 	readonly descEl = {
-		createDiv: ({ text = '' }: { text?: string }) => this.descLines.push(text),
+		lastElementChild: null as { remove(): void } | null,
+		createDiv: ({ text = '' }: { text?: string }) => {
+			this.descLines.push(text);
+			const line = { remove: () => this.descLines.splice(this.descLines.indexOf(text), 1) };
+			this.descEl.lastElementChild = line;
+			return line;
+		},
 	};
+	/** Inputs moved to the front of the controls with `controlEl.prepend`. */
+	readonly prepended: unknown[] = [];
+	readonly controlEl = { prepend: (el: unknown) => this.prepended.push(el) };
 	constructor(public containerEl: unknown) {
 		Setting.drawn.push(this);
 	}
@@ -173,9 +206,60 @@ export class Setting {
 		build(new TextComponent());
 		return this;
 	}
+	readonly toggles: ToggleComponent[] = [];
 	addToggle(build: (toggle: ToggleComponent) => unknown): this {
-		build(new ToggleComponent());
+		const toggle = new ToggleComponent();
+		this.toggles.push(toggle);
+		build(toggle);
 		return this;
+	}
+	readonly dropdowns: DropdownComponent[] = [];
+	addDropdown(build: (dropdown: DropdownComponent) => unknown): this {
+		const dropdown = new DropdownComponent();
+		this.dropdowns.push(dropdown);
+		build(dropdown);
+		return this;
+	}
+}
+/** Closed by its leaf: in Obsidian, leaf.detach() calls view.close(). */
+export class FileView extends Component {
+	contentEl = { addClass() {}, empty() {}, createDiv: () => ({ remove() {} }) };
+	constructor(public leaf: unknown) {
+		super();
+	}
+	async close(): Promise<void> {
+		this.unload();
+		await this.onClose();
+	}
+	async onClose(): Promise<void> {}
+}
+export class MarkdownRenderChild extends Component {
+	constructor(public containerEl: unknown) {
+		super();
+	}
+}
+type CodeBlockHandler = (source: string, el: unknown, ctx: unknown) => unknown;
+/** Records the post processors and code block handlers registered, like Obsidian 1.15.1. */
+export class MarkdownPreviewRenderer {
+	static postProcessors = new Set<unknown>();
+	static codeBlockPostProcessors: Record<string, CodeBlockHandler> = {};
+	static createCodeBlockPostProcessor(language: string, handler: CodeBlockHandler): unknown {
+		return { language, handler };
+	}
+	static registerPostProcessor(postProcessor: unknown): void {
+		this.postProcessors.add(postProcessor);
+	}
+	static unregisterPostProcessor(postProcessor: unknown): void {
+		this.postProcessors.delete(postProcessor);
+	}
+	static registerCodeBlockPostProcessor(language: string, handler: CodeBlockHandler): void {
+		if (Object.hasOwn(this.codeBlockPostProcessors, language)) {
+			throw new Error(`Code block postprocessor for language ${language} is already registered`);
+		}
+		this.codeBlockPostProcessors[language] = handler;
+	}
+	static unregisterCodeBlockPostProcessor(language: string): void {
+		delete this.codeBlockPostProcessors[language];
 	}
 }
 export class MarkdownView {}

@@ -33,7 +33,11 @@ try {
 		format: 'esm',
 		outdir: out,
 		outExtension: { '.js': '.mjs' },
-		alias: { obsidian: join(here, 'support', 'obsidian-stub.ts') },
+		alias: {
+			obsidian: join(here, 'support', 'obsidian-stub.ts'),
+			// Made by esbuild.config.mjs from the built viewer files; tests pass their own.
+			'viewer-hashes': join(here, 'support', 'viewer-hashes.ts'),
+		},
 		sourcemap: 'inline',
 		logLevel: 'warning',
 	});

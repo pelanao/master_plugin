@@ -20,6 +20,10 @@ import {
 	DEFAULT_FETCH_LINK_TITLE_SETTINGS,
 	fetchLinkTitleSettingDefinitions,
 } from '../src/modules/fetch-link-title/settings';
+import {
+	DEFAULT_MACROMOLECULE_VIEWER_SETTINGS,
+	macromoleculeViewerSettingDefinitions,
+} from '../src/modules/macromolecule-viewer/settings';
 import { drawDefinitions } from './support/draw-definitions';
 import { shortenTitle } from '../src/modules/fetch-link-title/url';
 import { describeRange, hasTooManyDigits, NumberRange } from '../src/ui/number-input';
@@ -31,6 +35,8 @@ const DECIMALS: Record<string, number> = { autoTrimDelay: 1 };
 
 interface Page {
 	name: string;
+	/** Pages showing one settings page in different states share a group. */
+	group: string;
 	/** Settings as saved: changed by the page, read back by the tests. */
 	settings: Record<string, unknown>;
 	saves: number;
@@ -42,10 +48,13 @@ function pages(overrides: Record<string, unknown> = {}): Page[] {
 		name: string,
 		defaults: object,
 		draw: (settings: never, save: () => Promise<void>) => void,
+		state: { group: string; settings: object } = { group: name, settings: {} },
 	): Page => ({
 		name,
+		group: state.group,
 		settings: {
 			...defaults,
+			...state.settings,
 			...Object.fromEntries(Object.entries(overrides).filter(([key]) => key in defaults)),
 		},
 		saves: 0,
@@ -57,6 +66,16 @@ function pages(overrides: Record<string, unknown> = {}): Page[] {
 		),
 		page('Fetch link title', DEFAULT_FETCH_LINK_TITLE_SETTINGS, (s, save) =>
 			drawDefinitions(fetchLinkTitleSettingDefinitions(s, save)),
+		),
+		page('Macromolecule viewer', DEFAULT_MACROMOLECULE_VIEWER_SETTINGS, (s, save) =>
+			drawDefinitions(macromoleculeViewerSettingDefinitions(s, save)),
+		),
+		// Viewer height shows the box for its unit only: px above, % here.
+		page(
+			'Macromolecule viewer, height in %',
+			DEFAULT_MACROMOLECULE_VIEWER_SETTINGS,
+			(s, save) => drawDefinitions(macromoleculeViewerSettingDefinitions(s, save)),
+			{ group: 'Macromolecule viewer', settings: { heightUnit: '%' } },
 		),
 	];
 }
@@ -127,12 +146,13 @@ function otherAllowedValue(box: NumberBox): number {
 
 describe('every number setting does what it shows', () => {
 	test('each numeric setting has a number box', () => {
-		for (const page of pages()) {
-			const numeric = Object.keys(page.settings).filter(
-				(key) => typeof page.settings[key] === 'number',
+		const groups = Map.groupBy(pages(), (page) => page.group);
+		for (const [group, statePages] of groups) {
+			const numeric = Object.keys(statePages[0]?.settings ?? {}).filter(
+				(key) => typeof statePages[0]?.settings[key] === 'number',
 			);
-			const shown = numberBoxes(page).map((box) => box.key);
-			assert.deepEqual(shown.sort(), numeric.sort(), page.name);
+			const shown = new Set(statePages.flatMap((page) => numberBoxes(page).map((box) => box.key)));
+			assert.deepEqual([...shown].sort(), numeric.sort(), group);
 		}
 	});
 
@@ -228,10 +248,11 @@ describe('every number setting does what it shows', () => {
 		for (const box of allBoxes()) {
 			assert.ok(box.range.max !== undefined, `${box.setting.name}: no upper limit stated`);
 			assert.ok(!hasTooManyDigits(String(box.range.max), box.digits), `${box.setting.name}: max ${box.range.max}`);
-			assert.ok(box.input.typeIn('1'), box.setting.name);
-			box.input.force('1'.padEnd(box.digits + 1, '2')); // e.g. "122"
-			assert.equal(box.input.value, '1', box.setting.name);
-			assert.equal(box.page.settings[box.key], 1, box.setting.name);
+			const min = String(box.range.min);
+			assert.ok(box.input.typeIn(min), box.setting.name);
+			box.input.force(min.padEnd(box.digits + 1, '2')); // e.g. "122"
+			assert.equal(box.input.value, min, box.setting.name);
+			assert.equal(box.page.settings[box.key], box.range.min, box.setting.name);
 		}
 	});
 

@@ -114,3 +114,24 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 .master-plugin-hotkeys-row > :not(.master-plugin-hotkeys-list) {
 	display: none;
 }
+
+/* Macromolecule viewer: 3D structure blocks. The height comes from settings. */
+.master-plugin-molecule-viewer {
+	position: relative;
+	width: 100%;
+	height: var(--master-plugin-molecule-height);
+}
+
+.master-plugin-molecule-error {
+	color: var(--text-error);
+}
+
+/* A structure file opened in its own tab fills the pane. */
+.master-plugin-molecule-view {
+	padding: 0;
+	overflow: hidden;
+}
+
+.master-plugin-molecule-view .master-plugin-molecule-viewer {
+	height: 100%;
+}

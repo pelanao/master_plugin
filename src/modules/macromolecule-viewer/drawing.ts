@@ -1,0 +1,55 @@
+import { RENDERERS, RendererId, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
+import type { ViewerFiles } from './viewer-files';
+import type { MacromoleculeViewerSettings } from './settings';
+
+/** A viewer on screen: told when the module's settings change, shut down when the module turns off. */
+export interface LiveViewer {
+	/** `before` is the settings as they were; the new ones are read live. */
+	settingsChanged(before: MacromoleculeViewerSettings): void;
+	/** Not `close`: that would override Obsidian's View.close, which detaching a tab calls. */
+	shutDown(): void;
+}
+
+/** A structure file's contents, ready to draw. */
+export interface Structure {
+	data: string;
+	format: StructureFormat;
+}
+
+/** One structure drawn into `el`, redrawn or restyled in place. */
+export class StructureDrawing {
+	private renderer: StructureRenderer | null = null;
+	/** Bumped on each draw and dispose, so a draw that finishes late is dropped. */
+	private draws = 0;
+
+	constructor(
+		private readonly el: HTMLElement,
+		private readonly files: ViewerFiles,
+	) {}
+
+	/** Draw `structure`, replacing what was drawn. Rejects if the backend fails. */
+	async draw(structure: Structure, renderer: RendererId, style: StructureStyle): Promise<void> {
+		this.dispose();
+		const draw = this.draws;
+		const viewer = await this.files.load(RENDERERS[renderer].file);
+		if (draw !== this.draws) return;
+		const created = viewer.createRenderer(this.el.createDiv('master-plugin-molecule-viewer'));
+		this.renderer = created;
+		await created.load(structure.data, structure.format);
+		created.setStyle(style);
+	}
+
+	setStyle(style: StructureStyle): void {
+		this.renderer?.setStyle(style);
+	}
+
+	resize(): void {
+		this.renderer?.resize();
+	}
+
+	dispose(): void {
+		this.draws++;
+		this.renderer?.dispose();
+		this.renderer = null;
+	}
+}
