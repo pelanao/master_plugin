@@ -16,7 +16,7 @@ const FEATURES: Feature<Key>[] = [
 	{
 		key: 'createdDate',
 		name: 'Created date',
-		desc: 'Give each new note a created property with the day it was made, as [[yyyy-mm-dd]].',
+		desc: 'Give each new note a created property with the day its file was created, as [[yyyy-mm-dd]]. Notes that arrive by sync or git get the day they arrive.',
 		start: ({ app }) => new CreatedDate(app),
 	},
 	{
