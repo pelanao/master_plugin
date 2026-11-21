@@ -6,6 +6,7 @@ import { bracesEnter, CodeBlockKey, codeBlockTab } from './code-block-keys';
 import { CodeComments } from './code-comments';
 import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
 import type { Feature, FeatureContext } from './feature';
+import { WordDelete } from './word-delete';
 
 export interface CommandsSettings {
 	createdDate: boolean;
@@ -13,6 +14,7 @@ export interface CommandsSettings {
 	codeBlockTab: boolean;
 	bracesAutoIndent: boolean;
 	codeComments: boolean;
+	wordDelete: boolean;
 }
 
 type Key = keyof CommandsSettings;
@@ -48,6 +50,12 @@ const FEATURES: Feature<Key>[] = [
 		desc: 'In a code block, Toggle comment (Cmd/Ctrl+/) comments the selected lines out in the block\'s language, as VS Code does: // for JavaScript, # for Python, <!-- --> for HTML and so on. Blocks with no language, or one it doesn\'t know, keep Obsidian\'s %% comments.',
 		start: ({ app }) => new CodeComments(app),
 	},
+	{
+		key: 'wordDelete',
+		name: 'Parentheses stop on word delete',
+		desc: 'Opt+Delete stops at parentheses and other brackets, deleting them apart from other punctuation: in "hello]). " it deletes ". ", then "])", then "hello". The same forward when using Opt+Fn+Delete.',
+		start: ({ addExtension }) => new WordDelete(addExtension),
+	},
 ];
 
 /** Small editing and tab fixes, each with its own switch. */
@@ -56,7 +64,14 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 	readonly name = 'Commands';
 	readonly icon = 'keyboard';
 	readonly description = 'Small editing and tab improvements, each switched on below.';
-	readonly defaultSettings: CommandsSettings = { createdDate: false, modifiedDate: false, codeBlockTab: false, bracesAutoIndent: false, codeComments: false };
+	readonly defaultSettings: CommandsSettings = {
+		createdDate: false,
+		modifiedDate: false,
+		codeBlockTab: false,
+		bracesAutoIndent: false,
+		codeComments: false,
+		wordDelete: false,
+	};
 
 	/** Features switched on, while the module runs. */
 	private readonly running = new Map<Key, Component>();
