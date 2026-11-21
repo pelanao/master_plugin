@@ -14,20 +14,30 @@ import type { AddExtension } from './feature';
  * cursor outside a code block, the keys do what Obsidian does.
  */
 
-const FENCE = /^\s*(`{3,}|~{3,})/;
+const FENCE = /^\s*(`{3,}|~{3,})\s*(\S*)/;
+
+/**
+ * The language named on the opening fence ('' if none) of the fenced code
+ * block holding line `lineNumber` (1-based), or null outside one or on a
+ * fence line.
+ */
+export function codeBlockLanguage(doc: Text, lineNumber: number): string | null {
+	let open: { fence: string; language: string } | null = null;
+	const closes = (fence: string | undefined) =>
+		open !== null && fence !== undefined && fence[0] === open.fence[0] && fence.length >= open.fence.length;
+	for (let n = 1; n < lineNumber; n++) {
+		const match = FENCE.exec(doc.line(n).text);
+		if (!match) continue;
+		if (open === null) open = { fence: match[1] ?? '', language: (match[2] ?? '').toLowerCase() };
+		else if (closes(match[1])) open = null;
+	}
+	if (open === null || closes(FENCE.exec(doc.line(lineNumber).text)?.[1])) return null;
+	return open.language;
+}
 
 /** Whether line `lineNumber` (1-based) is inside a fenced code block, fence lines excluded. */
 export function inCodeBlock(doc: Text, lineNumber: number): boolean {
-	let open: string | null = null;
-	for (let n = 1; n < lineNumber; n++) {
-		const fence = FENCE.exec(doc.line(n).text)?.[1];
-		if (!fence) continue;
-		if (open === null) open = fence;
-		else if (fence[0] === open[0] && fence.length >= open.length) open = null;
-	}
-	if (open === null) return false;
-	const fence = FENCE.exec(doc.line(lineNumber).text)?.[1];
-	return !(fence && fence[0] === open[0] && fence.length >= open.length);
+	return codeBlockLanguage(doc, lineNumber) !== null;
 }
 
 /** Every cursor is inside a code block, and is a plain cursor or (with `oneLineSelections`) selects within one line. */
