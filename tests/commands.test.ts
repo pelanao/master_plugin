@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { ChangeSpec, EditorState, Text, TransactionSpec } from '@codemirror/state';
-import { Notice, Setting, TFile } from 'obsidian';
+import { FakeElement, Hotkey, Notice, Scope, Setting, TFile } from 'obsidian';
 import { bracesEnter, codeBlockTab, inCodeBlock } from '../src/modules/commands/code-block-keys';
 import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/commands/code-comments';
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
 import { cellLineStart, continueCellList, groupLines, listDecorations, listLines, renumberCellLists, toggleCellList, toggleRowList } from '../src/modules/commands/table-bullets';
+import { SettingsHistory, SettingsNav } from '../src/modules/commands/settings-nav';
 import { moveTab, ReopenInPlace } from '../src/modules/commands/tabs';
 import { deleteGroup } from '../src/modules/commands/word-delete';
 import { drawDefinitions } from './support/draw-definitions';
@@ -622,5 +623,81 @@ describe('tabs', () => {
 		assert.deepEqual(calls, ['reopen']);
 		inPlace.unload();
 		assert.equal(reopen.checkCallback, original);
+	});
+});
+
+describe('settings navigation', () => {
+	test('history goes back and forward like a browser', () => {
+		const h = new SettingsHistory();
+		h.visit('a');
+		h.visit('b');
+		h.visit('c');
+		assert.equal(h.go(-1), 'b');
+		assert.equal(h.go(-1), 'a');
+		assert.equal(h.canGoBack, false);
+		assert.equal(h.go(1), 'b');
+		h.visit('d');
+		assert.equal(h.canGoForward, false, 'a new page drops the forward pages');
+		assert.equal(h.go(-1), 'b');
+		h.visit('b');
+		assert.equal(h.canGoForward, true, 'reopening the shown page is no new visit');
+	});
+
+	test('arrows in the title bar follow the pages opened, and go away when off', () => {
+		const bar = new FakeElement('titlebar-button-container mod-left');
+		const popout = { document: { querySelector: () => bar } };
+		let windowOpen = false;
+		const settings = {
+			activeTab: { id: 'a' },
+			openTab(tab: { id: string }) {
+				settings.activeTab = tab;
+			},
+			openTabById(id: string) {
+				settings.openTab({ id });
+			},
+			getPopoutWindow: () => (windowOpen ? popout : null),
+			scope: new Scope(),
+		};
+		const original = settings.openTab;
+		const defaults: Record<string, Hotkey[]> = {
+			back: [{ modifiers: ['Alt'], key: 'ArrowLeft' }],
+			forward: [{ modifiers: ['Alt'], key: 'ArrowRight' }],
+		};
+		const hotkeyManager = {
+			getHotkeys: (): Hotkey[] | undefined => undefined,
+			getDefaultHotkeys: (id: string) => defaults[id],
+			setHotkeys() {},
+			removeHotkeys() {},
+			save: async () => {},
+		};
+		const nav = new SettingsNav({ setting: settings, hotkeyManager } as AnyApp, { back: 'back', forward: 'forward' });
+		nav.load();
+		assert.equal(bar.children.length, 0, 'no title bar while settings are closed');
+		windowOpen = true;
+		settings.openTab({ id: 'a' });
+		const [back, forward] = bar.children;
+		assert.deepEqual([back?.ariaDisabled, forward?.ariaDisabled], ['true', 'true']);
+		settings.openTab({ id: 'b' });
+		assert.equal(back?.ariaDisabled, 'false');
+		back?.click();
+		assert.deepEqual([settings.activeTab.id, back?.ariaDisabled, forward?.ariaDisabled], ['a', 'true', 'false']);
+		forward?.click();
+		assert.equal(settings.activeTab.id, 'b');
+		const press = (modifiers: string, vkey: string) =>
+			settings.scope.handlers.map((h) => h.func({} as KeyboardEvent, { modifiers, vkey })).find((r) => r !== undefined);
+		assert.equal(press('Alt', 'ArrowLeft'), false, 'the back hotkey is handled');
+		assert.equal(settings.activeTab.id, 'a');
+		press('Alt', 'ArrowRight');
+		assert.equal(settings.activeTab.id, 'b', 'the forward hotkey goes forward');
+		assert.equal(press('Ctrl', 'ArrowLeft'), undefined, 'other keys are left alone');
+		hotkeyManager.getHotkeys = () => [{ modifiers: ['Ctrl'], key: 'ArrowLeft' }];
+		press('Ctrl', 'ArrowLeft');
+		assert.equal(settings.activeTab.id, 'a', 'changed hotkeys are used');
+		settings.openTab({ id: 'b' });
+		assert.equal(bar.children.length, 2, 'arrows are added once per title bar');
+		nav.unload();
+		assert.equal(bar.children.length, 0);
+		assert.equal(settings.openTab, original);
+		assert.equal(settings.scope.handlers.length, 0, 'the keys go too');
 	});
 });

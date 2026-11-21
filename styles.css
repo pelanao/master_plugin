@@ -260,3 +260,10 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	margin-inline-start: calc(var(--list-bullet-size) / -2);
 	margin-top: calc(var(--list-bullet-size) / -2);
 }
+
+/* Settings navigation: centre the arrows on the title bar, as Obsidian centres the title text. */
+.titlebar-button-container:has(> .master-plugin-settings-nav) {
+	top: 0;
+	height: 100%;
+	align-items: center;
+}

@@ -8,6 +8,8 @@ export type AddExtension = (extension: Extension) => () => void;
 export interface FeatureContext {
 	app: App;
 	addExtension: AddExtension;
+	/** The full ID of one of the Commands module's commands, by its short ID. */
+	commandId: (id: string) => string;
 }
 
 /** One switch on the Commands page, and the component that does the work while it's on. */

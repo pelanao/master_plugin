@@ -307,6 +307,13 @@ export class FakeElement {
 	createSpan(opts?: string | { cls?: string; text?: string }): FakeElement {
 		return this.child(opts);
 	}
+	createEl(_tag: string, opts?: string | { cls?: string; text?: string }): FakeElement {
+		return this.child(opts);
+	}
+	ariaDisabled: string | null = null;
+	get parentElement(): FakeElement | null {
+		return this.parent;
+	}
 	appendText(text: string): void {
 		this.child({ text });
 	}
@@ -475,7 +482,9 @@ export class Scope {
 		this.handlers.push(handler);
 		return handler;
 	}
-	unregister(): void {}
+	unregister(handler: unknown): void {
+		this.handlers = this.handlers.filter((h) => h !== handler);
+	}
 }
 /** Tests run as if on desktop macOS. */
 export const Platform = {

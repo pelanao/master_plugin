@@ -283,6 +283,12 @@ export class CommandHotkeys {
 	}
 }
 
+/** A command's hotkeys: the user's if they changed them, else its defaults. */
+export function commandHotkeys(app: App, commandId: string): Hotkey[] {
+	const manager = findHotkeyManager(app);
+	return manager?.getHotkeys(commandId) ?? manager?.getDefaultHotkeys(commandId) ?? [];
+}
+
 function findHotkeyManager(app: App): HotkeyManager | null {
 	const manager = (app as App & { hotkeyManager?: Partial<HotkeyManager> })
 		.hotkeyManager;
