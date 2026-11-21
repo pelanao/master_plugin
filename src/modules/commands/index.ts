@@ -2,12 +2,15 @@ import { Command, Component, SettingDefinitionItem } from 'obsidian';
 import { settingRow } from '../../ui/setting-definitions';
 import { FeatureModule } from '../feature-module';
 import { addEditorExtension } from '../plugin-parts';
+import { bracesEnter, CodeBlockKey, codeBlockTab } from './code-block-keys';
 import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
 import type { Feature, FeatureContext } from './feature';
 
 export interface CommandsSettings {
 	createdDate: boolean;
 	modifiedDate: boolean;
+	codeBlockTab: boolean;
+	bracesAutoIndent: boolean;
 }
 
 type Key = keyof CommandsSettings;
@@ -25,6 +28,18 @@ const FEATURES: Feature<Key>[] = [
 		desc: 'Set the modified property of a note you edit to today, as [[yyyy-mm-dd]].',
 		start: ({ app, addExtension }) => new ModifiedDate(app, addExtension),
 	},
+	{
+		key: 'codeBlockTab',
+		name: 'Tab in code blocks',
+		desc: 'In a code block, Tab types an indent at the cursor instead of indenting the whole line. Text selected within one line is replaced; selected lines are indented as before. With "Indent using tabs" off, it adds spaces up to the next indent stop.',
+		start: ({ app, addExtension }) => new CodeBlockKey(app, addExtension, 'Tab', codeBlockTab),
+	},
+	{
+		key: 'bracesAutoIndent',
+		name: 'Braces auto indent',
+		desc: 'In a code block, Enter indents as VS Code does: it keeps the line\'s indent, adds one after {, ( or [, and moves the matching closing bracket right after the cursor to its own line. Not with text selected.',
+		start: ({ app, addExtension }) => new CodeBlockKey(app, addExtension, 'Enter', bracesEnter),
+	},
 ];
 
 /** Small editing and tab fixes, each with its own switch. */
@@ -33,7 +48,7 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 	readonly name = 'Commands';
 	readonly icon = 'keyboard';
 	readonly description = 'Small editing and tab improvements, each switched on below.';
-	readonly defaultSettings: CommandsSettings = { createdDate: false, modifiedDate: false };
+	readonly defaultSettings: CommandsSettings = { createdDate: false, modifiedDate: false, codeBlockTab: false, bracesAutoIndent: false };
 
 	/** Features switched on, while the module runs. */
 	private readonly running = new Map<Key, Component>();
