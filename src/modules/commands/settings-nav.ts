@@ -17,18 +17,44 @@ import { addSettingsHotkey } from '../../ui/settings-hotkey';
  * time the window opens with a new title bar, so it's wrapped to note each
  * page and add the arrows; not in Obsidian's public typings, checked
  * against Obsidian 1.15.1.
+ *
+ * The history is kept in the window's sessionStorage, so it survives
+ * reloading the plugin or the app, and is gone when the window closes.
  */
+
+interface SavedHistory {
+	back: string[];
+	forward: string[];
+	current: string | null;
+}
+
+/** Most pages kept, counting the one shown, as in a Chrome tab. */
+export const MAX_PAGES = 50;
 
 /** Pages visited, by settings tab ID. */
 export class SettingsHistory {
-	private readonly back: string[] = [];
-	private forward: string[] = [];
-	private current: string | null = null;
+	private readonly back: string[];
+	private forward: string[];
+	private current: string | null;
+
+	/** Start from a saved history; anything else starts empty. */
+	constructor(saved?: unknown) {
+		const valid = isSavedHistory(saved);
+		this.back = valid ? saved.back : [];
+		this.forward = valid ? saved.forward : [];
+		this.current = valid ? saved.current : null;
+	}
+
+	get saved(): SavedHistory {
+		return { back: [...this.back], forward: [...this.forward], current: this.current };
+	}
 
 	/** A page was opened by other means than the arrows. */
 	visit(id: string): void {
 		if (id === this.current) return;
 		if (this.current !== null) this.back.push(this.current);
+		// The shown page counts towards the cap, and a visit leaves no forward pages.
+		if (this.back.length >= MAX_PAGES) this.back.splice(0, this.back.length - MAX_PAGES + 1);
 		this.forward = [];
 		this.current = id;
 	}
@@ -52,6 +78,31 @@ export class SettingsHistory {
 	}
 }
 
+function isSavedHistory(value: unknown): value is SavedHistory {
+	const ids = (list: unknown) => Array.isArray(list) && list.every((id) => typeof id === 'string');
+	const h = value as Partial<SavedHistory> | null;
+	return typeof h === 'object' && h !== null && ids(h.back) && ids(h.forward) &&
+		(h.current === null || typeof h.current === 'string');
+}
+
+/** The saved history, or undefined if there's none or storage can't be read. */
+function loadHistory(key: string): unknown {
+	try {
+		const json = window.sessionStorage.getItem(key);
+		return json === null ? undefined : JSON.parse(json);
+	} catch {
+		return undefined;
+	}
+}
+
+function saveHistory(key: string, history: SettingsHistory): void {
+	try {
+		window.sessionStorage.setItem(key, JSON.stringify(history.saved));
+	} catch {
+		// Without storage, the history just won't outlive a reload.
+	}
+}
+
 interface SettingTab {
 	id: string;
 }
@@ -72,7 +123,7 @@ export interface SettingsNavCommands {
 }
 
 export class SettingsNav extends Component {
-	private readonly history = new SettingsHistory();
+	private readonly history: SettingsHistory;
 	private settingsWindow: SettingsWindow | null = null;
 	/** Set while the arrows or hotkeys open a page, which isn't a new visit. */
 	private goingTo = false;
@@ -80,8 +131,16 @@ export class SettingsNav extends Component {
 	constructor(
 		private readonly app: App,
 		private readonly commands: SettingsNavCommands,
+		/** Where the history is kept in sessionStorage. */
+		private readonly storageKey: string,
 	) {
 		super();
+		this.history = new SettingsHistory(loadHistory(storageKey));
+	}
+
+	private visit(id: string): void {
+		this.history.visit(id);
+		saveHistory(this.storageKey, this.history);
 	}
 
 	/** Go back (-1) or forward (1); with `checking`, only say whether there's a page to go to. */
@@ -91,6 +150,7 @@ export class SettingsNav extends Component {
 		if (checking || !can) return can;
 		const id = this.history.go(dir);
 		if (id === null) return false;
+		saveHistory(this.storageKey, this.history);
 		this.goingTo = true;
 		try {
 			settingsWindow.openTabById(id);
@@ -109,7 +169,7 @@ export class SettingsNav extends Component {
 		}
 		const settingsWindow = (this.settingsWindow = settings as SettingsWindow);
 		const { history } = this;
-		if (settingsWindow.activeTab) history.visit(settingsWindow.activeTab.id);
+		if (settingsWindow.activeTab) this.visit(settingsWindow.activeTab.id);
 
 		let arrows: HTMLElement[] = [];
 		const update = () => {
@@ -145,10 +205,12 @@ export class SettingsNav extends Component {
 		];
 
 		const originalOpenTab = settingsWindow.openTab;
-		const goingTo = () => this.goingTo;
+		const visit = (id: string) => {
+			if (!this.goingTo) this.visit(id);
+		};
 		const openTab = function (this: SettingsWindow, tab: SettingTab) {
 			originalOpenTab.call(this, tab);
-			if (!goingTo()) history.visit(tab.id);
+			visit(tab.id);
 			showArrows();
 		};
 		settingsWindow.openTab = openTab;
