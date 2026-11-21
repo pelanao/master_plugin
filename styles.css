@@ -116,7 +116,7 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 }
 
 /*
- * Bullets in tables: a list drawn in a cell is laid out the same way as a
+ * Bullets in tables: a bulleted list drawn in a cell is laid out the same way as a
  * cell being edited (below): no space around it or between items, the
  * bullet in line in a 1em hanging indent. Specific enough to beat
  * Obsidian's `.markdown-rendered` list margins, 3ch item indent,
@@ -141,13 +141,24 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	text-indent: 0;
 }
 
+/* Numbered: the number sits in the list's own indent, sized to its digits. */
+:is(.markdown-rendered, .cm-table-widget) ol.master-plugin-cell-list {
+	margin-block: 0;
+	padding-inline-start: var(--master-plugin-cell-marker);
+}
+
+:is(.markdown-rendered, .cm-table-widget) ol.master-plugin-cell-list > li {
+	margin-inline-start: 0;
+	padding-block: 0;
+}
+
 /*
  * Bullets in tables, in a cell being edited: wrapped text lines up under
  * the first word. Specific enough to beat Obsidian's `.cm-line` padding.
  */
-.markdown-source-view.mod-cm6 .cm-line.master-plugin-cell-bullet-line {
-	padding-inline-start: 1em;
-	text-indent: -1em;
+.markdown-source-view.mod-cm6 .cm-line.master-plugin-cell-list-line {
+	padding-inline-start: var(--master-plugin-cell-marker, 1em);
+	text-indent: calc(-1 * var(--master-plugin-cell-marker, 1em));
 }
 
 /*
@@ -156,19 +167,24 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
  * covers `- ` and fills the 1em indent, so the text never moves. `- ` sits
  * at the end of the indent so a cursor after it is right before the text.
  * Not Obsidian's `inline-flex`: selecting across it painted the selection
- * twice over the `- `.
+ * twice over the `- `. A number fills its own indent the same way.
  */
-.markdown-source-view.mod-cm6 .cm-line.master-plugin-cell-bullet-line :is(.list-bullet, .master-plugin-cell-bullet-dash) {
+.markdown-source-view.mod-cm6 .cm-line.master-plugin-cell-list-line :is(.list-bullet, .master-plugin-cell-bullet-dash, .master-plugin-cell-number) {
 	display: inline-block;
 	text-align: end;
 	float: none;
 	margin-inline-start: 0;
-	width: 1em;
+	width: var(--master-plugin-cell-marker, 1em);
 	text-indent: 0;
 }
 
+/* Drawn numbers (`::marker`) use tabular digits, as Obsidian's numbered markers do. */
+.markdown-source-view.mod-cm6 .cm-line.master-plugin-cell-list-line .master-plugin-cell-number {
+	font-variant-numeric: tabular-nums;
+}
+
 /* The dot stays centred in the indent, wherever `- ` sits. */
-.markdown-source-view.mod-cm6 .cm-line.master-plugin-cell-bullet-line .list-bullet::after {
+.markdown-source-view.mod-cm6 .cm-line.master-plugin-cell-list-line .list-bullet::after {
 	inset-inline-start: 50%;
 	top: 50%;
 	margin-inline-start: calc(var(--list-bullet-size) / -2);
