@@ -223,3 +223,32 @@ export class SettingsNav extends Component {
 		});
 	}
 }
+
+/** Whether the settings window is open and has the keyboard. */
+function settingsFocused(app: App): boolean {
+	const containerEl = (app as App & { setting?: { containerEl?: HTMLElement } }).setting?.containerEl;
+	return Boolean(containerEl?.isConnected && containerEl.doc.hasFocus());
+}
+
+/*
+ * Obsidian's hotkeys take their key wherever the app is focused, even
+ * when the command can't run, so Option+← would no longer move the
+ * cursor by word in notes. Its hotkeys skip a command `findCommand`
+ * doesn't find, so for these commands it finds nothing unless settings
+ * have the keyboard. They stay listed (Hotkeys page, command palette
+ * list them from `commands` itself). Keys pressed in settings go to
+ * settings' own scope, which runs them. `app.commands` isn't in
+ * Obsidian's public typings; checked against Obsidian 1.15.1. Returns
+ * the undo.
+ */
+export function onlyInSettings(app: App, ids: string[]): () => void {
+	const commands = (app as App & { commands?: { findCommand?: (this: unknown, id: string) => unknown } }).commands;
+	const original = commands?.findCommand;
+	if (!commands || !original) return () => {};
+	const findCommand = (id: string) => (ids.includes(id) && !settingsFocused(app) ? undefined : original.call(commands, id));
+	commands.findCommand = findCommand;
+	return () => {
+		// If another plugin wrapped it after us, leave its wrapper; ours then only adds the check.
+		if (commands.findCommand === findCommand) commands.findCommand = original;
+	};
+}
