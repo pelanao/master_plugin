@@ -1,5 +1,5 @@
 import { App, Component, Notice, Scope, setIcon, setTooltip } from 'obsidian';
-import { commandHotkeys, formatHotkey, pressedHotkey } from '../../ui/command-hotkeys';
+import { addSettingsHotkey } from '../../ui/settings-hotkey';
 
 /*
  * Back and forward arrows in the settings window's title bar, going
@@ -139,14 +139,10 @@ export class SettingsNav extends Component {
 		};
 		showArrows();
 
-		const keys = settingsWindow.scope.register(null, null, (_evt, ctx) => {
-			const pressed = formatHotkey(pressedHotkey(ctx));
-			const isPressed = (commandId: string) =>
-				commandHotkeys(this.app, commandId).some((h) => formatHotkey(h) === pressed);
-			if (isPressed(this.commands.back)) return (this.go(-1), false);
-			if (isPressed(this.commands.forward)) return (this.go(1), false);
-			return undefined;
-		});
+		const removeKeys = [
+			addSettingsHotkey(this.app, settingsWindow.scope, this.commands.back, () => this.go(-1)),
+			addSettingsHotkey(this.app, settingsWindow.scope, this.commands.forward, () => this.go(1)),
+		];
 
 		const originalOpenTab = settingsWindow.openTab;
 		const goingTo = () => this.goingTo;
@@ -158,7 +154,7 @@ export class SettingsNav extends Component {
 		settingsWindow.openTab = openTab;
 		this.register(() => {
 			for (const el of arrows) el.remove();
-			settingsWindow.scope.unregister(keys);
+			for (const remove of removeKeys) remove();
 			this.settingsWindow = null;
 			// If another plugin wrapped it after us, leave its wrapper; ours then only notes pages.
 			if (settingsWindow.openTab === openTab) settingsWindow.openTab = originalOpenTab;

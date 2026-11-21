@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { reloadPlugin } from '../src/ui/reload-plugin';
-import { Notice } from './support/obsidian-stub';
+import { addReloadCommand, reloadPlugin } from '../src/ui/reload-plugin';
+import { Notice, Scope } from './support/obsidian-stub';
 
 /*
  * The Reload button: Obsidian's plugin manager and settings window are
@@ -97,4 +97,34 @@ test('a failed load says so and reopens nothing', async () => {
 	await reloadPlugin(s.plugin as never);
 	assert.match(Notice.shown[0] ?? '', /didn't load/);
 	assert.ok(!s.calls.some((c) => c.startsWith('open')));
+});
+
+test('the Reload plugin hotkey (Cmd+Shift+R) also works in settings, and goes on unload', async () => {
+	const s = setup('master_plugin');
+	const scope = new Scope();
+	const unloads: (() => void)[] = [];
+	const commands: { id: string; hotkeys?: unknown }[] = [];
+	const hotkeyManager = {
+		getHotkeys: () => undefined,
+		getDefaultHotkeys: () => [{ modifiers: ['Mod', 'Shift'], key: 'r' }],
+		setHotkeys() {},
+		removeHotkeys() {},
+		save: async () => {},
+	};
+	Object.assign(s.setting, { scope });
+	Object.assign(s.plugin.app, { hotkeyManager });
+	const plugin = Object.assign(s.plugin, {
+		addCommand: (c: { id: string }) => (commands.push(c), { ...c, id: `master_plugin:${c.id}` }),
+		register: (undo: () => void) => unloads.push(undo),
+	});
+	addReloadCommand(plugin as never);
+	assert.deepEqual(commands[0]?.hotkeys, [{ modifiers: ['Mod', 'Shift'], key: 'r' }]);
+	const press = (modifiers: string, vkey: string) =>
+		scope.handlers.reduce<false | undefined>((r, h) => r ?? (h.func({} as KeyboardEvent, { modifiers, vkey }) as false | undefined), undefined);
+	assert.equal(press('Meta,Shift', 'R'), false, 'handled in settings');
+	await new Promise((r) => setTimeout(r));
+	assert.equal(s.calls[0], 'disable master_plugin');
+	assert.equal(press('Meta', 'R'), undefined, 'other keys are left alone');
+	for (const undo of unloads) undo();
+	assert.equal(scope.handlers.length, 0);
 });

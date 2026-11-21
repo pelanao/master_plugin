@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, MasterSettings, PLUGIN_ICON } from './settings';
 import { MasterSettingTab } from './ui/master-setting-tab';
 import { ModuleTabs } from './ui/module-tabs';
 import { openPluginSettings } from './ui/open-settings';
+import { addReloadCommand } from './ui/reload-plugin';
 
 /** Class on the ribbon button; must match styles.css. */
 const RIBBON_BUTTON_CLASS = 'master-plugin-ribbon-button';
@@ -24,6 +25,7 @@ export default class MasterPlugin extends Plugin {
 		moduleTabs.addAll();
 		this.modules.onChange(() => moduleTabs.sync());
 		this.addSettingTab(new MasterSettingTab(this.app, this));
+		addReloadCommand(this);
 
 		this.addRibbonIcon(PLUGIN_ICON, 'Open master plugin settings', () =>
 			openPluginSettings(this),
