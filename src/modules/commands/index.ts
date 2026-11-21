@@ -8,7 +8,7 @@ import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
 import type { Feature, FeatureContext } from './feature';
 import { EnterOnSelection } from './enter-selection';
 import { TableBullets } from './table-bullets';
-import { SettingsNav } from './settings-nav';
+import { SettingsNav, MAX_PAGES } from './settings-nav';
 import { ReopenInPlace } from './tabs';
 import { WordDelete } from './word-delete';
 
@@ -85,9 +85,13 @@ const FEATURES: Feature<Key>[] = [
 	{
 		key: 'settingsNav',
 		name: 'Settings navigation',
-		desc: 'Back and forward arrows in the settings window\'s title bar, going through the settings pages you\'ve opened, like a tab\'s arrows; the Go back and Go forward in settings hotkeys (Option+← and Option+→ unless changed) do the same. The arrows show only when settings open in a window of their own, which has a title bar.',
+		desc: `Back and forward arrows in the settings window's title bar, with hotkeys (Option+← and Option+→). Arrows show only when settings open in their own window. Remembers the last ${MAX_PAGES} pages.`,
 		start: ({ app, commandId }) =>
-			new SettingsNav(app, { back: commandId('settings-back'), forward: commandId('settings-forward') }),
+			new SettingsNav(
+				app,
+				{ back: commandId('settings-back'), forward: commandId('settings-forward') },
+				commandId('settings-history'),
+			),
 	},
 ];
 

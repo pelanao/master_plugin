@@ -7,7 +7,7 @@ import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
 import { cellLineStart, continueCellList, groupLines, listDecorations, listLines, renumberCellLists, toggleCellList, toggleRowList } from '../src/modules/commands/table-bullets';
-import { SettingsHistory, SettingsNav } from '../src/modules/commands/settings-nav';
+import { MAX_PAGES, SettingsHistory, SettingsNav } from '../src/modules/commands/settings-nav';
 import { moveTab, ReopenInPlace } from '../src/modules/commands/tabs';
 import { deleteGroup } from '../src/modules/commands/word-delete';
 import { drawDefinitions } from './support/draw-definitions';
@@ -670,7 +670,7 @@ describe('settings navigation', () => {
 			removeHotkeys() {},
 			save: async () => {},
 		};
-		const nav = new SettingsNav({ setting: settings, hotkeyManager } as AnyApp, { back: 'back', forward: 'forward' });
+		const nav = new SettingsNav({ setting: settings, hotkeyManager } as AnyApp, { back: 'back', forward: 'forward' }, 'history');
 		nav.load();
 		assert.equal(bar.children.length, 0, 'no title bar while settings are closed');
 		windowOpen = true;
@@ -699,5 +699,63 @@ describe('settings navigation', () => {
 		assert.equal(bar.children.length, 0);
 		assert.equal(settings.openTab, original);
 		assert.equal(settings.scope.handlers.length, 0, 'the keys go too');
+	});
+
+	test(`history keeps the last ${MAX_PAGES} pages, counting the one shown`, () => {
+		const h = new SettingsHistory();
+		for (let i = 1; i <= MAX_PAGES + 10; i++) h.visit(`p${i}`);
+		let back = 0;
+		while (h.go(-1) !== null) back++;
+		assert.equal(back + 1, MAX_PAGES);
+		assert.equal(h.saved.current, 'p11', 'the oldest pages are dropped');
+	});
+
+	test('the history is kept in sessionStorage, so a reload keeps it', () => {
+		const stored = new Map<string, string>();
+		const g = globalThis as Record<string, unknown>;
+		const hadWindow = 'window' in g;
+		const before = g.window;
+		g.window = {
+			sessionStorage: {
+				getItem: (k: string) => stored.get(k) ?? null,
+				setItem: (k: string, v: string) => void stored.set(k, v),
+			},
+		};
+		try {
+			const settings = {
+				activeTab: { id: 'a' } as { id: string } | null,
+				openTab(tab: { id: string }) {
+					settings.activeTab = tab;
+				},
+				openTabById(id: string) {
+					settings.openTab({ id });
+				},
+				getPopoutWindow: () => null,
+				scope: new Scope(),
+			};
+			const start = () => {
+				const nav = new SettingsNav({ setting: settings } as AnyApp, { back: 'back', forward: 'forward' }, 'history');
+				nav.load();
+				return nav;
+			};
+			const first = start();
+			settings.openTab({ id: 'b' });
+			settings.openTab({ id: 'c' });
+			first.go(-1);
+			first.unload();
+			settings.activeTab = null; // A reload closes the plugin's page.
+			const second = start();
+			second.go(-1);
+			assert.equal(settings.activeTab?.id, 'a', 'back still works');
+			second.go(1);
+			second.go(1);
+			assert.equal(settings.activeTab?.id, 'c', 'and forward');
+			second.unload();
+			stored.set('history', '{"back": 5}');
+			assert.equal(start().go(-1, true), false, 'a damaged entry starts empty');
+		} finally {
+			if (hadWindow) g.window = before;
+			else delete g.window;
+		}
 	});
 });
