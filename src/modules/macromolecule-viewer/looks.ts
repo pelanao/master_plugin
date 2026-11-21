@@ -66,8 +66,7 @@ async function backlinkListClass(app: App): Promise<BacklinkListClass | null> {
 /**
  * A note in Live Preview as Obsidian builds it (checked against 1.15.1):
  * the inline title, `bodyEl` where the editor's text goes, then the
- * backlinks footer, which loads as a child of `layout` (a component for
- * this layout only, so it goes with it). Returns the inline title, for
+ * backlinks footer (see addBacklinks). Returns the inline title, for
  * renames, and the body.
  */
 export function addNoteLayout(
@@ -76,18 +75,33 @@ export function addNoteLayout(
 	el: HTMLElement,
 	file: TFile,
 ): { titleEl: HTMLElement; bodyEl: HTMLElement } {
+	const sizerEl = addLivePreview(app, el);
+	const titleEl = sizerEl.createDiv({ cls: 'inline-title', text: file.basename });
+	const bodyEl = sizerEl.createDiv('cm-contentContainer').createDiv('cm-content');
+	addBacklinks(app, layout, sizerEl, file);
+	return { titleEl, bodyEl };
+}
+
+/** Live Preview's elements down to the column the note's lines go in, which Obsidian sizes (margins, readable line width). */
+function addLivePreview(app: App, el: HTMLElement): HTMLElement {
 	const sourceEl = el.createDiv('markdown-source-view cm-s-obsidian mod-cm6 is-live-preview');
 	const config = app.vault as unknown as { getConfig?(key: string): unknown };
 	sourceEl.toggleClass('is-readable-line-width', config.getConfig?.('readableLineLength') === true);
-	const sizerEl = sourceEl.createDiv('cm-editor').createDiv('cm-scroller').createDiv('cm-sizer');
-	const titleEl = sizerEl.createDiv({ cls: 'inline-title', text: file.basename });
-	const bodyEl = sizerEl.createDiv('cm-contentContainer').createDiv('cm-content');
-	const backlinksEl = sizerEl.createDiv('embedded-backlinks');
+	return sourceEl.createDiv('cm-editor').createDiv('cm-scroller').createDiv('cm-sizer');
+}
+
+/** A note's backlinks footer, laid out as at the end of a note in Live Preview. */
+export function addNoteFooter(app: App, layout: Component, el: HTMLElement, file: TFile): void {
+	addBacklinks(app, layout, addLivePreview(app, el), file);
+}
+
+/** A note's backlinks footer for `file`, loaded as a child of `layout` so it goes with it. */
+function addBacklinks(app: App, layout: Component, el: HTMLElement, file: TFile): void {
+	const backlinksEl = el.createDiv('embedded-backlinks');
 	void backlinkListClass(app).then((List) => {
 		if (!List || !backlinksEl.isConnected) return;
 		const list = layout.addChild(new List(app, backlinksEl));
 		list.file = file;
 		list.update();
 	});
-	return { titleEl, bodyEl };
 }

@@ -9,7 +9,7 @@ import {
 } from 'obsidian';
 import { formatOf, STRUCTURE_EXTENSIONS } from './block';
 import { LiveViewer, Structure, StructureDrawing } from './drawing';
-import { addNoteLayout, LOOK_NAMES, ViewerLook } from './looks';
+import { addNoteFooter, addNoteLayout, LOOK_NAMES, ViewerLook } from './looks';
 import {
 	BLOCK_HEIGHT,
 	MacromoleculeViewerSettings,
@@ -28,10 +28,10 @@ export const STRUCTURE_VIEW_TYPE = 'master-plugin-structure';
  */
 export class StructureFileView extends FileView implements LiveViewer {
 	private readonly drawing: StructureDrawing;
-	/** The Note look's layout, its inline title and the body the drawing goes in; rebuilt on each redraw. */
-	private noteLayout: Component | null = null;
+	/** The Note and PDF looks' layout (with the backlinks footer), the Note look's inline title and the body the drawing goes in; rebuilt on each redraw. */
+	private layout: Component | null = null;
 	private inlineTitleEl: HTMLElement | null = null;
-	private noteBodyEl: HTMLElement | null = null;
+	private bodyEl: HTMLElement | null = null;
 	private structure: Structure | null = null;
 	/** Bumped on each file change, so a file read that finishes late is dropped. */
 	private loads = 0;
@@ -136,18 +136,23 @@ export class StructureFileView extends FileView implements LiveViewer {
 		for (const name of ['pdf', 'image', 'note'])
 			this.contentEl.toggleClass(`mod-${name}`, look === name);
 		if (look === 'note') {
-			this.noteLayout = this.addChild(new Component());
+			this.layout = this.addChild(new Component());
 			const { titleEl, bodyEl } = addNoteLayout(
 				this.app,
-				this.noteLayout,
+				this.layout,
 				this.contentEl,
 				this.file,
 			);
 			this.inlineTitleEl = titleEl;
-			this.noteBodyEl = bodyEl;
+			this.bodyEl = bodyEl;
 			this.setNoteHeight();
 		}
-		this.drawing.el = this.noteBodyEl ?? this.contentEl;
+		if (look === 'pdf') {
+			this.layout = this.addChild(new Component());
+			this.bodyEl = this.contentEl.createDiv('master-plugin-molecule-page');
+			addNoteFooter(this.app, this.layout, this.contentEl, this.file);
+		}
+		this.drawing.el = this.bodyEl ?? this.contentEl;
 		try {
 			await this.drawing.draw(this.structure, renderer, style);
 		} catch (error) {
@@ -162,21 +167,22 @@ export class StructureFileView extends FileView implements LiveViewer {
 
 	/** In the Note look, the viewer is as high as the Viewer size setting says, in px or % of the tab. */
 	private setNoteHeight(): void {
+		if (this.settings().look !== 'note') return;
 		const px = viewerHeight(
 			this.settings(),
 			BLOCK_HEIGHT,
 			this.contentEl.clientHeight,
 		);
-		this.noteBodyEl?.setCssProps({
+		this.bodyEl?.setCssProps({
 			'--master-plugin-molecule-height': `${px}px`,
 		});
 	}
 
 	private clear(): void {
-		if (this.noteLayout) this.removeChild(this.noteLayout);
-		this.noteLayout = null;
+		if (this.layout) this.removeChild(this.layout);
+		this.layout = null;
 		this.inlineTitleEl = null;
-		this.noteBodyEl = null;
+		this.bodyEl = null;
 		this.contentEl.empty();
 	}
 }

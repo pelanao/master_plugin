@@ -207,13 +207,35 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	padding: var(--file-margins);
 }
 
-.master-plugin-molecule-view:not(.mod-note) > .master-plugin-molecule-frame {
+/* PDF: the viewer fills the tab, and the backlinks footer is below it, as at the end of a note. */
+.master-plugin-molecule-view.mod-pdf {
+	overflow-y: auto;
+}
+
+.master-plugin-molecule-view.mod-pdf > .master-plugin-molecule-page {
+	height: 100%;
+}
+
+/* The footer is a note's end in Live Preview, so Obsidian sizes it as in notes; only its height and the gap above are set here. */
+.master-plugin-molecule-view.mod-pdf > .markdown-source-view {
+	height: auto;
+}
+
+.master-plugin-molecule-view.mod-pdf > .markdown-source-view .cm-editor {
+	flex: none;
+}
+
+.master-plugin-molecule-view.mod-pdf > .markdown-source-view .cm-scroller {
+	padding-top: var(--size-4-2);
+}
+
+.master-plugin-molecule-view:not(.mod-note) .master-plugin-molecule-frame {
 	height: 100%;
 	display: flex;
 	flex-direction: column;
 }
 
-.master-plugin-molecule-view:not(.mod-note) > .master-plugin-molecule-frame > .master-plugin-molecule-viewer {
+.master-plugin-molecule-view:not(.mod-note) .master-plugin-molecule-frame > .master-plugin-molecule-viewer {
 	flex: 1 1 0;
 	min-height: 0;
 }

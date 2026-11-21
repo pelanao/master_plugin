@@ -6,6 +6,7 @@ import { RENDERERS } from '../src/modules/macromolecule-viewer/renderer';
 import { ViewerFiles } from '../src/modules/macromolecule-viewer/viewer-files';
 import { StructureFileView } from '../src/modules/macromolecule-viewer/file-view';
 import { StructureDrawing } from '../src/modules/macromolecule-viewer/drawing';
+import type { ViewerLook } from '../src/modules/macromolecule-viewer/looks';
 import { DEFAULT_MACROMOLECULE_VIEWER_SETTINGS as DEFAULTS } from '../src/modules/macromolecule-viewer/settings';
 import {
 	DEFAULT_MACROMOLECULE_VIEWER_SETTINGS,
@@ -682,9 +683,12 @@ describe('Hold Cmd to zoom', () => {
 
 describe("the structure tab is laid out like Obsidian's PDF view", () => {
 	const pdb = { path: 'proteins/sh2.pdb', name: 'sh2.pdb', basename: 'sh2', extension: 'pdb' };
-	async function open(load: () => Promise<unknown> = async () => ({ createRenderer: () => ({ load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose() {} }) })) {
-		const app = { vault: { cachedRead: async () => 'ATOM' } };
-		const view = new StructureFileView({ app } as never, () => ({ ...DEFAULTS }), new Set(), { load } as never, async () => {});
+	async function open(
+		load: () => Promise<unknown> = async () => ({ createRenderer: () => ({ load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose() {} }) }),
+		look: ViewerLook = 'standard',
+	) {
+		const app = { vault: { cachedRead: async () => 'ATOM' }, workspace: { getLeavesOfType: () => [] } };
+		const view = new StructureFileView({ app } as never, () => ({ ...DEFAULTS, look }), new Set(), { load } as never, async () => {});
 		view.file = pdb as never;
 		view.load();
 		await view.onOpen();
@@ -696,6 +700,16 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		const { el } = await open();
 		assert.ok(el.hasClass('master-plugin-molecule-view'));
 		assert.deepEqual(el.children.map((c) => [...c.classes].join(' ')), ['master-plugin-molecule-viewer']);
+	});
+
+	test('in the PDF look, the backlinks footer is below the viewer, and goes on redraw', async () => {
+		const { view, el } = await open(undefined, 'pdf');
+		const classes = () => el.children.map((c) => [...c.classes].join(' '));
+		const footer = 'markdown-source-view cm-s-obsidian mod-cm6 is-live-preview';
+		assert.deepEqual(classes(), ['master-plugin-molecule-page', footer]);
+		assert.deepEqual(el.children[0]!.children.map((c) => [...c.classes].join(' ')), ['master-plugin-molecule-frame mod-pdf']);
+		await view.onLoadFile(pdb as never);
+		assert.deepEqual(classes(), ['master-plugin-molecule-page', footer], 'not doubled');
 	});
 
 	test("the tab's icon is the module's", async () => {
