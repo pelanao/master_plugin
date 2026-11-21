@@ -8,7 +8,8 @@ import type { AddExtension } from './feature';
  * line break, so a list isn't continued. With this on, text selected
  * within a list item is replaced by a new item at the same level, right
  * below (also on an item with sub-items, where Obsidian would nest it);
- * numbered items after it are renumbered.
+ * numbered items after it are renumbered. In a table cell, Bullets in
+ * tables handles Shift+Enter the same way.
  * Elsewhere the selection is deleted first and Enter then does what it
  * does at a cursor. In tables, where Enter moves to the next row, it does
  * nothing.
