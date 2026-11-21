@@ -7,6 +7,7 @@ import { CodeComments } from './code-comments';
 import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
 import type { Feature, FeatureContext } from './feature';
 import { EnterOnSelection } from './enter-selection';
+import { ReopenInPlace } from './tabs';
 import { WordDelete } from './word-delete';
 
 export interface CommandsSettings {
@@ -17,6 +18,7 @@ export interface CommandsSettings {
 	codeComments: boolean;
 	wordDelete: boolean;
 	newlineOnSelection: boolean;
+	reopenInPlace: boolean;
 }
 
 type Key = keyof CommandsSettings;
@@ -64,6 +66,12 @@ const FEATURES: Feature<Key>[] = [
 		desc: 'Enter with text selected in a list item, bulleted or numbered, replaces it with a new item at the same level, right below, even on an item with sub-items; numbered items after it are renumbered. Elsewhere it deletes the text, then does what Enter does at a cursor. In tables, where Enter moves to the next row, it does nothing.',
 		start: ({ addExtension }) => new EnterOnSelection(addExtension),
 	},
+	{
+		key: 'reopenInPlace',
+		name: 'Reopen tab in place',
+		desc: 'Undo close tab (Cmd/Ctrl+Shift+T) puts the tab back where it was in its tab group, not at the end.',
+		start: ({ app }) => new ReopenInPlace(app),
+	},
 ];
 
 /** Small editing and tab fixes, each with its own switch. */
@@ -80,6 +88,7 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		codeComments: false,
 		wordDelete: false,
 		newlineOnSelection: false,
+		reopenInPlace: false,
 	};
 
 	/** Newline on selected text was saved as `enterOnSelection` at first. */
