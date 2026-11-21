@@ -8,6 +8,11 @@
 	order: 1;
 }
 
+/* Dimmed while "Enable all features" is off, as Obsidian dims disabled items. */
+.side-dock-actions .master-plugin-ribbon-button.master-plugin-paused {
+	opacity: 0.5;
+}
+
 /*
  * Obsidian hides the icons of all community plugins in the settings
  * sidebar. Show the icons of this plugin and its feature pages there.
