@@ -6,6 +6,7 @@ import { bracesEnter, CodeBlockKey, codeBlockTab } from './code-block-keys';
 import { CodeComments } from './code-comments';
 import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
 import type { Feature, FeatureContext } from './feature';
+import { EnterOnSelection } from './enter-selection';
 import { WordDelete } from './word-delete';
 
 export interface CommandsSettings {
@@ -15,6 +16,7 @@ export interface CommandsSettings {
 	bracesAutoIndent: boolean;
 	codeComments: boolean;
 	wordDelete: boolean;
+	enterOnSelection: boolean;
 }
 
 type Key = keyof CommandsSettings;
@@ -56,6 +58,12 @@ const FEATURES: Feature<Key>[] = [
 		desc: 'Opt+Delete stops at parentheses and other brackets, deleting them apart from other punctuation: in "hello]). " it deletes ". ", then "])", then "hello". The same forward when using Opt+Fn+Delete.',
 		start: ({ addExtension }) => new WordDelete(addExtension),
 	},
+	{
+		key: 'enterOnSelection',
+		name: 'Enter on selected text continues lists',
+		desc: 'Enter with text selected in a list item replaces it with a new item at the same level, right below, even on an item with sub-items. Elsewhere it deletes the text, then does what Enter does at a cursor.',
+		start: ({ addExtension }) => new EnterOnSelection(addExtension),
+	},
 ];
 
 /** Small editing and tab fixes, each with its own switch. */
@@ -71,6 +79,7 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		bracesAutoIndent: false,
 		codeComments: false,
 		wordDelete: false,
+		enterOnSelection: false,
 	};
 
 	/** Features switched on, while the module runs. */
