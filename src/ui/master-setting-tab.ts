@@ -12,7 +12,7 @@ import { HotkeyList, HotkeyRow } from './hotkey-list';
 import { HotkeyRows, hotkeysGroup } from './hotkeys-group';
 import { moduleTabId, RELATED_DESC } from './module-setting-tab';
 import { openSettingsTab } from './open-settings';
-import { reloadPlugin } from './reload-plugin';
+import { RELOAD_COMMAND, reloadPlugin } from './reload-plugin';
 import { settingRow } from './setting-definitions';
 
 /** The Master Plugin page: the master switch and a list of features. */
@@ -117,9 +117,17 @@ export class MasterSettingTab extends PluginSettingTab {
 		});
 	}
 
-	/** Hotkeys of every feature that's on, each listed once. */
+	/** Reload plugin's hotkey, then those of every feature that's on, each listed once. */
 	private hotkeyRows(): HotkeyRows {
-		const modules = this.plugin.modules;
+		const { modules, manifest } = this.plugin;
+		const reload: HotkeyRow = {
+			command: {
+				id: `${manifest.id}:${RELOAD_COMMAND.id}`,
+				name: RELOAD_COMMAND.name,
+				searchName: `${manifest.name}: ${RELOAD_COMMAND.name}`,
+				defaultHotkeys: RELOAD_COMMAND.hotkeys,
+			},
+		};
 		const rows = new Map<string, HotkeyRow & { features: string[] }>();
 		for (const module of modules.all) {
 			if (!modules.isRunning(module)) continue;
@@ -130,17 +138,11 @@ export class MasterSettingTab extends PluginSettingTab {
 			}
 		}
 
-		if (rows.size === 0) {
-			return modules.masterEnabled
-				? 'Turn on a feature to see its hotkeys here.'
-				: 'All features are paused.';
-		}
-
-		return [...rows.values()].map(({ command, features }) => ({
+		return [reload, ...[...rows.values()].map(({ command, features }) => ({
 			command,
 			desc: [features.join(', '), command.related ? RELATED_DESC : '']
 				.filter(Boolean)
 				.join('. '),
-		}));
+		}))];
 	}
 }

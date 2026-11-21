@@ -1,4 +1,5 @@
-import { App, Notice, Plugin } from 'obsidian';
+import { App, Command, Notice, Plugin } from 'obsidian';
+import { addSettingsHotkey, settingsScope } from './settings-hotkey';
 
 /*
  * Obsidian's plugin manager and settings window aren't in the public
@@ -21,6 +22,20 @@ interface SettingsTab {
 interface SettingsWindow {
 	activeTab?: SettingsTab | null;
 	openTabById?(id: string): SettingsTab | null | undefined;
+}
+
+export const RELOAD_COMMAND = {
+	id: 'reload',
+	name: 'Reload plugin',
+	hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'r' }],
+} satisfies Omit<Command, 'callback'>;
+
+/** The Reload plugin command (Cmd/Ctrl+Shift+R unless changed), also in settings. */
+export function addReloadCommand(plugin: Plugin): void {
+	const reload = () => void reloadPlugin(plugin);
+	const command = plugin.addCommand({ ...RELOAD_COMMAND, callback: reload });
+	const scope = settingsScope(plugin.app);
+	if (scope) plugin.register(addSettingsHotkey(plugin.app, scope, command.id, reload));
 }
 
 /** The scrollable part of the settings sidebar. */

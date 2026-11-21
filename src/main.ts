@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, MasterSettings, PLUGIN_ICON } from './settings';
 import { MasterSettingTab } from './ui/master-setting-tab';
 import { ModuleTabs } from './ui/module-tabs';
 import { openPluginSettings } from './ui/open-settings';
+import { addReloadCommand } from './ui/reload-plugin';
 
 /** Classes on the ribbon button; must match styles.css. */
 const RIBBON_BUTTON_CLASS = 'master-plugin-ribbon-button';
@@ -27,6 +28,7 @@ export default class MasterPlugin extends Plugin {
 		const moduleTabs = new ModuleTabs(this);
 		moduleTabs.addAll();
 		this.addSettingTab(new MasterSettingTab(this.app, this));
+		addReloadCommand(this);
 
 		const ribbon = this.addRibbonIcon(PLUGIN_ICON, RIBBON_TITLE, () => openPluginSettings(this));
 		ribbon.addClass(RIBBON_BUTTON_CLASS); // styles.css keeps it at the bottom

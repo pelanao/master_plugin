@@ -684,7 +684,7 @@ describe('settings navigation', () => {
 		forward?.click();
 		assert.equal(settings.activeTab.id, 'b');
 		const press = (modifiers: string, vkey: string) =>
-			settings.scope.handlers.map((h) => h.func({} as KeyboardEvent, { modifiers, vkey })).find((r) => r !== undefined);
+			settings.scope.handlers.reduce<false | undefined>((r, h) => r ?? (h.func({} as KeyboardEvent, { modifiers, vkey }) as false | undefined), undefined);
 		assert.equal(press('Alt', 'ArrowLeft'), false, 'the back hotkey is handled');
 		assert.equal(settings.activeTab.id, 'a');
 		press('Alt', 'ArrowRight');
