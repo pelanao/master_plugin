@@ -6,6 +6,7 @@ import { bracesEnter, codeBlockTab, inCodeBlock } from '../src/modules/commands/
 import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/commands/code-comments';
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
+import { moveTab, ReopenInPlace } from '../src/modules/commands/tabs';
 import { deleteGroup } from '../src/modules/commands/word-delete';
 import { drawDefinitions } from './support/draw-definitions';
 import { fakeApp, fakePlugin } from './support/fakes';
@@ -457,5 +458,55 @@ describe('enter on selected text', () => {
 		assert.equal(edit('a[b]', newItemAtSameLevel), null);
 		assert.equal(edit('- [ab]', newItemAtSameLevel), null);
 		assert.equal(edit('- a[b\n- c]', newItemAtSameLevel), null);
+	});
+});
+
+describe('tabs', () => {
+	/** A tab group as Obsidian 1.15.1 keeps it: removing the shown tab shows the one now at its place. */
+	function group(names: string[]) {
+		const g = {
+			children: names.map((name) => ({ name, parent: null as unknown })),
+			shown: 0,
+			selectTabIndex(i: number) {
+				g.shown = i;
+			},
+			insertChild(i: number, child: { parent: unknown }) {
+				g.children.splice(i, 0, child as never);
+				child.parent = g;
+			},
+			removeChild(child: never) {
+				const i = g.children.indexOf(child);
+				g.children.splice(i, 1);
+				if (i === g.shown) g.shown = Math.min(i, g.children.length - 1);
+			},
+		};
+		for (const child of g.children) child.parent = g;
+		return g;
+	}
+	test('a reopened tab goes back to its place', () => {
+		const g = group(['a', 'b', 'c']);
+		const reopened = g.children[2] as AnyApp;
+		moveTab(reopened, 0);
+		assert.deepEqual(g.children.map((c) => c.name), ['c', 'a', 'b']);
+		assert.equal(g.shown, 0);
+		moveTab(reopened, 9);
+		assert.deepEqual(g.children.map((c) => c.name), ['a', 'b', 'c'], 'past the end: last');
+	});
+
+	test('undo close tab is wrapped while on and given back', () => {
+		const calls: string[] = [];
+		const reopen = { checkCallback: (checking: boolean) => (checking || calls.push('reopen'), true) };
+		const app = {
+			commands: { commands: { 'workspace:undo-close-pane': reopen } },
+			workspace: { iterateAllLeaves: () => {}, on: () => ({}), undoHistory: [] },
+		};
+		const original = reopen.checkCallback;
+		const inPlace = new ReopenInPlace(app as AnyApp);
+		inPlace.load();
+		assert.equal(reopen.checkCallback(true), true, 'still listed in the command palette');
+		reopen.checkCallback(false);
+		assert.deepEqual(calls, ['reopen']);
+		inPlace.unload();
+		assert.equal(reopen.checkCallback, original);
 	});
 });
