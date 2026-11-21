@@ -5,6 +5,7 @@ import { Notice, Setting, TFile } from 'obsidian';
 import { bracesEnter, codeBlockTab, inCodeBlock } from '../src/modules/commands/code-block-keys';
 import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/commands/code-comments';
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
+import { deleteGroup } from '../src/modules/commands/word-delete';
 import { drawDefinitions } from './support/draw-definitions';
 import { fakeApp, fakePlugin } from './support/fakes';
 
@@ -346,5 +347,57 @@ describe('comments in code blocks', () => {
 		assert.deepEqual(calls, ['ours', 'obsidian']);
 		comments.unload();
 		assert.equal(command.editorCallback, obsidian, 'Obsidian\'s own is back');
+	});
+});
+
+describe('word delete stops at brackets', () => {
+	const press = (text: string, dir: -1 | 1, times = 1) => {
+		let s = EditorState.create({ doc: text.replace('|', ''), selection: { anchor: text.indexOf('|') } });
+		for (let i = 0; i < times; i++) s = s.update(deleteGroup(s, dir) ?? {}).state;
+		const head = s.selection.main.head;
+		return s.doc.sliceString(0, head) + '|' + s.doc.sliceString(head);
+	};
+
+	test('the example, press by press', () => {
+		assert.equal(press('hello]). hello|', -1), 'hello]). |');
+		assert.equal(press('hello]). |', -1), 'hello])|');
+		assert.equal(press('hello])|', -1), 'hello|');
+		assert.equal(press('hello|', -1), '|');
+	});
+
+	test('forward, the same way', () => {
+		assert.equal(press('|hello]). x', 1), '|]). x');
+		assert.equal(press('|]). x', 1), '|. x');
+		assert.equal(press('|. x', 1), '| x');
+	});
+
+	test('brackets stop: "[[many]]. " press by press', () => {
+		assert.equal(press('[[many]]. |', -1), '[[many]]|');
+		assert.equal(press('[[many]]|', -1), '[[many|');
+		assert.equal(press('[[many|', -1), '[[|');
+		assert.equal(press('[[|', -1), '|');
+	});
+
+	test('spaces next to brackets go alone', () => {
+		assert.equal(press('[[many]] |', -1), '[[many]]|');
+		assert.equal(press('[[many]]|', -1), '[[many|');
+		assert.equal(press('a| ((b', 1), 'a|((b');
+	});
+
+	test('other punctuation still goes together, spaces go with the next group', () => {
+		assert.equal(press('a... |', -1), 'a|');
+		assert.equal(press('f(x, |', -1), 'f(x|');
+		assert.equal(press('a   b|', -1, 2), '|');
+	});
+
+	test('line starts and ends: the line break', () => {
+		assert.equal(press('a\n|b', -1), 'a|b');
+		assert.equal(press('a|\nb', 1), 'a|b');
+		assert.equal(press('a\n   |b', -1), 'a\n|b', 'indent only');
+	});
+
+	test('text selected: left to Obsidian', () => {
+		const s = EditorState.create({ doc: 'abc', selection: { anchor: 0, head: 2 } });
+		assert.equal(deleteGroup(s, -1), null);
 	});
 });
