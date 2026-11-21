@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { EditorState, Text, TransactionSpec } from '@codemirror/state';
+import { ChangeSpec, EditorState, Text, TransactionSpec } from '@codemirror/state';
 import { Notice, Setting, TFile } from 'obsidian';
 import { bracesEnter, codeBlockTab, inCodeBlock } from '../src/modules/commands/code-block-keys';
 import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/commands/code-comments';
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
-import { bulletDecorations, bulletLines, cellLineStart, groupLines, continueCellBullet, toggleCellBullets, toggleRowBullets } from '../src/modules/commands/table-bullets';
+import { cellLineStart, continueCellList, groupLines, listDecorations, listLines, renumberCellLists, toggleCellList, toggleRowList } from '../src/modules/commands/table-bullets';
 import { moveTab, ReopenInPlace } from '../src/modules/commands/tabs';
 import { deleteGroup } from '../src/modules/commands/word-delete';
 import { drawDefinitions } from './support/draw-definitions';
@@ -463,12 +463,18 @@ describe('enter on selected text', () => {
 });
 
 describe('bullets in tables', () => {
+	const bullets = (state: EditorState) => toggleCellList(state, false);
+	const numbers = (state: EditorState) => toggleCellList(state, true);
 	test('cell editor: toggles "- " on each selected line', () => {
-		assert.equal(edit('a|', toggleCellBullets), '- a|');
-		assert.equal(edit('|a', toggleCellBullets), '- |a', 'a cursor at the line start ends up next to the text');
-		assert.equal(edit('[a\nb]', toggleCellBullets)?.replace('|', ''), '- a\n- b');
-		assert.equal(edit('[- a\n- b]', toggleCellBullets)?.replace('|', ''), 'a\nb', 'all bulleted: removed');
-		assert.equal(edit('[- a\nb]', toggleCellBullets)?.replace('|', ''), '- a\n- b', 'some: all get one');
+		assert.equal(edit('a|', bullets), '- a|');
+		assert.equal(edit('|a', bullets), '- |a', 'a cursor at the line start ends up next to the text');
+		assert.equal(edit('[a\nb]', bullets)?.replace('|', ''), '- a\n- b');
+		assert.equal(edit('[- a\n- b]', bullets)?.replace('|', ''), 'a\nb', 'all bulleted: removed');
+		assert.equal(edit('[- a\nb]', bullets)?.replace('|', ''), '- a\n- b', 'some: all get one');
+		assert.equal(edit('[- a\n3. b\nc]', numbers)?.replace('|', ''), '1. a\n1. b\n1. c', 'numbered: "1. " on each, as Obsidian does');
+		assert.equal(edit('[1. a\n2) b]', numbers)?.replace('|', ''), 'a\nb', 'all numbered: removed');
+		assert.equal(edit('[1. a\nb]', bullets)?.replace('|', ''), '- a\n- b', 'numbers replaced by bullets');
+		assert.equal(edit('|a', numbers), '1. |a');
 	});
 
 	test('source mode: at the start of the cell line, after | or <br>', () => {
@@ -478,14 +484,20 @@ describe('bullets in tables', () => {
 		// The cursor is given as an offset here, since | is the table's own mark.
 		const toggleAt = (row: string, ch: number) => {
 			const state = EditorState.create({ doc: row, selection: { anchor: ch } });
-			const spec = toggleRowBullets(state);
+			const spec = toggleRowList(state, false);
 			return spec ? state.update(spec).state.doc.toString() : null;
 		};
 		assert.equal(toggleAt('| a | b<br>c |', 12), '| a | b<br>- c |');
 		assert.equal(toggleAt('| a | - b |', 9), '| a | b |', 'already a bullet: removed');
+		const numberAt = (row: string, ch: number) => {
+			const state = EditorState.create({ doc: row, selection: { anchor: ch } });
+			return state.update(toggleRowList(state, true) ?? {}).state.doc.toString();
+		};
+		assert.equal(numberAt('| a | - b |', 9), '| a | 1. b |');
+		assert.equal(numberAt('| a | 2. b |', 10), '| a | b |');
 		const cursorAfter = (row: string, ch: number) => {
 			const state = EditorState.create({ doc: row, selection: { anchor: ch } });
-			return state.update(toggleRowBullets(state) ?? {}).state.selection.main.head;
+			return state.update(toggleRowList(state, false) ?? {}).state.selection.main.head;
 		};
 		assert.equal(cursorAfter('| a | b |', 6), 8, 'a cursor at the cell line start ends up next to the text');
 		assert.equal(toggleAt('not a table', 3), null);
@@ -494,22 +506,26 @@ describe('bullets in tables', () => {
 	test('drawn cells: bullet lines run from a "- " at a line start to the next <br>', () => {
 		const nodes = (...names: string[]) =>
 			names.map((n) => (n === 'br' ? { nodeName: 'BR', textContent: '' } : n.startsWith('<') ? { nodeName: 'A', textContent: n } : { nodeName: '#text', textContent: n }));
-		assert.deepEqual(bulletLines(nodes('- a ', '<link>', ' b', 'br', '- c', 'br', 'd - e')), [[0, 3], [4, 5]]);
-		assert.deepEqual(bulletLines(nodes('x', 'br', 'not - a bullet')), []);
-		assert.deepEqual(bulletLines(nodes('<link>', '- after a link')), [], 'only at a line start');
-		assert.deepEqual(bulletLines(nodes('a', 'br', '-')), [[2, 3]], 'a bare "-" is an empty bullet');
-		assert.deepEqual(groupLines([[0, 3], [4, 5], [7, 8]]), [[[0, 3], [4, 5]], [[7, 8]]], 'lines one <br> apart form one list');
+		assert.deepEqual(listLines(nodes('- a ', '<link>', ' b', 'br', '- c', 'br', 'd - e')), [[0, 3, '-'], [4, 5, '-']]);
+		assert.deepEqual(listLines(nodes('x', 'br', 'not - a bullet')), []);
+		assert.deepEqual(listLines(nodes('<link>', '- after a link')), [], 'only at a line start');
+		assert.deepEqual(listLines(nodes('a', 'br', '-')), [[2, 3, '-']], 'a bare "-" is an empty bullet');
+		assert.deepEqual(listLines(nodes('3. a', 'br', '4) b', 'br', '1.', 'br', '1.5 kg')), [[0, 1, '.'], [2, 3, ')']], 'a bare "1." or "1.5" is text');
+		assert.deepEqual(groupLines([[0, 3, '-'], [4, 5, '-'], [7, 8, '-']]), [[[0, 3, '-'], [4, 5, '-']], [[7, 8, '-']]], 'lines one <br> apart form one list');
+		assert.deepEqual(groupLines([[0, 1, '-'], [2, 3, '.']]), [[[0, 1, '-']], [[2, 3, '.']]], 'a new kind starts a new list');
 	});
 
-	test('cell being edited: each bullet line gets a bullet over its dash and space, and a hanging indent', () => {
+	test('cell being edited: each bullet line gets a bullet over its dash and space, a numbered line keeps its number; both a hanging indent', () => {
 		const found: [number, number, string][] = [];
-		bulletDecorations(EditorState.create({ doc: '1. a\n- b\nc - d\n-' })).between(0, 99, (from, to, deco) => {
+		listDecorations(EditorState.create({ doc: '1. a\n- b\nc - d\n-' })).between(0, 99, (from, to, deco) => {
 			found.push([from, to, String(deco.spec.class)]);
 		});
 		assert.deepEqual(found, [
-			[5, 5, 'master-plugin-cell-bullet-line'],
+			[0, 0, 'master-plugin-cell-list-line'],
+			[0, 3, 'cm-formatting-list master-plugin-cell-number'],
+			[5, 5, 'master-plugin-cell-list-line'],
 			[5, 7, 'list-bullet'],
-			[15, 15, 'master-plugin-cell-bullet-line'],
+			[15, 15, 'master-plugin-cell-list-line'],
 			[15, 16, 'list-bullet'],
 		]);
 	});
@@ -517,7 +533,7 @@ describe('bullets in tables', () => {
 	test('cell being edited: the dash shows only while the cursor touches the dash', () => {
 		const dashShown = (anchor: number) => {
 			const classes: string[] = [];
-			bulletDecorations(EditorState.create({ doc: '- a\n- bc', selection: { anchor } })).between(0, 99, (from, to, deco) => {
+			listDecorations(EditorState.create({ doc: '- a\n- bc', selection: { anchor } })).between(0, 99, (from, to, deco) => {
 				if (to > from) classes.push(String(deco.spec.class));
 			});
 			return classes.map((c) => c.includes('bullet-dash'));
@@ -528,12 +544,34 @@ describe('bullets in tables', () => {
 		assert.deepEqual(dashShown(7), [false, false], 'further along the line');
 	});
 
+	test('cell being edited: numbered lists are renumbered after each edit', () => {
+		const renumbered = (doc: string, change: ChangeSpec) => {
+			const state = EditorState.create({ doc, extensions: EditorState.transactionFilter.of(renumberCellLists) });
+			return state.update({ changes: change }).state.doc.toString();
+		};
+		assert.equal(renumbered('1. a\n2. b\n3. c', { from: 4, insert: '\n2. x' }), '1. a\n2. x\n3. b\n4. c', 'an item added');
+		assert.equal(renumbered('1. a\n2. b\n3. c', { from: 4, to: 9 }), '1. a\n2. c', 'an item deleted');
+		assert.equal(renumbered('1. a\n2. b', { from: 0, to: 5 }), '1. b', 'the first deleted: the list still starts at 1');
+		assert.equal(renumbered('1. a\n2. b\n3. c', { from: 5, to: 8, insert: 'x' }), '1. a\nxb\n2. c', 'text right under an item keeps the list going');
+		assert.equal(renumbered('1. a\n\nt\n7. b', { from: 0, insert: 'x' }), 'x1. a\n\nt\n1. b', 'text after an empty line ends it; the next list starts at 1');
+		assert.equal(renumbered('1. f\n2. f\n3. f\n\n\n4. f\nt\n9. g', { from: 4, insert: 'x' }), '1. fx\n2. f\n3. f\n\n\n4. f\nt\n5. g', 'empty lines between items keep it going');
+		assert.equal(renumbered('1. a\n# h\n7. b', { from: 0, insert: 'x' }), 'x1. a\n# h\n1. b', 'a heading ends it');
+		assert.equal(renumbered('1. a\n2. b\n\n7. c', { from: 4, insert: 'x' }), '1. ax\n2. b\n\n3. c', 'one empty line keeps it going');
+		assert.equal(renumbered('1. a\n3.\n4.\n5. g', { from: 4, insert: 'x' }), '1. ax\n3.\n4.\n2. g', 'a bare number is text, as outside tables');
+		assert.equal(renumbered('3. a\nb', { from: 5, insert: '1. ' }), '3. a\n4. b', 'counts on from the first item');
+		assert.equal(renumbered('1. a\n- b\n1) c', { from: 4, insert: 'x' }), '1. ax\n- b\n1) c', 'bullets and other delimiters are other lists');
+		assert.equal(renumbered('1. a\n3) b', { from: 4, insert: 'x' }), '1. ax\n1) b', 'a list right after another starts at 1');
+	});
+
 	test('Shift+Enter in a cell: continues a bullet, ends an empty one', () => {
-		assert.equal(edit('- a|', continueCellBullet), '- a\n- |');
-		assert.equal(edit('- a\n- |', continueCellBullet), '- a\n|');
-		assert.equal(edit('a|', continueCellBullet), null, 'not a bullet line: Obsidian\'s new line');
-		assert.equal(edit('- a[bc]d', continueCellBullet), '- a\n- |d', 'selected text replaced');
-		assert.equal(edit('- [ab]', continueCellBullet), '|', 'all text selected: the bullet ends');
+		assert.equal(edit('- a|', continueCellList), '- a\n- |');
+		assert.equal(edit('- a\n- |', continueCellList), '- a\n|');
+		assert.equal(edit('a|', continueCellList), null, 'not a bullet line: Obsidian\'s new line');
+		assert.equal(edit('- a[bc]d', continueCellList), '- a\n- |d', 'selected text replaced');
+		assert.equal(edit('- [ab]', continueCellList), '|', 'all text selected: the bullet ends');
+		assert.equal(edit('1. a|\n2. b', continueCellList), '1. a\n2. |\n2. b', 'next number; renumbering is the filter\'s');
+		assert.equal(edit('4) a|', continueCellList), '4) a\n5) |');
+		assert.equal(edit('1. a\n2. |', continueCellList), '1. a\n|');
 	});
 });
 
