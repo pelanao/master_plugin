@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { EditorState } from '@codemirror/state';
+import { EditorState, Text, TransactionSpec } from '@codemirror/state';
 import { Notice, Setting, TFile } from 'obsidian';
+import { bracesEnter, codeBlockTab, inCodeBlock } from '../src/modules/commands/code-block-keys';
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
 import { drawDefinitions } from './support/draw-definitions';
 import { fakeApp, fakePlugin } from './support/fakes';
@@ -149,5 +150,94 @@ describe('feature switches', () => {
 		assert.equal(vault.handlers.length, 0);
 		await p.modules.setEnabled(mod, true);
 		assert.equal(vault.handlers.length, 1);
+	});
+});
+
+describe('tab and enter in code blocks', () => {
+	/** `|` marks the cursor. */
+	const at = (text: string) => {
+		const head = text.indexOf('|');
+		return EditorState.create({ doc: text.replace('|', ''), selection: { anchor: head } });
+	};
+	const apply = (state: EditorState, spec: TransactionSpec | null) => {
+		if (!spec) return null;
+		const next = state.update(spec).state;
+		const head = next.selection.main.head;
+		return next.doc.sliceString(0, head) + '|' + next.doc.sliceString(head);
+	};
+	const tab = (text: string, unit = '\t') => apply(at(text), codeBlockTab(at(text), unit));
+	const enter = (text: string, unit = '\t') => apply(at(text), bracesEnter(at(text), unit));
+
+	test('code block lines only, not fences or text around', () => {
+		const doc = Text.of(['a', '````js', 'x', '```', '~~~', 'y', '````', 'b', '~~~', 'z']);
+		assert.deepEqual(
+			[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => inCodeBlock(doc, n)),
+			[false, false, true, true, true, true, false, false, false, true],
+			'a fence closes only with the same mark at least as long; an unclosed block runs to the end',
+		);
+		assert.equal(inCodeBlock(Text.of(['- item', '  ```', '  x', '  ```']), 3), true, 'indented, as in a list');
+	});
+
+	test('tab types an indent at the cursor', () => {
+		assert.equal(tab('```\nint a;|\n```'), '```\nint a;\t|\n```');
+		assert.equal(tab('```\nab|c\n```', '    '), '```\nab  |c\n```', 'spaces up to the next stop');
+		assert.equal(tab('```\nabcd|\n```', '    '), '```\nabcd    |\n```', 'a full indent at a stop');
+		assert.equal(tab('```\n\ta|\n```', '    '), '```\n\ta   |\n```', 'a tab counts to its stop');
+	});
+
+	test('tab outside code blocks, or with text selected, is left to Obsidian', () => {
+		assert.equal(tab('text|'), null);
+		assert.equal(tab('```|\nx\n```'), null, 'on the fence');
+		const lines = EditorState.create({ doc: '```\nabc\ndef\n```', selection: { anchor: 5, head: 9 } });
+		assert.equal(codeBlockTab(lines, '\t'), null, 'selected across lines: Obsidian indents them');
+	});
+
+	test('tab replaces text selected within one line', () => {
+		const selected = EditorState.create({ doc: '```\nabcd\n```', selection: { anchor: 7, head: 5 } });
+		assert.equal(apply(selected, codeBlockTab(selected, '\t')), '```\na\t|d\n```');
+		assert.equal(apply(selected, codeBlockTab(selected, '    ')), '```\na   |d\n```', 'spaces from where the selection starts');
+	});
+
+	test('enter keeps the indent', () => {
+		assert.equal(enter('```\n\tif (a)|\n```'), '```\n\tif (a)\n\t|\n```');
+		assert.equal(enter('```\nx|\n```'), '```\nx\n|\n```');
+	});
+
+	test('enter after ( or [ works the same; a closing bracket that doesn\'t match stays', () => {
+		assert.equal(enter('```\nf(|)\n```'), '```\nf(\n\t|\n)\n```');
+		assert.equal(enter('```\n\ta = [|]\n```'), '```\n\ta = [\n\t\t|\n\t]\n```');
+		assert.equal(enter('```\nf(|]\n```'), '```\nf(\n\t|]\n```');
+		assert.equal(enter('```\nf(|x)\n```'), '```\nf(\n\t|x)\n```', 'text after the cursor follows');
+	});
+
+	test('enter after { adds a level, and a } after the cursor goes below', () => {
+		assert.equal(enter('```\nf() {|\n```'), '```\nf() {\n\t|\n```');
+		assert.equal(enter('```\n\tf() {|}\n```'), '```\n\tf() {\n\t\t|\n\t}\n```');
+		assert.equal(enter('```\nf() { |  }\n```', '  '), '```\nf() { \n  |\n  }\n```');
+	});
+
+	test('enter outside code blocks is left to Obsidian', () => {
+		assert.equal(enter('- item {|}'), null);
+	});
+});
+
+describe('code block switches', () => {
+	test('tab and enter switch on separately', async () => {
+		const fake = fakeApp();
+		const added: unknown[] = [];
+		const p = fakePlugin({ enabled: true, modules: { commands: { enabled: true, settings: {} } } }, fake);
+		p.registerEditorExtension = (list: unknown[]) => added.push(list);
+		const mod = p.modules.all.find((m: { id: string }) => m.id === 'commands');
+		const toggle = (name: string) => {
+			Setting.drawn.length = 0;
+			drawDefinitions(mod.settingDefinitions());
+			return Setting.drawn.find((s) => s.name === name)?.toggles[0];
+		};
+		await toggle('Tab in code blocks')?.changed?.(true);
+		assert.deepEqual([mod.settings.codeBlockTab, mod.settings.bracesAutoIndent], [true, false]);
+		await toggle('Braces auto indent')?.changed?.(true);
+		await toggle('Tab in code blocks')?.changed?.(false);
+		assert.deepEqual([mod.settings.codeBlockTab, mod.settings.bracesAutoIndent], [false, true]);
+		assert.equal((added[0] as unknown[]).length, 1, 'only Enter\'s key is left');
 	});
 });
