@@ -16,7 +16,7 @@ export interface CommandsSettings {
 	bracesAutoIndent: boolean;
 	codeComments: boolean;
 	wordDelete: boolean;
-	enterOnSelection: boolean;
+	newlineOnSelection: boolean;
 }
 
 type Key = keyof CommandsSettings;
@@ -59,9 +59,9 @@ const FEATURES: Feature<Key>[] = [
 		start: ({ addExtension }) => new WordDelete(addExtension),
 	},
 	{
-		key: 'enterOnSelection',
-		name: 'Enter on selected text continues lists',
-		desc: 'Enter with text selected in a list item replaces it with a new item at the same level, right below, even on an item with sub-items. Elsewhere it deletes the text, then does what Enter does at a cursor.',
+		key: 'newlineOnSelection',
+		name: 'Newline on selected text continues lists',
+		desc: 'Enter with text selected in a list item, bulleted or numbered, replaces it with a new item at the same level, right below, even on an item with sub-items; numbered items after it are renumbered. Elsewhere it deletes the text, then does what Enter does at a cursor. In tables, where Enter moves to the next row, it does nothing.',
 		start: ({ addExtension }) => new EnterOnSelection(addExtension),
 	},
 ];
@@ -79,8 +79,14 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		bracesAutoIndent: false,
 		codeComments: false,
 		wordDelete: false,
-		enterOnSelection: false,
+		newlineOnSelection: false,
 	};
+
+	/** Newline on selected text was saved as `enterOnSelection` at first. */
+	upgradeSettings(saved: Partial<CommandsSettings> & { enterOnSelection?: boolean }): Partial<CommandsSettings> {
+		const { enterOnSelection, ...rest } = saved;
+		return enterOnSelection === undefined ? rest : { newlineOnSelection: enterOnSelection, ...rest };
+	}
 
 	/** Features switched on, while the module runs. */
 	private readonly running = new Map<Key, Component>();
