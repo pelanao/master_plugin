@@ -184,3 +184,63 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	overflow: hidden;
 	--master-plugin-molecule-height: 100%;
 }
+
+/*
+ * Bullets in tables: a list drawn in a cell is laid out the same way as a
+ * cell being edited (below): no space around it or between items, the
+ * bullet in line in a 1em hanging indent. Specific enough to beat
+ * Obsidian's `.markdown-rendered` list margins, 3ch item indent,
+ * `--list-spacing` padding and floating bullet.
+ */
+:is(.markdown-rendered, .cm-table-widget) ul.master-plugin-cell-list {
+	margin-block: 0;
+	padding-inline-start: 0;
+}
+
+:is(.markdown-rendered, .cm-table-widget) ul.master-plugin-cell-list > li {
+	margin-inline-start: 0;
+	padding-block: 0;
+	padding-inline-start: 1em;
+	text-indent: -1em;
+}
+
+:is(.markdown-rendered, .cm-table-widget) ul.master-plugin-cell-list > li > .list-bullet {
+	float: none;
+	margin-inline-start: 0;
+	width: 1em;
+	text-indent: 0;
+}
+
+/*
+ * Bullets in tables, in a cell being edited: wrapped text lines up under
+ * the first word. Specific enough to beat Obsidian's `.cm-line` padding.
+ */
+.markdown-source-view.mod-cm6 .cm-line.master-plugin-cell-bullet-line {
+	padding-inline-start: 1em;
+	text-indent: -1em;
+}
+
+/*
+ * The cell editor sits inside `.markdown-rendered`, whose bullets float into
+ * the margin; here the bullet (or the dash, while the cursor touches it)
+ * covers `- ` and fills the 1em indent, so the text never moves. `- ` sits
+ * at the end of the indent so a cursor after it is right before the text.
+ * Not Obsidian's `inline-flex`: selecting across it painted the selection
+ * twice over the `- `.
+ */
+.markdown-source-view.mod-cm6 .cm-line.master-plugin-cell-bullet-line :is(.list-bullet, .master-plugin-cell-bullet-dash) {
+	display: inline-block;
+	text-align: end;
+	float: none;
+	margin-inline-start: 0;
+	width: 1em;
+	text-indent: 0;
+}
+
+/* The dot stays centred in the indent, wherever `- ` sits. */
+.markdown-source-view.mod-cm6 .cm-line.master-plugin-cell-bullet-line .list-bullet::after {
+	inset-inline-start: 50%;
+	top: 50%;
+	margin-inline-start: calc(var(--list-bullet-size) / -2);
+	margin-top: calc(var(--list-bullet-size) / -2);
+}

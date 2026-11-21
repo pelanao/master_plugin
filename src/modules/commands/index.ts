@@ -7,6 +7,7 @@ import { CodeComments } from './code-comments';
 import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
 import type { Feature, FeatureContext } from './feature';
 import { EnterOnSelection } from './enter-selection';
+import { TableBullets } from './table-bullets';
 import { ReopenInPlace } from './tabs';
 import { WordDelete } from './word-delete';
 
@@ -18,6 +19,7 @@ export interface CommandsSettings {
 	codeComments: boolean;
 	wordDelete: boolean;
 	newlineOnSelection: boolean;
+	tableBullets: boolean;
 	reopenInPlace: boolean;
 }
 
@@ -63,8 +65,14 @@ const FEATURES: Feature<Key>[] = [
 	{
 		key: 'newlineOnSelection',
 		name: 'Newline on selected text continues lists',
-		desc: 'Enter with text selected in a list item, bulleted or numbered, replaces it with a new item at the same level, right below, even on an item with sub-items; numbered items after it are renumbered. Elsewhere it deletes the text, then does what Enter does at a cursor. In tables, where Enter moves to the next row, it does nothing.',
+		desc: 'Enter with text selected in a list item, bulleted or numbered, replaces it with a new item at the same level, right below, even on an item with sub-items; numbered items after it are renumbered. Elsewhere it deletes the text, then does what Enter does at a cursor. In tables, where Enter moves to the next row, it does nothing; with Bullets in tables on, Shift+Enter in a cell continues bullets instead.',
 		start: ({ addExtension }) => new EnterOnSelection(addExtension),
+	},
+	{
+		key: 'tableBullets',
+		name: 'Bullets in tables',
+		desc: 'In a table cell, Toggle bullet list (its hotkey) adds or removes "- " at the start of the cell line, and in a cell being edited Shift+Enter on a bullet line starts the next line with "- ". Drawn tables show these bullets as •.',
+		start: ({ app, addExtension }) => new TableBullets(app, addExtension),
 	},
 	{
 		key: 'reopenInPlace',
@@ -88,6 +96,7 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		codeComments: false,
 		wordDelete: false,
 		newlineOnSelection: false,
+		tableBullets: false,
 		reopenInPlace: false,
 	};
 

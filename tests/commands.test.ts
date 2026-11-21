@@ -6,6 +6,7 @@ import { bracesEnter, codeBlockTab, inCodeBlock } from '../src/modules/commands/
 import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/commands/code-comments';
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
+import { bulletDecorations, bulletLines, cellLineStart, groupLines, continueCellBullet, toggleCellBullets, toggleRowBullets } from '../src/modules/commands/table-bullets';
 import { moveTab, ReopenInPlace } from '../src/modules/commands/tabs';
 import { deleteGroup } from '../src/modules/commands/word-delete';
 import { drawDefinitions } from './support/draw-definitions';
@@ -458,6 +459,81 @@ describe('enter on selected text', () => {
 		assert.equal(edit('a[b]', newItemAtSameLevel), null);
 		assert.equal(edit('- [ab]', newItemAtSameLevel), null);
 		assert.equal(edit('- a[b\n- c]', newItemAtSameLevel), null);
+	});
+});
+
+describe('bullets in tables', () => {
+	test('cell editor: toggles "- " on each selected line', () => {
+		assert.equal(edit('a|', toggleCellBullets), '- a|');
+		assert.equal(edit('|a', toggleCellBullets), '- |a', 'a cursor at the line start ends up next to the text');
+		assert.equal(edit('[a\nb]', toggleCellBullets)?.replace('|', ''), '- a\n- b');
+		assert.equal(edit('[- a\n- b]', toggleCellBullets)?.replace('|', ''), 'a\nb', 'all bulleted: removed');
+		assert.equal(edit('[- a\nb]', toggleCellBullets)?.replace('|', ''), '- a\n- b', 'some: all get one');
+	});
+
+	test('source mode: at the start of the cell line, after | or <br>', () => {
+		assert.equal(cellLineStart('| a | bc |', 7), 6);
+		assert.equal(cellLineStart('| a | x<br>yz |', 13), 11);
+		assert.equal(cellLineStart('| a \\| b |', 9), 2, 'an escaped | is text');
+		// The cursor is given as an offset here, since | is the table's own mark.
+		const toggleAt = (row: string, ch: number) => {
+			const state = EditorState.create({ doc: row, selection: { anchor: ch } });
+			const spec = toggleRowBullets(state);
+			return spec ? state.update(spec).state.doc.toString() : null;
+		};
+		assert.equal(toggleAt('| a | b<br>c |', 12), '| a | b<br>- c |');
+		assert.equal(toggleAt('| a | - b |', 9), '| a | b |', 'already a bullet: removed');
+		const cursorAfter = (row: string, ch: number) => {
+			const state = EditorState.create({ doc: row, selection: { anchor: ch } });
+			return state.update(toggleRowBullets(state) ?? {}).state.selection.main.head;
+		};
+		assert.equal(cursorAfter('| a | b |', 6), 8, 'a cursor at the cell line start ends up next to the text');
+		assert.equal(toggleAt('not a table', 3), null);
+	});
+
+	test('drawn cells: bullet lines run from a "- " at a line start to the next <br>', () => {
+		const nodes = (...names: string[]) =>
+			names.map((n) => (n === 'br' ? { nodeName: 'BR', textContent: '' } : n.startsWith('<') ? { nodeName: 'A', textContent: n } : { nodeName: '#text', textContent: n }));
+		assert.deepEqual(bulletLines(nodes('- a ', '<link>', ' b', 'br', '- c', 'br', 'd - e')), [[0, 3], [4, 5]]);
+		assert.deepEqual(bulletLines(nodes('x', 'br', 'not - a bullet')), []);
+		assert.deepEqual(bulletLines(nodes('<link>', '- after a link')), [], 'only at a line start');
+		assert.deepEqual(bulletLines(nodes('a', 'br', '-')), [[2, 3]], 'a bare "-" is an empty bullet');
+		assert.deepEqual(groupLines([[0, 3], [4, 5], [7, 8]]), [[[0, 3], [4, 5]], [[7, 8]]], 'lines one <br> apart form one list');
+	});
+
+	test('cell being edited: each bullet line gets a bullet over its dash and space, and a hanging indent', () => {
+		const found: [number, number, string][] = [];
+		bulletDecorations(EditorState.create({ doc: '1. a\n- b\nc - d\n-' })).between(0, 99, (from, to, deco) => {
+			found.push([from, to, String(deco.spec.class)]);
+		});
+		assert.deepEqual(found, [
+			[5, 5, 'master-plugin-cell-bullet-line'],
+			[5, 7, 'list-bullet'],
+			[15, 15, 'master-plugin-cell-bullet-line'],
+			[15, 16, 'list-bullet'],
+		]);
+	});
+
+	test('cell being edited: the dash shows only while the cursor touches the dash', () => {
+		const dashShown = (anchor: number) => {
+			const classes: string[] = [];
+			bulletDecorations(EditorState.create({ doc: '- a\n- bc', selection: { anchor } })).between(0, 99, (from, to, deco) => {
+				if (to > from) classes.push(String(deco.spec.class));
+			});
+			return classes.map((c) => c.includes('bullet-dash'));
+		};
+		assert.deepEqual(dashShown(4), [false, true], 'before the dash');
+		assert.deepEqual(dashShown(5), [false, true], 'after the dash');
+		assert.deepEqual(dashShown(6), [false, false], 'after the space, where the text starts');
+		assert.deepEqual(dashShown(7), [false, false], 'further along the line');
+	});
+
+	test('Shift+Enter in a cell: continues a bullet, ends an empty one', () => {
+		assert.equal(edit('- a|', continueCellBullet), '- a\n- |');
+		assert.equal(edit('- a\n- |', continueCellBullet), '- a\n|');
+		assert.equal(edit('a|', continueCellBullet), null, 'not a bullet line: Obsidian\'s new line');
+		assert.equal(edit('- a[bc]d', continueCellBullet), '- a\n- |d', 'selected text replaced');
+		assert.equal(edit('- [ab]', continueCellBullet), '|', 'all text selected: the bullet ends');
 	});
 });
 
