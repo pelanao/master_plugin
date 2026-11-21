@@ -8,7 +8,7 @@ import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
 import type { Feature, FeatureContext } from './feature';
 import { EnterOnSelection } from './enter-selection';
 import { TableBullets } from './table-bullets';
-import { SettingsNav, MAX_PAGES } from './settings-nav';
+import { MAX_PAGES, onlyInSettings, SettingsNav } from './settings-nav';
 import { ReopenInPlace } from './tabs';
 import { WordDelete } from './word-delete';
 
@@ -85,7 +85,7 @@ const FEATURES: Feature<Key>[] = [
 	{
 		key: 'settingsNav',
 		name: 'Settings navigation',
-		desc: `Back and forward arrows in the settings window's title bar, with hotkeys (Option+← and Option+→). Arrows show only when settings open in their own window. Remembers the last ${MAX_PAGES} pages.`,
+		desc: `Back and forward arrows in the settings window's title bar, with hotkeys (Option+← and Option+→) that work only in settings. Arrows show only when settings open in their own window. Remembers the last ${MAX_PAGES} pages.`,
 		start: ({ app, commandId }) =>
 			new SettingsNav(
 				app,
@@ -153,6 +153,17 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		];
 	}
 
+	/** The settings navigation commands take their keys only in settings (see onlyInSettings). */
+	addOwnCommands(): void {
+		super.addOwnCommands();
+		this.register(onlyInSettings(this.app, [this.commandId('settings-back'), this.commandId('settings-forward')]));
+	}
+
+	/** A command's full ID, as Obsidian knows it. */
+	private commandId(id: string): string {
+		return `${this.plugin.manifest.id}:${this.id}-${id}`;
+	}
+
 	/** Settings navigation, while it's on. */
 	private settingsNav(): SettingsNav | undefined {
 		const running = this.running.get('settingsNav');
@@ -185,7 +196,7 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 				const added = addEditorExtension(this.plugin, extension);
 				return () => added.remove();
 			},
-			commandId: (id) => `${this.plugin.manifest.id}:${this.id}-${id}`,
+			commandId: (id) => this.commandId(id),
 		};
 		this.running.set(feature.key, this.addChild(feature.start(context)));
 	}

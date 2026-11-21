@@ -7,7 +7,7 @@ import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
 import { cellLineStart, continueCellList, groupLines, listDecorations, listLines, renumberCellLists, toggleCellList, toggleRowList } from '../src/modules/commands/table-bullets';
-import { MAX_PAGES, SettingsHistory, SettingsNav } from '../src/modules/commands/settings-nav';
+import { MAX_PAGES, onlyInSettings, SettingsHistory, SettingsNav } from '../src/modules/commands/settings-nav';
 import { moveTab, ReopenInPlace } from '../src/modules/commands/tabs';
 import { deleteGroup } from '../src/modules/commands/word-delete';
 import { drawDefinitions } from './support/draw-definitions';
@@ -757,5 +757,26 @@ describe('settings navigation', () => {
 			if (hadWindow) g.window = before;
 			else delete g.window;
 		}
+	});
+});
+
+describe('Settings navigation hotkeys', () => {
+	test("Obsidian's hotkeys find the commands only while settings have the keyboard, so their keys work in notes", () => {
+		const registry: Record<string, unknown> = { back: { id: 'back' }, other: { id: 'other' } };
+		const findCommand = (id: string) => registry[id];
+		const state = { isConnected: false, focused: false };
+		const containerEl = { get isConnected() { return state.isConnected; }, doc: { hasFocus: () => state.focused } };
+		const commands = { commands: registry, findCommand };
+		const undo = onlyInSettings({ commands, setting: { containerEl } } as never, ['back']);
+		assert.equal(commands.findCommand('back'), undefined, 'settings closed');
+		assert.equal(commands.findCommand('other'), registry.other, 'other commands as before');
+		Object.assign(state, { isConnected: true, focused: false });
+		assert.equal(commands.findCommand('back'), undefined, 'settings open in a window of its own, typing in a note');
+		state.focused = true;
+		assert.equal(commands.findCommand('back'), registry.back, 'in settings');
+		state.focused = false;
+		assert.equal(Object.values(registry).length, 2, 'still listed, as on the Hotkeys page');
+		undo();
+		assert.equal(commands.findCommand, findCommand);
 	});
 });
