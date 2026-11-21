@@ -3,6 +3,7 @@ import { settingRow } from '../../ui/setting-definitions';
 import { FeatureModule } from '../feature-module';
 import { addEditorExtension } from '../plugin-parts';
 import { bracesEnter, CodeBlockKey, codeBlockTab } from './code-block-keys';
+import { CodeComments } from './code-comments';
 import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
 import type { Feature, FeatureContext } from './feature';
 
@@ -11,6 +12,7 @@ export interface CommandsSettings {
 	modifiedDate: boolean;
 	codeBlockTab: boolean;
 	bracesAutoIndent: boolean;
+	codeComments: boolean;
 }
 
 type Key = keyof CommandsSettings;
@@ -40,6 +42,12 @@ const FEATURES: Feature<Key>[] = [
 		desc: 'In a code block, Enter indents as VS Code does: it keeps the line\'s indent, adds one after {, ( or [, and moves the matching closing bracket right after the cursor to its own line. Not with text selected.',
 		start: ({ app, addExtension }) => new CodeBlockKey(app, addExtension, 'Enter', bracesEnter),
 	},
+	{
+		key: 'codeComments',
+		name: 'Comments in code blocks',
+		desc: 'In a code block, Toggle comment (Cmd/Ctrl+/) comments the selected lines out in the block\'s language, as VS Code does: // for JavaScript, # for Python, <!-- --> for HTML and so on. Blocks with no language, or one it doesn\'t know, keep Obsidian\'s %% comments.',
+		start: ({ app }) => new CodeComments(app),
+	},
 ];
 
 /** Small editing and tab fixes, each with its own switch. */
@@ -48,7 +56,7 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 	readonly name = 'Commands';
 	readonly icon = 'keyboard';
 	readonly description = 'Small editing and tab improvements, each switched on below.';
-	readonly defaultSettings: CommandsSettings = { createdDate: false, modifiedDate: false, codeBlockTab: false, bracesAutoIndent: false };
+	readonly defaultSettings: CommandsSettings = { createdDate: false, modifiedDate: false, codeBlockTab: false, bracesAutoIndent: false, codeComments: false };
 
 	/** Features switched on, while the module runs. */
 	private readonly running = new Map<Key, Component>();

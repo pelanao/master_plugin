@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import { EditorState, Text, TransactionSpec } from '@codemirror/state';
 import { Notice, Setting, TFile } from 'obsidian';
 import { bracesEnter, codeBlockTab, inCodeBlock } from '../src/modules/commands/code-block-keys';
+import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/commands/code-comments';
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
 import { drawDefinitions } from './support/draw-definitions';
 import { fakeApp, fakePlugin } from './support/fakes';
@@ -239,5 +240,111 @@ describe('code block switches', () => {
 		await toggle('Tab in code blocks')?.changed?.(false);
 		assert.deepEqual([mod.settings.codeBlockTab, mod.settings.bracesAutoIndent], [false, true]);
 		assert.equal((added[0] as unknown[]).length, 1, 'only Enter\'s key is left');
+	});
+});
+
+describe('comments in code blocks', () => {
+	/** `[` and `]` mark the selection (one `|` for a cursor). */
+	const state = (text: string) => {
+		const cursor = text.indexOf('|');
+		if (cursor >= 0) return EditorState.create({ doc: text.replace('|', ''), selection: { anchor: cursor } });
+		const from = text.indexOf('[');
+		const to = text.indexOf(']') - 1;
+		return EditorState.create({ doc: text.replace('[', '').replace(']', ''), selection: { anchor: from, head: to } });
+	};
+	const toggle = (text: string) => {
+		const start = state(text);
+		const spec = toggleCodeComment(start);
+		return spec ? start.update(spec).state.doc.toString() : null;
+	};
+	/** The text after toggling, with `|` at the cursor. */
+	const toggleAt = (text: string) => {
+		const start = state(text);
+		const next = start.update(toggleCodeComment(start) ?? {}).state;
+		const head = next.selection.main.head;
+		return next.doc.sliceString(0, head) + '|' + next.doc.sliceString(head);
+	};
+
+	test('line comments in the block\'s language, at the lines\' smallest indent', () => {
+		assert.equal(toggle('```js\n\tlet a|;\n```'), '```js\n\t// let a;\n```');
+		assert.equal(toggle('```python\n[if a:\n    b\n\n]```'), '```python\n# if a:\n#     b\n\n```', 'blank lines skipped; a selection ending at a line start leaves that line');
+	});
+
+	test('all commented: back in, with the space after the mark', () => {
+		assert.equal(toggle('```ts\n[// a\n  //b]\n```'), '```ts\na\n  b\n```');
+		assert.equal(toggle('```ts\n[// a\nb]\n```'), '```ts\n// // a\n// b\n```', 'some not commented: all get one');
+	});
+
+	test('the cursor goes after the mark, and toggling twice gives the line back', () => {
+		assert.equal(toggleAt('```python\n|x\n```'), '```python\n# |x\n```');
+		assert.equal(toggleAt('```sh\n\t|x\n```'), '```sh\n\t# |x\n```');
+		assert.equal(toggleAt('```js\nab|\n```'), '```js\n// ab|\n```');
+		assert.equal(toggleAt('```html\n|a\n```'), '```html\n<!-- |a -->\n```');
+		assert.equal(toggleAt('```html\na|\n```'), '```html\n<!-- a| -->\n```', 'stays before the closing mark');
+		assert.equal(toggleAt('```html\n|\n```'), '```html\n<!-- | -->\n```', 'empty line: between the marks');
+		assert.equal(toggleAt('```css\n  |\n```'), '```css\n  /* | */\n```');
+		for (const lang of ['json', 'python', 'html', 'css']) {
+			const once = `\`\`\`${lang}\n${toggleAt(`\`\`\`${lang}\n{"a": 1}|\n\`\`\``).split('\n')[1]}\n\`\`\``;
+			assert.equal(toggle(once), `\`\`\`${lang}\n{"a": 1}\n\`\`\``, lang);
+		}
+	});
+
+	/** Each language's comment marks, written out here rather than taken from the code. */
+	const EXPECTED: Record<string, [string, string?]> = {};
+	const expect = (marks: [string, string?], languages: string) => {
+		for (const lang of languages.split(' ')) EXPECTED[lang] = marks;
+	};
+	expect(['//'], 'js javascript jsx ts typescript tsx java c h cpp c++ cs csharp go rust rs swift kotlin kt scala php dart groovy json jsonc json5 objc zig glsl scss less dataviewjs');
+	expect(['#'], 'python py sh bash zsh shell fish ruby rb perl pl r yaml yml toml make makefile dockerfile powershell ps1 nix julia elixir ex coffee conf gitignore');
+	expect(['--'], 'sql lua haskell hs elm ada');
+	expect(['%'], 'matlab tex latex erlang prolog');
+	expect([';'], 'lisp clojure clj scheme asm ini');
+	expect(['"'], 'vim');
+	expect(['<!--', '-->'], 'html xml svg markdown md vue');
+	expect(['/*', '*/'], 'css');
+
+	test('every language the code knows is checked here', () => {
+		const known = [...Object.values(LINE_COMMENTS).flat(), ...BLOCK_COMMENTS.flatMap(([, , langs]) => langs)];
+		assert.deepEqual(known.sort(), Object.keys(EXPECTED).sort());
+	});
+
+	for (const [lang, [open, close]] of Object.entries(EXPECTED)) {
+		test(`${lang}: comments out with ${close ? `${open} … ${close}` : open}, cursor after the mark, and back`, () => {
+			const commented = close ? `${open} |x = 1 ${close}` : `${open} |x = 1`;
+			const block = (line: string) => `\`\`\`${lang}\n${line}\n\`\`\``;
+			assert.equal(toggleAt(block('|x = 1')), block(commented));
+			assert.equal(toggleAt(block(commented)), block('|x = 1'));
+			assert.equal(toggleAt(block(`  x = 1|`)), block(close ? `  ${open} x = 1| ${close}` : `  ${open} x = 1|`), 'cursor at the end');
+			const twoLines = close ? `${open} a\n  b ${close}` : `${open} a\n${open}   b`;
+			assert.equal(toggle(block('[a\n  b]')), block(twoLines), 'two lines, from the smallest indent');
+		});
+	}
+
+	test('block comments for HTML and CSS', () => {
+		assert.equal(toggle('```html\n  <b>x</b>|\n```'), '```html\n  <!-- <b>x</b> -->\n```');
+		assert.equal(toggle('```css\n[a {}\nb {}]\n```'), '```css\n/* a {}\nb {} */\n```');
+		assert.equal(toggle('```css\n/* a {} */|\n```'), '```css\na {}\n```');
+	});
+
+	test('left to Obsidian: no language, an unknown one, outside blocks, or mixed', () => {
+		assert.equal(toggle('```\nx|\n```'), null);
+		assert.equal(toggle('```brainfuck\nx|\n```'), null);
+		assert.equal(toggle('text|'), null);
+		assert.equal(toggle('```js\n[a\n```\n\n```py\nb]\n```'), null);
+	});
+
+	test('wraps Obsidian\'s command while on, and gives it back', () => {
+		const calls: string[] = [];
+		const command = { editorCallback: () => calls.push('obsidian') };
+		const app = { commands: { commands: { 'editor:toggle-comments': command } } };
+		const obsidian = command.editorCallback;
+		const comments = new CodeComments(app as AnyApp);
+		comments.load();
+		const view = { state: state('```js\na|\n```'), dispatch: () => calls.push('ours') };
+		command.editorCallback({ cm: view } as AnyApp, {} as AnyApp);
+		command.editorCallback({ cm: { ...view, state: state('a|') } } as AnyApp, {} as AnyApp);
+		assert.deepEqual(calls, ['ours', 'obsidian']);
+		comments.unload();
+		assert.equal(command.editorCallback, obsidian, 'Obsidian\'s own is back');
 	});
 });
