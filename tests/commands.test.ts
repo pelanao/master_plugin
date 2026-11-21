@@ -5,7 +5,7 @@ import { Notice, Setting, TFile } from 'obsidian';
 import { bracesEnter, codeBlockTab, inCodeBlock } from '../src/modules/commands/code-block-keys';
 import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/commands/code-comments';
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
-import { deleteSelections, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
+import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
 import { deleteGroup } from '../src/modules/commands/word-delete';
 import { drawDefinitions } from './support/draw-definitions';
 import { fakeApp, fakePlugin } from './support/fakes';
@@ -144,6 +144,11 @@ describe('feature switches', () => {
 		assert.equal(vault.handlers.length, 0);
 		await p.modules.setEnabled(mod, true);
 		assert.equal(vault.handlers.length, 1, 'back on with the module');
+	});
+
+	test('the first saved name of Newline on selected text still loads', () => {
+		assert.equal(load({ enterOnSelection: true }).mod.settings.newlineOnSelection, true);
+		assert.equal('enterOnSelection' in load({ enterOnSelection: true }).mod.settings, false);
 	});
 
 	test('a switch changed while the module is off only saves', async () => {
@@ -430,9 +435,22 @@ describe('enter on selected text', () => {
 		assert.equal(edit('- a [bc]\n\t- child', newItemAtSameLevel), '- a \n- |\n\t- child');
 		assert.equal(edit('\t- a[b]c', newItemAtSameLevel), '\t- a\n\t- |c', 'text after the selection moves along');
 		assert.equal(edit('1. a[b]', newItemAtSameLevel), '1. a\n2. |');
+		assert.equal(edit('1. a[b]\n\t1. sub\n2. c\n3. d\n\ntext', newItemAtSameLevel), '1. a\n2. |\n\t1. sub\n3. c\n4. d\n\ntext', 'later items renumbered, sub-items kept');
+		assert.equal(edit('* a[b]', newItemAtSameLevel), '* a\n* |');
+		assert.equal(edit('2) a[b]', newItemAtSameLevel), '2) a\n3) |');
 		// Given as offsets, since [ ] marks the selection in `edit`.
 		const task = EditorState.create({ doc: '- [x] ab', selection: { anchor: 7, head: 8 } });
 		assert.equal(task.update(newItemAtSameLevel(task) ?? {}).state.doc.toString(), '- [x] a\n- [ ] ');
+	});
+
+	test('in tables, where Enter moves to the next row, nothing is touched', () => {
+		const view = (doc: string, inCell: boolean) => ({
+			dom: { closest: () => (inCell ? {} : null) },
+			state: EditorState.create({ doc, selection: { anchor: 0, head: doc.length } }),
+		});
+		assert.equal(inTable(view('cell text', true)), true, 'Live Preview cell editor');
+		assert.equal(inTable(view('| a | b |', false)), true, 'source mode table row');
+		assert.equal(inTable(view('- item', false)), false);
 	});
 
 	test('not a list item, an emptied item, or across lines: left to the plain way', () => {
