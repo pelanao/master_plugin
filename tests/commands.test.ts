@@ -5,6 +5,7 @@ import { Notice, Setting, TFile } from 'obsidian';
 import { bracesEnter, codeBlockTab, inCodeBlock } from '../src/modules/commands/code-block-keys';
 import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/commands/code-comments';
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
+import { deleteSelections, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
 import { deleteGroup } from '../src/modules/commands/word-delete';
 import { drawDefinitions } from './support/draw-definitions';
 import { fakeApp, fakePlugin } from './support/fakes';
@@ -399,5 +400,44 @@ describe('word delete stops at brackets', () => {
 	test('text selected: left to Obsidian', () => {
 		const s = EditorState.create({ doc: 'abc', selection: { anchor: 0, head: 2 } });
 		assert.equal(deleteGroup(s, -1), null);
+	});
+});
+
+/** `|` marks a cursor; `[` and `]` a selection. Returns the text after `make`, with `|` at the cursor. */
+function edit(text: string, make: (s: EditorState) => TransactionSpec | null): string | null {
+	const cursor = text.indexOf('|');
+	const state =
+		cursor >= 0
+			? EditorState.create({ doc: text.replace('|', ''), selection: { anchor: cursor } })
+			: EditorState.create({
+					doc: text.replace('[', '').replace(']', ''),
+					selection: { anchor: text.indexOf('['), head: text.indexOf(']') - 1 },
+				});
+	const spec = make(state);
+	if (!spec) return null;
+	const next = state.update(spec).state;
+	const head = next.selection.main.head;
+	return next.doc.sliceString(0, head) + '|' + next.doc.sliceString(head);
+}
+
+describe('enter on selected text', () => {
+	test('deletes the selection first, leaving a cursor for Enter', () => {
+		assert.equal(edit('- a [bc]', deleteSelections), '- a |');
+		assert.equal(edit('- a|', deleteSelections), null, 'nothing selected: Enter as usual');
+	});
+
+	test('in a list item: a new item at the same level, even above sub-items', () => {
+		assert.equal(edit('- a [bc]\n\t- child', newItemAtSameLevel), '- a \n- |\n\t- child');
+		assert.equal(edit('\t- a[b]c', newItemAtSameLevel), '\t- a\n\t- |c', 'text after the selection moves along');
+		assert.equal(edit('1. a[b]', newItemAtSameLevel), '1. a\n2. |');
+		// Given as offsets, since [ ] marks the selection in `edit`.
+		const task = EditorState.create({ doc: '- [x] ab', selection: { anchor: 7, head: 8 } });
+		assert.equal(task.update(newItemAtSameLevel(task) ?? {}).state.doc.toString(), '- [x] a\n- [ ] ');
+	});
+
+	test('not a list item, an emptied item, or across lines: left to the plain way', () => {
+		assert.equal(edit('a[b]', newItemAtSameLevel), null);
+		assert.equal(edit('- [ab]', newItemAtSameLevel), null);
+		assert.equal(edit('- a[b\n- c]', newItemAtSameLevel), null);
 	});
 });
