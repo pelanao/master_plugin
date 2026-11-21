@@ -1,4 +1,5 @@
 import { Keymap } from 'obsidian';
+import { addPdfToolbar, ZoomControls } from './looks';
 import { RENDERERS, RendererId, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
 import type { ViewerFiles } from './viewer-files';
 import type { MacromoleculeViewerSettings } from './settings';
@@ -18,13 +19,16 @@ export interface Structure {
 }
 
 /** One structure drawn into `el`, redrawn or restyled in place. */
-export class StructureDrawing {
+export class StructureDrawing implements ZoomControls {
 	private renderer: StructureRenderer | null = null;
+	/** Holds the viewer and, in the PDF look, its toolbar. */
+	private frameEl: HTMLElement | null = null;
 	/** Bumped on each draw and dispose, so a draw that finishes late is dropped. */
 	private draws = 0;
 
 	constructor(
-		private readonly el: HTMLElement,
+		/** Where the next draw goes. */
+		public el: HTMLElement,
 		private readonly files: ViewerFiles,
 		private readonly settings: () => MacromoleculeViewerSettings,
 	) {}
@@ -35,7 +39,12 @@ export class StructureDrawing {
 		const draw = this.draws;
 		const viewer = await this.files.load(RENDERERS[renderer].file);
 		if (draw !== this.draws) return;
-		const viewerEl = this.el.createDiv('master-plugin-molecule-viewer');
+		const { look } = this.settings();
+		// Standard and Note keep the viewer on its own, as before the other looks.
+		const framed = look === 'pdf' || look === 'image';
+		this.frameEl = framed ? this.el.createDiv(`master-plugin-molecule-frame mod-${look}`) : null;
+		if (this.frameEl && look === 'pdf') addPdfToolbar(this.frameEl, this);
+		const viewerEl = (this.frameEl ?? this.el).createDiv('master-plugin-molecule-viewer');
 		// Removed with viewerEl on dispose. Caught on the way down to 3Dmol's
 		// canvas, whose wheel listener zooms and stops the page scrolling.
 		const guardWheel = (evt: WheelEvent) => {
@@ -62,6 +71,14 @@ export class StructureDrawing {
 		if (backgroundOf(now) !== backgroundOf(before)) this.renderer?.setBackground(backgroundOf(now));
 	}
 
+	zoom(factor: number): void {
+		this.renderer?.zoom(factor);
+	}
+
+	resetView(): void {
+		this.renderer?.resetView();
+	}
+
 	resize(): void {
 		this.renderer?.resize();
 	}
@@ -70,6 +87,8 @@ export class StructureDrawing {
 		this.draws++;
 		this.renderer?.dispose();
 		this.renderer = null;
+		this.frameEl?.remove();
+		this.frameEl = null;
 	}
 }
 

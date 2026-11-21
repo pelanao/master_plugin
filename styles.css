@@ -186,6 +186,59 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 }
 
 /*
+ * Prototype looks (Viewer look setting). PDF: framed like Obsidian's
+ * `.pdf-embed`, toolbar on top. Image: rounded like `.image-embed img`, and
+ * the tab keeps page margins like the image view.
+ */
+.master-plugin-molecule-frame.mod-pdf {
+	display: flex;
+	flex-direction: column;
+	border: var(--border-width) solid var(--background-modifier-border);
+	border-radius: var(--radius-s);
+	overflow: hidden;
+}
+
+.master-plugin-molecule-frame.mod-image {
+	border-radius: var(--image-radius);
+	overflow: hidden;
+}
+
+.master-plugin-molecule-view.mod-image {
+	padding: var(--file-margins);
+}
+
+.master-plugin-molecule-view:not(.mod-note) > .master-plugin-molecule-frame {
+	height: 100%;
+	display: flex;
+	flex-direction: column;
+}
+
+.master-plugin-molecule-view:not(.mod-note) > .master-plugin-molecule-frame > .master-plugin-molecule-viewer {
+	flex: 1 1 0;
+	min-height: 0;
+}
+
+/*
+ * Note: Obsidian styles the Live Preview layout; CodeMirror's own rules,
+ * which only reach a real editor, make it fill the tab and scroll.
+ */
+.master-plugin-molecule-view.mod-note .cm-editor {
+	display: flex;
+	flex-direction: column;
+}
+
+.master-plugin-molecule-view.mod-note .cm-scroller {
+	display: flex;
+	align-items: flex-start;
+	height: 100%;
+	overflow: auto;
+}
+
+.master-plugin-molecule-view.mod-note .cm-content {
+	flex-grow: 1;
+}
+
+/*
  * Bullets in tables: a bulleted list drawn in a cell is laid out the same way as a
  * cell being edited (below): no space around it or between items, the
  * bullet in line in a 1em hanging indent. Specific enough to beat

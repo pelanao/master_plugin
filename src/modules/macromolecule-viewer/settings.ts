@@ -1,6 +1,7 @@
 import { Platform, Setting, SettingDefinitionItem, setTooltip, TextComponent } from 'obsidian';
 import { NumberRange, setUpNumberInput } from '../../ui/number-input';
 import { settingRow } from '../../ui/setting-definitions';
+import { LOOK_NAMES, ViewerLook } from './looks';
 import { RENDERERS, RendererId, STYLE_NAMES, StructureStyle } from './renderer';
 
 export type SizeUnit = 'px' | '%';
@@ -57,6 +58,8 @@ export interface MacromoleculeViewerSettings {
 	backgroundColor: string;
 	/** The scroll wheel over a viewer scrolls the page unless Cmd/Ctrl is held. */
 	holdToZoom: boolean;
+	/** Prototype: which of Obsidian's file views the viewers imitate. */
+	look: ViewerLook;
 }
 
 export const DEFAULT_MACROMOLECULE_VIEWER_SETTINGS: MacromoleculeViewerSettings = {
@@ -73,6 +76,7 @@ export const DEFAULT_MACROMOLECULE_VIEWER_SETTINGS: MacromoleculeViewerSettings 
 	background: 'transparent',
 	backgroundColor: '#ffffff',
 	holdToZoom: false,
+	look: 'standard',
 };
 
 /** The height in `keys` in pixels, in a pane whose visible height is `paneHeight`. */
@@ -184,6 +188,20 @@ export function macromoleculeViewerSettingDefinitions(
 						}),
 				);
 			},
+		),
+		settingRow(
+			'Viewer look (prototype)',
+			'Standard: as before. PDF: like a PDF, framed in notes, with a toolbar to zoom and reset the view. Image: like an image, rounded and unframed; embeds take a size in pixels like ![[file.pdb|300]] or ![[file.pdb|300x200]], and the tab keeps page margins. Note: the tab shows the file name, the viewer at the Viewer size height and the backlinks, like a note in Live Preview; viewers in notes look Standard.',
+			(row) =>
+				row.addDropdown((dropdown) =>
+					dropdown
+						.addOptions(LOOK_NAMES)
+						.setValue(settings.look)
+						.onChange(async (value) => {
+							settings.look = value as ViewerLook;
+							await save();
+						}),
+				),
 		),
 		settingRow(
 			`Hold ${Platform.isMacOS ? 'Cmd' : 'Ctrl'} to zoom`,

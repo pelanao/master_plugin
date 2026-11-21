@@ -1,5 +1,6 @@
 import { App, MarkdownRenderChild, TFile } from 'obsidian';
 import { LiveViewer, Structure, StructureDrawing } from './drawing';
+import type { ImageSize } from './looks';
 import { OpenInTabButton } from './open-button';
 import { STYLE_NAMES, StructureFormat, StructureStyle } from './renderer';
 import {
@@ -28,6 +29,8 @@ export interface BlockOptions {
 	style?: StructureStyle;
 	/** A CSS width, like "300px" or "50%", within the Viewer size setting's width ranges. */
 	width?: string;
+	/** An embed's `|300` or `|300x200`, used in the Image look. */
+	imageSize?: ImageSize;
 }
 
 /** A `width:` value within the Viewer size setting's width ranges, or undefined. */
@@ -112,14 +115,14 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 
 	settingsChanged(before: MacromoleculeViewerSettings): void {
 		const now = this.settings();
-		if (sizeChanged(now, before, BLOCK_HEIGHT) || sizeChanged(now, before, BLOCK_WIDTH)) {
+		if (sizeChanged(now, before, BLOCK_HEIGHT) || sizeChanged(now, before, BLOCK_WIDTH) || now.look !== before.look) {
 			this.setWidth();
 			this.setHeight();
 			this.drawing.resize();
 		}
 		this.openButton?.el.toggle(now.openFiles);
 		this.drawing.settingsChanged(before);
-		if (now.renderer !== before.renderer) void this.redraw();
+		if (now.renderer !== before.renderer || now.look !== before.look) void this.redraw();
 		else if (now.style !== before.style && !this.options?.style) this.drawing.setStyle(now.style);
 	}
 
@@ -127,15 +130,23 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 		this.unload();
 	}
 
-	/** The block's own `width:`, else the Viewer size setting's width. */
+	/** An embed's size, in the Image look. */
+	private imageSize(): ImageSize | undefined {
+		return typeof this.parsed === 'string' || this.settings().look !== 'image' ? undefined : this.parsed.imageSize;
+	}
+
+	/** The block's own `width:` (or, in the Image look, the embed's size), else the Viewer size setting's width. */
 	private setWidth(): void {
-		const own = typeof this.parsed === 'string' ? undefined : this.parsed.width;
+		const imageWidth = this.imageSize()?.width;
+		const own = imageWidth ? `${imageWidth}px` : typeof this.parsed === 'string' ? undefined : this.parsed.width;
 		this.containerEl.setCssProps({ '--master-plugin-molecule-width': own ?? cssWidth(this.settings(), BLOCK_WIDTH) });
 	}
 
 	/** In %, waits for the pane: a block is drawn before it's put on the page. */
 	private setHeight(): void {
 		const settings = this.settings();
+		const imageHeight = this.imageSize()?.height;
+		if (imageHeight) return this.containerEl.setCssProps({ '--master-plugin-molecule-height': `${imageHeight}px` });
 		if (settings.heightUnit === '%' && !this.pane) return;
 		const px = viewerHeight(settings, BLOCK_HEIGHT, this.pane?.clientHeight ?? 0);
 		this.containerEl.setCssProps({ '--master-plugin-molecule-height': `${px}px` });

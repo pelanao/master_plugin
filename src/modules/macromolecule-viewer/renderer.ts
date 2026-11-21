@@ -20,6 +20,10 @@ export interface StructureRenderer {
 	setStyle(style: StructureStyle): void;
 	/** A CSS hex colour, or null for transparent (the note shows through). */
 	setBackground(color: string | null): void;
+	/** Zoom in (factor above 1) or out, keeping the rotation. */
+	zoom(factor: number): void;
+	/** Back to the zoom and rotation the structure was loaded with. */
+	resetView(): void;
 	/** Fit the drawing to the container's current size. */
 	resize(): void;
 	/** Free the WebGL context and everything else the viewer holds. */

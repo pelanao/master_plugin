@@ -684,7 +684,7 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 	const pdb = { path: 'proteins/sh2.pdb', name: 'sh2.pdb', basename: 'sh2', extension: 'pdb' };
 	async function open(load: () => Promise<unknown> = async () => ({ createRenderer: () => ({ load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose() {} }) })) {
 		const app = { vault: { cachedRead: async () => 'ATOM' } };
-		const view = new StructureFileView({ app } as never, () => ({ ...DEFAULTS }), new Set(), { load } as never);
+		const view = new StructureFileView({ app } as never, () => ({ ...DEFAULTS }), new Set(), { load } as never, async () => {});
 		view.file = pdb as never;
 		view.load();
 		await view.onOpen();

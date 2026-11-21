@@ -1,7 +1,21 @@
-import { App, FileView, Notice, TFile, WorkspaceLeaf } from 'obsidian';
+import {
+	App,
+	Component,
+	FileView,
+	Menu,
+	Notice,
+	TFile,
+	WorkspaceLeaf,
+} from 'obsidian';
 import { formatOf, STRUCTURE_EXTENSIONS } from './block';
 import { LiveViewer, Structure, StructureDrawing } from './drawing';
-import type { MacromoleculeViewerSettings } from './settings';
+import { addNoteLayout, LOOK_NAMES, ViewerLook } from './looks';
+import {
+	BLOCK_HEIGHT,
+	MacromoleculeViewerSettings,
+	sizeChanged,
+	viewerHeight,
+} from './settings';
 import type { ViewerFiles } from './viewer-files';
 
 export const STRUCTURE_VIEW_TYPE = 'master-plugin-structure';
@@ -9,10 +23,15 @@ export const STRUCTURE_VIEW_TYPE = 'master-plugin-structure';
 /**
  * A structure file in its own tab, like Obsidian's PDF view: the 3D viewer
  * fills the tab, renaming is the tab header's title, and backlinks are the
- * core Backlinks pane's. Follows settings changes while open.
+ * core Backlinks pane's. In the Note look it's laid out like a note
+ * instead. Follows settings changes while open.
  */
 export class StructureFileView extends FileView implements LiveViewer {
 	private readonly drawing: StructureDrawing;
+	/** The Note look's layout, its inline title and the body the drawing goes in; rebuilt on each redraw. */
+	private noteLayout: Component | null = null;
+	private inlineTitleEl: HTMLElement | null = null;
+	private noteBodyEl: HTMLElement | null = null;
 	private structure: Structure | null = null;
 	/** Bumped on each file change, so a file read that finishes late is dropped. */
 	private loads = 0;
@@ -22,6 +41,7 @@ export class StructureFileView extends FileView implements LiveViewer {
 		private readonly settings: () => MacromoleculeViewerSettings,
 		private readonly viewers: Set<LiveViewer>,
 		files: ViewerFiles,
+		private readonly setLook: (look: ViewerLook) => Promise<void>,
 	) {
 		super(leaf);
 		this.contentEl.addClass('master-plugin-molecule-view');
@@ -38,6 +58,23 @@ export class StructureFileView extends FileView implements LiveViewer {
 
 	canAcceptExtension(extension: string): boolean {
 		return STRUCTURE_EXTENSIONS.includes(extension);
+	}
+
+	/** The tab's menu picks the look, like the Viewer look setting. */
+	onPaneMenu(menu: Menu, source: string): void {
+		super.onPaneMenu(menu, source);
+		for (const [look, name] of Object.entries(LOOK_NAMES) as [
+			ViewerLook,
+			string,
+		][]) {
+			menu.addItem((item) =>
+				item
+					.setSection('view')
+					.setTitle(`${name} look`)
+					.setChecked(this.settings().look === look)
+					.onClick(() => void this.setLook(look)),
+			);
+		}
 	}
 
 	async onOpen(): Promise<void> {
@@ -58,7 +95,12 @@ export class StructureFileView extends FileView implements LiveViewer {
 		this.loads++;
 		this.structure = null;
 		this.drawing.dispose();
-		this.contentEl.empty();
+		this.clear();
+	}
+
+	async onRename(file: TFile): Promise<void> {
+		await super.onRename(file);
+		this.inlineTitleEl?.setText(file.basename);
 	}
 
 	/** FileView.onClose unloads the file, which frees the viewer. */
@@ -69,14 +111,17 @@ export class StructureFileView extends FileView implements LiveViewer {
 
 	/** Pane resizes resize the drawing, keeping its zoom and rotation. */
 	onResize(): void {
+		this.setNoteHeight();
 		this.drawing.resize();
 	}
 
 	settingsChanged(before: MacromoleculeViewerSettings): void {
 		const now = this.settings();
 		this.drawing.settingsChanged(before);
-		if (now.renderer !== before.renderer) void this.redraw();
-		else if (now.style !== before.style) this.drawing.setStyle(now.style);
+		if (now.renderer !== before.renderer || now.look !== before.look)
+			return void this.redraw();
+		if (now.style !== before.style) this.drawing.setStyle(now.style);
+		if (sizeChanged(now, before, BLOCK_HEIGHT)) this.onResize();
 	}
 
 	shutDown(): void {
@@ -84,19 +129,55 @@ export class StructureFileView extends FileView implements LiveViewer {
 	}
 
 	private async redraw(): Promise<void> {
-		if (!this.structure) return;
-		const { renderer, style } = this.settings();
-		this.contentEl.empty();
+		if (!this.structure || !this.file) return;
+		const { renderer, style, look } = this.settings();
+		this.drawing.dispose();
+		this.clear();
+		for (const name of ['pdf', 'image', 'note'])
+			this.contentEl.toggleClass(`mod-${name}`, look === name);
+		if (look === 'note') {
+			this.noteLayout = this.addChild(new Component());
+			const { titleEl, bodyEl } = addNoteLayout(
+				this.app,
+				this.noteLayout,
+				this.contentEl,
+				this.file,
+			);
+			this.inlineTitleEl = titleEl;
+			this.noteBodyEl = bodyEl;
+			this.setNoteHeight();
+		}
+		this.drawing.el = this.noteBodyEl ?? this.contentEl;
 		try {
 			await this.drawing.draw(this.structure, renderer, style);
 		} catch (error) {
 			this.drawing.dispose();
-			this.contentEl.empty();
-			this.contentEl.createDiv({
+			this.drawing.el.empty();
+			this.drawing.el.createDiv({
 				cls: 'master-plugin-molecule-error',
 				text: `Couldn't show the structure: ${String(error)}`,
 			});
 		}
+	}
+
+	/** In the Note look, the viewer is as high as the Viewer size setting says, in px or % of the tab. */
+	private setNoteHeight(): void {
+		const px = viewerHeight(
+			this.settings(),
+			BLOCK_HEIGHT,
+			this.contentEl.clientHeight,
+		);
+		this.noteBodyEl?.setCssProps({
+			'--master-plugin-molecule-height': `${px}px`,
+		});
+	}
+
+	private clear(): void {
+		if (this.noteLayout) this.removeChild(this.noteLayout);
+		this.noteLayout = null;
+		this.inlineTitleEl = null;
+		this.noteBodyEl = null;
+		this.contentEl.empty();
 	}
 }
 
@@ -119,14 +200,27 @@ export function registerStructureFileView(
 	settings: () => MacromoleculeViewerSettings,
 	viewers: Set<LiveViewer>,
 	files: ViewerFiles,
+	setLook: (look: ViewerLook) => Promise<void>,
 ): () => void {
-	const found = (app as App & { viewRegistry?: Partial<ViewRegistry> }).viewRegistry;
-	if (!found?.registerView || !found.unregisterView || !found.registerExtensions || !found.unregisterExtensions) {
-		new Notice("Macromolecule viewer: this Obsidian version can't open structure files in a tab.");
+	const found = (app as App & { viewRegistry?: Partial<ViewRegistry> })
+		.viewRegistry;
+	if (
+		!found?.registerView ||
+		!found.unregisterView ||
+		!found.registerExtensions ||
+		!found.unregisterExtensions
+	) {
+		new Notice(
+			"Macromolecule viewer: this Obsidian version can't open structure files in a tab.",
+		);
 		return () => {};
 	}
 	const registry = found as ViewRegistry;
-	registry.registerView(STRUCTURE_VIEW_TYPE, (leaf) => new StructureFileView(leaf, settings, viewers, files));
+	registry.registerView(
+		STRUCTURE_VIEW_TYPE,
+		(leaf) =>
+			new StructureFileView(leaf, settings, viewers, files, setLook),
+	);
 
 	const claimed: string[] = [];
 	const taken: string[] = [];

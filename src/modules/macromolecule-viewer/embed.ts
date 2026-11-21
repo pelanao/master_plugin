@@ -9,10 +9,11 @@ import {
 	MarkdownRenderChild,
 	TFile,
 } from 'obsidian';
-import { formatOf } from './block';
+import { BlockOptions, formatOf } from './block';
+import { parseImageSize } from './looks';
 
-/** An unloaded viewer drawing `file` in `el`; the caller loads and unloads it. */
-export type CreateEmbedViewer = (el: HTMLElement, file: TFile, sourcePath: string) => MarkdownRenderChild;
+/** An unloaded viewer drawing `options.file` in `el`; the caller loads and unloads it. */
+export type CreateEmbedViewer = (el: HTMLElement, options: BlockOptions, sourcePath: string) => MarkdownRenderChild;
 
 /** Obsidian's classes for an embed of a file type it can't show; taken off while a viewer replaces it. */
 const GENERIC_EMBED = ['file-embed', 'mod-generic'];
@@ -22,6 +23,12 @@ export function embeddedStructure(app: App, embedEl: HTMLElement, sourcePath: st
 	const src = embedEl.getAttribute('src');
 	const file = src ? app.metadataCache.getFirstLinkpathDest(getLinkpath(src), sourcePath) : null;
 	return file && formatOf(file) ? file : null;
+}
+
+/** The viewer's options for an embed of `file`: Obsidian keeps the text after `|` in `alt`. */
+function embedOptions(embedEl: HTMLElement, file: TFile): BlockOptions {
+	const imageSize = parseImageSize(embedEl.getAttribute('alt'));
+	return { file: file.path, ...(imageSize && { imageSize }) };
 }
 
 /**
@@ -51,7 +58,7 @@ export function registerEmbeds(
 			const file = embeddedStructure(app, embedEl, ctx.sourcePath);
 			if (!file || embedEl.hasClass('is-loaded')) continue;
 			embedEl.addClass('is-loaded');
-			ctx.addChild(create(viewerHost(embedEl), file, ctx.sourcePath));
+			ctx.addChild(create(viewerHost(embedEl), embedOptions(embedEl, file), ctx.sourcePath));
 		}
 	};
 	MarkdownPreviewRenderer.registerPostProcessor(postProcessor);
@@ -107,7 +114,7 @@ export class LivePreviewEmbeds implements PluginValue {
 			if (!file) continue;
 			embedEl.removeClass(...GENERIC_EMBED);
 			const hostEl = viewerHost(embedEl);
-			const viewer = this.create(hostEl, file, sourcePath);
+			const viewer = this.create(hostEl, embedOptions(embedEl, file), sourcePath);
 			this.viewers.set(embedEl, { hostEl, viewer });
 			viewer.load();
 		}

@@ -10,6 +10,8 @@ export function createRenderer(container: HTMLElement): StructureRenderer {
 	return new ThreeDmolRenderer(container);
 }
 
+const ZOOM_ANIMATION_MS = 150;
+
 const FORMATS: Record<StructureFormat, string> = { pdb: 'pdb', mmcif: 'cif' };
 
 /** Watchers 3Dmol keeps but never stops (checked against 3dmol 2.5.5). */
@@ -20,6 +22,7 @@ interface ViewerWatchers {
 
 class ThreeDmolRenderer implements StructureRenderer {
 	private readonly viewer: GLViewer;
+	private loadedView: number[] = [];
 
 	constructor(private readonly container: HTMLElement) {
 		this.viewer = createViewer(container, { backgroundAlpha: 0 });
@@ -28,6 +31,16 @@ class ThreeDmolRenderer implements StructureRenderer {
 	async load(data: string, format: StructureFormat): Promise<void> {
 		this.viewer.addModel(data, FORMATS[format]);
 		this.viewer.zoomTo();
+		this.loadedView = this.viewer.getView() as number[];
+	}
+
+	zoom(factor: number): void {
+		this.viewer.zoom(factor, ZOOM_ANIMATION_MS);
+	}
+
+	resetView(): void {
+		this.viewer.setView(this.loadedView);
+		this.viewer.render();
 	}
 
 	setStyle(style: StructureStyle): void {
