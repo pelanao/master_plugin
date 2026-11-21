@@ -45,7 +45,7 @@ export class StructureFileView extends FileView implements LiveViewer {
 	) {
 		super(leaf);
 		this.contentEl.addClass('master-plugin-molecule-view');
-		this.drawing = new StructureDrawing(this.contentEl, files, settings);
+		this.drawing = new StructureDrawing(this.contentEl, files, settings, true);
 	}
 
 	getViewType(): string {

@@ -31,6 +31,8 @@ export class StructureDrawing implements ZoomControls {
 		public el: HTMLElement,
 		private readonly files: ViewerFiles,
 		private readonly settings: () => MacromoleculeViewerSettings,
+		/** A structure file's tab, rather than a note. */
+		private readonly inTab = false,
 	) {}
 
 	/** Draw `structure`, replacing what was drawn. Rejects if the backend fails. */
@@ -40,10 +42,11 @@ export class StructureDrawing implements ZoomControls {
 		const viewer = await this.files.load(RENDERERS[renderer].file);
 		if (draw !== this.draws) return;
 		const { look } = this.settings();
-		// Standard and Note keep the viewer on its own, as before the other looks.
-		const framed = look === 'pdf' || look === 'image';
-		this.frameEl = framed ? this.el.createDiv(`master-plugin-molecule-frame mod-${look}`) : null;
-		if (this.frameEl && look === 'pdf') addPdfToolbar(this.frameEl, this);
+		// Standard keeps the viewer on its own, as before the other looks. Note
+		// frames it like a PDF: in notes with the toolbar, in its tab without.
+		const frame = look === 'note' ? 'pdf' : look;
+		this.frameEl = frame === 'standard' ? null : this.el.createDiv(`master-plugin-molecule-frame mod-${frame}`);
+		if (this.frameEl && frame === 'pdf' && !(look === 'note' && this.inTab)) addPdfToolbar(this.frameEl, this);
 		const viewerEl = (this.frameEl ?? this.el).createDiv('master-plugin-molecule-viewer');
 		// Removed with viewerEl on dispose. Caught on the way down to 3Dmol's
 		// canvas, whose wheel listener zooms and stops the page scrolling.

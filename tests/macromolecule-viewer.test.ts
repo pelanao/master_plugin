@@ -640,6 +640,27 @@ describe('the viewer fits the structure once it has its size', () => {
 
 });
 
+describe('viewer looks', () => {
+	const classesOf = (el: FakeElement) => el.children.map((c) => [...c.classes].join(' '));
+	/** The classes of what a drawing in `look` puts in its element and, if framed, in the frame. */
+	async function drawn(look: ViewerLook, inTab: boolean) {
+		const renderer = { load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose() {} };
+		const files = { load: async () => ({ createRenderer: () => renderer }) } as never;
+		const el = new FakeElement();
+		await new StructureDrawing(el as never, files, () => ({ ...DEFAULTS, look }), inTab).draw({ data: 'ATOM', format: 'pdb' }, '3dmol', 'cartoon');
+		return [classesOf(el), classesOf(el.children[0]!)];
+	}
+
+	test('each look frames the viewer as it says, in a note and in a tab', async () => {
+		const viewer = 'master-plugin-molecule-viewer';
+		assert.deepEqual((await drawn('standard', false))[0], [viewer]);
+		assert.deepEqual(await drawn('pdf', true), [['master-plugin-molecule-frame mod-pdf'], ['pdf-toolbar', viewer]]);
+		assert.deepEqual(await drawn('image', false), [['master-plugin-molecule-frame mod-image'], [viewer]]);
+		assert.deepEqual(await drawn('note', false), [['master-plugin-molecule-frame mod-pdf'], ['pdf-toolbar', viewer]], 'in notes, as PDF');
+		assert.deepEqual(await drawn('note', true), [['master-plugin-molecule-frame mod-pdf'], [viewer]], 'in its tab, the frame only');
+	});
+});
+
 describe('Hold Cmd to zoom', () => {
 	/** Whether a wheel event over a drawn viewer reaches 3Dmol, with the switch `on`. */
 	async function reaches3Dmol(on: boolean, keys: { metaKey?: boolean; ctrlKey?: boolean } = {}) {
