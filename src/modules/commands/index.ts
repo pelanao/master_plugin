@@ -8,6 +8,7 @@ import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
 import type { Feature, FeatureContext } from './feature';
 import { EnterOnSelection } from './enter-selection';
 import { TableBullets } from './table-bullets';
+import { SettingsNav } from './settings-nav';
 import { ReopenInPlace } from './tabs';
 import { WordDelete } from './word-delete';
 
@@ -21,6 +22,7 @@ export interface CommandsSettings {
 	newlineOnSelection: boolean;
 	tableBullets: boolean;
 	reopenInPlace: boolean;
+	settingsNav: boolean;
 }
 
 type Key = keyof CommandsSettings;
@@ -80,6 +82,13 @@ const FEATURES: Feature<Key>[] = [
 		desc: 'Undo close tab (Cmd/Ctrl+Shift+T) puts the tab back where it was in its tab group, not at the end.',
 		start: ({ app }) => new ReopenInPlace(app),
 	},
+	{
+		key: 'settingsNav',
+		name: 'Settings navigation',
+		desc: 'Back and forward arrows in the settings window\'s title bar, going through the settings pages you\'ve opened, like a tab\'s arrows; the Go back and Go forward in settings hotkeys (Option+← and Option+→ unless changed) do the same. The arrows show only when settings open in a window of their own, which has a title bar.',
+		start: ({ app, commandId }) =>
+			new SettingsNav(app, { back: commandId('settings-back'), forward: commandId('settings-forward') }),
+	},
 ];
 
 /** Small editing and tab fixes, each with its own switch. */
@@ -98,6 +107,7 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		newlineOnSelection: false,
 		tableBullets: false,
 		reopenInPlace: false,
+		settingsNav: false,
 	};
 
 	/** Newline on selected text was saved as `enterOnSelection` at first. */
@@ -124,7 +134,25 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 				name: 'Add created and modified dates to current note',
 				checkCallback: (checking) => fillActiveNote(this.app, checking),
 			},
+			{
+				id: 'settings-back',
+				name: 'Go back in settings',
+				hotkeys: [{ modifiers: ['Alt'], key: 'ArrowLeft' }],
+				checkCallback: (checking) => this.settingsNav()?.go(-1, checking) ?? false,
+			},
+			{
+				id: 'settings-forward',
+				name: 'Go forward in settings',
+				hotkeys: [{ modifiers: ['Alt'], key: 'ArrowRight' }],
+				checkCallback: (checking) => this.settingsNav()?.go(1, checking) ?? false,
+			},
 		];
+	}
+
+	/** Settings navigation, while it's on. */
+	private settingsNav(): SettingsNav | undefined {
+		const running = this.running.get('settingsNav');
+		return running instanceof SettingsNav ? running : undefined;
 	}
 
 	settingDefinitions(): SettingDefinitionItem[] {
@@ -153,6 +181,7 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 				const added = addEditorExtension(this.plugin, extension);
 				return () => added.remove();
 			},
+			commandId: (id) => `${this.plugin.manifest.id}:${this.id}-${id}`,
 		};
 		this.running.set(feature.key, this.addChild(feature.start(context)));
 	}
