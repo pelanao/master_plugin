@@ -7,7 +7,8 @@ import type { AddExtension } from './feature';
  * Opt+Delete (Ctrl+Backspace elsewhere) deletes by word exactly as
  * Obsidian does (CodeMirror's deleteGroupBackward/Forward, copied below),
  * except that brackets are a group of their own instead of joining other
- * punctuation: in `hello]).` it deletes `.`, then `])`, then `hello`.
+ * punctuation: in `hello]).` it deletes `.`, then `])`, then `hello`. A
+ * space next to brackets goes alone: in `[[a]] ` only the space goes.
  * The same goes forward (Opt+Fn+Delete, Ctrl+Delete).
  */
 
@@ -33,7 +34,8 @@ export function groupEnd(state: EditorState, pos: number, dir: -1 | 1): number {
 		const char = line.text.slice(Math.min(pos, next) - line.from, Math.max(pos, next) - line.from);
 		const nextGroup = groupOf(categorize, char);
 		if (group !== null && nextGroup !== group) return pos;
-		// A single space at the cursor goes with the group after it.
+		// A single space at the cursor goes with the group after it, except brackets: it goes alone.
+		if (group === null && pos !== start && nextGroup === 'bracket') return pos;
 		if (char !== ' ' || pos !== start) group = nextGroup;
 		pos = next;
 	}
