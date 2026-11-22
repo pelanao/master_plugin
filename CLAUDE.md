@@ -51,7 +51,8 @@ install with `--ignore-scripts`, commit `package-lock.json`.
   vault, new features are off by default, and older saved settings load.
   An unfinished feature must not block a merge: keep it switched off, or
   leave it uncommitted until it's ready.
-- Release = bump `manifest.json`/`versions.json`, tag `main` (`x.y.z`, no
+- Release = bump `manifest.json`/`versions.json` and the README's
+  **Version on `main`** line, tag `main` (`x.y.z`, no
   `v`). Only tagged `main` goes to the notes vault, as exported by
   `npm run export` (`export/<version>/`). Its `data.json` holds only the
   dev vault's on/off switches, and only for modules that version has;
