@@ -1,40 +1,42 @@
-import { CharCategory, EditorSelection, EditorState, Prec, TransactionSpec } from '@codemirror/state';
+import { CharCategory, EditorSelection, EditorState, findClusterBreak, Prec, TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { Component } from 'obsidian';
 import type { AddExtension } from './feature';
 
 /*
- * Opt+Delete (Ctrl+Backspace elsewhere) deletes by word, as Obsidian does,
- * but a run of brackets counts as its own group, apart from other
- * punctuation: in `hello]). ` it deletes `. `, then `])`, then `hello`.
- * Spaces go with the group next to them, except brackets: in `[[a]] `
- * only the space goes. The same goes forward (Opt+Fn+Delete, Ctrl+Delete).
+ * Opt+Delete (Ctrl+Backspace elsewhere) deletes by word exactly as
+ * Obsidian does (CodeMirror's deleteGroupBackward/Forward, copied below),
+ * except that brackets are a group of their own instead of joining other
+ * punctuation: in `hello]).` it deletes `.`, then `])`, then `hello`.
+ * The same goes forward (Opt+Fn+Delete, Ctrl+Delete).
  */
 
 const BRACKETS = '()[]{}<>';
 
-type Group = 'word' | 'bracket' | 'other';
-
-function groupOf(state: EditorState, pos: number, char: string): Group | null {
-	const category = state.charCategorizer(pos)(char);
-	if (category === CharCategory.Space) return null;
-	if (category === CharCategory.Word) return 'word';
-	return BRACKETS.includes(char) ? 'bracket' : 'other';
+/** CodeMirror's word, space or other, with brackets apart from other. */
+function groupOf(categorize: (char: string) => CharCategory, char: string): CharCategory | 'bracket' {
+	return BRACKETS.includes(char) ? 'bracket' : categorize(char);
 }
 
 /** Where deleting one group from `pos` stops, going back (`dir` -1) or forward (1). */
 export function groupEnd(state: EditorState, pos: number, dir: -1 | 1): number {
+	const forward = dir > 0;
+	const start = pos;
 	const line = state.doc.lineAt(pos);
-	const edge = dir < 0 ? line.from : line.to;
-	if (pos === edge) return pos + dir; // At the line's edge: the line break.
-	const charAt = (p: number) => line.text.charAt(dir < 0 ? p - line.from - 1 : p - line.from);
-	let end = pos;
-	while (end !== edge && /\s/.test(charAt(end))) end += dir;
-	if (end === edge) return end;
-	const group = groupOf(state, end, charAt(end));
-	if (end !== pos && group === 'bracket') return end;
-	while (end !== edge && groupOf(state, end, charAt(end)) === group) end += dir;
-	return end;
+	const categorize = state.charCategorizer(pos);
+	for (let group: CharCategory | 'bracket' | null = null; ; ) {
+		if (pos === (forward ? line.to : line.from)) {
+			if (pos === start && line.number !== (forward ? state.doc.lines : 1)) pos += dir;
+			return pos;
+		}
+		const next = findClusterBreak(line.text, pos - line.from, forward) + line.from;
+		const char = line.text.slice(Math.min(pos, next) - line.from, Math.max(pos, next) - line.from);
+		const nextGroup = groupOf(categorize, char);
+		if (group !== null && nextGroup !== group) return pos;
+		// A single space at the cursor goes with the group after it.
+		if (char !== ' ' || pos !== start) group = nextGroup;
+		pos = next;
+	}
 }
 
 /** Delete one group at each cursor. Null with text selected, to leave it to Obsidian. */
@@ -42,7 +44,7 @@ export function deleteGroup(state: EditorState, dir: -1 | 1): TransactionSpec | 
 	if (state.selection.ranges.some((range) => !range.empty)) return null;
 	return {
 		...state.changeByRange((range) => {
-			const end = Math.min(Math.max(groupEnd(state, range.head, dir), 0), state.doc.length);
+			const end = groupEnd(state, range.head, dir);
 			const [from, to] = dir < 0 ? [end, range.head] : [range.head, end];
 			return { changes: { from, to }, range: EditorSelection.cursor(from) };
 		}),

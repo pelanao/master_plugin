@@ -385,18 +385,16 @@ describe('word delete stops at brackets', () => {
 		assert.equal(press('[[many]]|', -1), '[[many|');
 		assert.equal(press('[[many|', -1), '[[|');
 		assert.equal(press('[[|', -1), '|');
+		assert.equal(press('[[many]] |', -1), '[[many|', 'one space at the cursor goes with them, as in Obsidian');
 	});
 
-	test('spaces next to brackets go alone', () => {
-		assert.equal(press('[[many]] |', -1), '[[many]]|');
-		assert.equal(press('[[many]]|', -1), '[[many|');
-		assert.equal(press('a| ((b', 1), 'a|((b');
-	});
-
-	test('other punctuation still goes together, spaces go with the next group', () => {
+	test('without brackets, the same as Obsidian', () => {
+		assert.equal(press('foo.bar|', -1), 'foo.|');
+		assert.equal(press('foo.|', -1), 'foo|');
 		assert.equal(press('a... |', -1), 'a|');
-		assert.equal(press('f(x, |', -1), 'f(x|');
-		assert.equal(press('a   b|', -1, 2), '|');
+		assert.equal(press('f, |', -1), 'f|');
+		assert.equal(press('a   b|', -1, 2), 'a|', 'more than one space is a group');
+		assert.equal(press('|. x', 1), '| x');
 	});
 
 	test('line starts and ends: the line break', () => {
