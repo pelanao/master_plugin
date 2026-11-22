@@ -64,7 +64,7 @@ export interface FakeApp {
 export function fakeApp(withInternals = true): FakeApp {
 	const commands = new Map<string, { id: string; name: string }>();
 	const ribbonActions = new Set<string>();
-	const app: Record<string, unknown> = { workspace: { on: () => ({}) } };
+	const app: Record<string, unknown> = { workspace: { on: () => ({}), updateOptions() {} } };
 	if (withInternals) {
 		app.commands = {
 			addCommand: (c: { id: string; name: string }) => commands.set(c.id, c),
@@ -114,6 +114,11 @@ export function fakePlugin(saved: SavedSettings, fake = fakeApp()): any {
 			if (!children.has(c)) throw new Error('removed a non-child');
 			children.delete(c);
 			c.unload();
+		},
+		/** Like Obsidian: what the plugin registered, reread on Workspace.updateOptions. */
+		editorExtensions: [] as unknown[],
+		registerEditorExtension(extension: unknown) {
+			plugin.editorExtensions.push(extension);
 		},
 		// Like Obsidian: builds the sidebar item when the tab is added.
 		addSettingTab(tab: { navEl?: FakeNavEl }) {
