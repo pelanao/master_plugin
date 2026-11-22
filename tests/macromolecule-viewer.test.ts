@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 import { FakeElement, FakeInput, MarkdownPreviewRenderer, Notice, Setting } from 'obsidian';
-import { parseBlock } from '../src/modules/macromolecule-viewer/block';
 import { RENDERERS } from '../src/modules/macromolecule-viewer/renderer';
 import { ViewerFiles } from '../src/modules/macromolecule-viewer/viewer-files';
 import { StructureFileView } from '../src/modules/macromolecule-viewer/file-view';
@@ -17,62 +16,37 @@ import { fakeApp, fakePlugin } from './support/fakes';
 
 const ID = 'macromolecule-viewer';
 
-describe('molecule code block', () => {
-	test('reads the file link and style', () => {
-		assert.deepEqual(parseBlock('file: [[1crn.pdb]]\nstyle: stick\n'), {
-			file: '1crn.pdb',
-			style: 'stick',
-		});
-		assert.deepEqual(parseBlock('file: proteins/4hhb.cif'), { file: 'proteins/4hhb.cif' });
-		assert.deepEqual(parseBlock('  file:  ![[a.pdb|alias]]  '), { file: 'a.pdb' }, 'embeds and aliases');
-	});
-
-	test('says what is wrong instead of ignoring it', () => {
-		assert.match(parseBlock('') as string, /file:/);
-		assert.match(parseBlock('file: a.pdb\nstyle: ribbon') as string, /Unknown style "ribbon"/);
-		assert.match(parseBlock('file: a.pdb\ncolour: red') as string, /Can't read "colour: red"/);
-		assert.match(parseBlock('[[a.pdb]]') as string, /Can't read/);
-	});
-
-	test('a width line takes px or % within the Viewer width ranges', () => {
-		assert.deepEqual(parseBlock('file: a.pdb\nwidth: 50%'), { file: 'a.pdb', width: '50%' });
-		assert.deepEqual(parseBlock('file: a.pdb\nwidth: 300 px'), { file: 'a.pdb', width: '300px' });
-		for (const width of ['5%', '120%', '20px', '3000px', 'wide', '50']) {
-			assert.match(parseBlock(`file: a.pdb\nwidth: ${width}`) as string, /Write 50-2000px or 10-100%/, width);
-		}
-	});
-});
-
-const registered = () => Object.hasOwn(MarkdownPreviewRenderer.codeBlockPostProcessors, 'molecule');
-
 describe('module', () => {
 	function plugin(enabled: boolean) {
 		const fake = fakeApp();
 		const workspace = fake.app.workspace as Record<string, unknown>;
 		workspace.trigger = () => {};
-		return fakePlugin(
-			{ enabled: true, modules: enabled ? { [ID]: { enabled: true, settings: {} } } : {} },
-			fake,
-		);
+		const settings = { embeds: true };
+		return fakePlugin({ enabled: true, modules: enabled ? { [ID]: { enabled: true, settings } } : {} }, fake);
 	}
 
 	test('is off by default', () => {
+		const before = MarkdownPreviewRenderer.postProcessors.size;
 		const p = plugin(false);
 		const mod = p.modules.all.find((m: { id: string }) => m.id === ID);
 		assert.equal(p.modules.isRunning(mod), false);
-		assert.equal(registered(), false);
+		assert.equal(MarkdownPreviewRenderer.postProcessors.size, before);
 	});
 
-	test('adds the code block while on, and can be switched off and on again', async () => {
+	test('has no molecule code block', () => {
+		plugin(true);
+		assert.equal(Object.hasOwn(MarkdownPreviewRenderer.codeBlockPostProcessors, 'molecule'), false);
+	});
+
+	test('can be switched off and on again', async () => {
+		const before = MarkdownPreviewRenderer.postProcessors.size;
 		const p = plugin(true);
 		const mod = p.modules.all.find((m: { id: string }) => m.id === ID);
-		assert.ok(registered());
-		assert.equal(MarkdownPreviewRenderer.postProcessors.size, 1);
+		assert.equal(MarkdownPreviewRenderer.postProcessors.size, before + 1, 'the embeds one');
 		await p.modules.setEnabled(mod, false);
-		assert.equal(registered(), false);
-		assert.equal(MarkdownPreviewRenderer.postProcessors.size, 0);
+		assert.equal(MarkdownPreviewRenderer.postProcessors.size, before);
 		await p.modules.setEnabled(mod, true);
-		assert.ok(registered(), 'no "already registered" error');
+		assert.equal(MarkdownPreviewRenderer.postProcessors.size, before + 1);
 		await p.modules.setEnabled(mod, false);
 	});
 });
@@ -294,28 +268,27 @@ describe('settings changes reach viewers already on screen', () => {
 		mod.viewerFiles = {
 			load: async (file: string) => fakeViewer(file === 'viewer-3dmol.js' ? '3dmol' : 'other'),
 		};
-		const handler = MarkdownPreviewRenderer.codeBlockPostProcessors.molecule;
-		const block = async (source: string) => {
+		const block = async (file: string) => {
 			const el = fakeEl();
-			handler?.(source, el, { sourcePath: 'note.md', addChild: (c: { load(): void }) => c.load() });
+			mod.newViewer(el, { file }, 'note.md').load();
 			await settle();
 			return el;
 		};
-		const plain = await block('file: a.pdb');
-		const sticks = await block('file: b.pdb\nstyle: stick');
+		const plain = await block('a.pdb');
+		const second = await block('b.pdb');
 		Setting.drawn = [];
 		drawDefinitions(mod.settingDefinitions());
 		const row = (name: string) => Setting.drawn.find((s) => s.name === name);
 		const off = () => p.modules.setEnabled(mod, false);
-		return { mod, plain, sticks, row, off, block };
+		return { mod, plain, second, row, off };
 	}
 
 	test('the height changes in place, without drawing again', async () => {
-		const { plain, sticks, row, off } = await setUp();
+		const { plain, second, row, off } = await setUp();
 		const input = row('Viewer size')?.texts[1]?.inputEl as unknown as { force(value: string): void };
 		input.force('650'); // within Range: 50-1000
 		await settle();
-		for (const el of [plain, sticks]) assert.equal(el.css['--master-plugin-molecule-height'], '650px');
+		for (const el of [plain, second]) assert.equal(el.css['--master-plugin-molecule-height'], '650px');
 		assert.equal(drawn.length, 2, 'no new viewers');
 		assert.deepEqual(drawn.map((d) => d.resizes), [1, 1]);
 		await off();
@@ -377,21 +350,20 @@ describe('settings changes reach viewers already on screen', () => {
 		await off();
 	});
 
-	test("the Viewer size width reaches blocks without their own width line", async () => {
-		const { mod, plain, row, off, block } = await setUp();
-		const narrow = await block('file: c.pdb\nwidth: 300px');
+	test('the Viewer size width reaches every viewer', async () => {
+		const { mod, plain, second, row, off } = await setUp();
 		const widthOf = (el: FakeEl) => el.css['--master-plugin-molecule-width'];
-		assert.deepEqual([widthOf(plain), widthOf(narrow)], ['700px', '300px']);
+		assert.deepEqual([widthOf(plain), widthOf(second)], ['700px', '700px']);
 		const width = row('Viewer size');
 		firstBox(width).force('800');
 		await settle();
 		assert.equal(mod.settings.width, 800);
-		assert.deepEqual([widthOf(plain), widthOf(narrow)], ['800px', '300px']);
+		assert.deepEqual([widthOf(plain), widthOf(second)], ['800px', '800px']);
 		await width?.dropdowns[0]?.changed?.('%');
 		assert.deepEqual(width?.descLines, ['Width range: 10-100', 'Height range: 10-100']);
 		assert.deepEqual([firstBox(width).value, box(width).value], ['100', '50'], "each size's % value");
 		await settle();
-		assert.deepEqual([widthOf(plain), widthOf(narrow)], ['100%', '300px'], "the block's own width line keeps its unit");
+		assert.deepEqual([widthOf(plain), widthOf(second)], ['100%', '100%']);
 		await off();
 	});
 
@@ -420,10 +392,10 @@ describe('settings changes reach viewers already on screen', () => {
 		await off();
 	});
 
-	test('the default style reaches only blocks without their own style', async () => {
+	test('the default style reaches every viewer', async () => {
 		const { row, off } = await setUp();
 		await row('Default style')?.dropdowns[0]?.changed?.('sphere');
-		assert.deepEqual(drawn.map((d) => d.styles), [['cartoon', 'sphere'], ['stick']]);
+		assert.deepEqual(drawn.map((d) => d.styles), [['cartoon', 'sphere'], ['cartoon', 'sphere']]);
 		await off();
 	});
 
@@ -437,7 +409,7 @@ describe('settings changes reach viewers already on screen', () => {
 			['other', false],
 			['other', false],
 		]);
-		assert.deepEqual(drawn.slice(2).map((d) => d.styles), [['cartoon'], ['stick']]);
+		assert.deepEqual(drawn.slice(2).map((d) => d.styles), [['cartoon'], ['cartoon']]);
 		assert.equal(plain.children.length, 1, 'the old viewer is gone');
 		await off();
 		assert.ok(drawn.every((d) => d.disposed), 'turning the module off frees every viewer');
@@ -555,7 +527,6 @@ describe('structure tab', () => {
 		assert.deepEqual(errors, []);
 		assert.equal(closes, 1, 'the tab closed once');
 		assert.equal(p.tabs.length, 0);
-		assert.equal(registered(), false);
 	});
 });
 

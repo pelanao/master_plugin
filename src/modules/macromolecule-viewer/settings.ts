@@ -38,7 +38,7 @@ export const BLOCK_WIDTH: SizeKeys = {
 export interface MacromoleculeViewerSettings {
 	/** Library that draws the structures. */
 	renderer: RendererId;
-	/** Style for blocks without a `style:` line. */
+	/** How structures are drawn. */
 	style: StructureStyle;
 	/** Unit of a viewer's width and height in a note. */
 	heightUnit: SizeUnit;
@@ -125,7 +125,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Default style',
-			'How structures are drawn when a block has no "style:" line. Cartoon draws chains as cartoon and everything else, like ligands and small molecules, as sticks, without water.',
+			'How structures are drawn. Cartoon draws chains as cartoon and everything else, like ligands and small molecules, as sticks, without water.',
 			(row) =>
 				row.addDropdown((dropdown) =>
 					dropdown
@@ -161,7 +161,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Viewer size',
-			'Width and height of each viewer in a note, in pixels or in % (of the note\'s text width / the pane\'s visible height). A block\'s "width:" line sets its own width.',
+			'Width and height of each viewer in a note, in pixels or in % (of the note\'s text width / the pane\'s visible height).',
 			(row) => addSizeControls(row, [BLOCK_WIDTH, BLOCK_HEIGHT], settings, save),
 		),
 		settingRow(

@@ -18,33 +18,15 @@ function fakeApp() {
 const classesOf = (el: FakeElement | undefined) => [...(el?.classes ?? [])].join(' ');
 
 describe('the open-in-tab button', () => {
-	test("in a Live Preview block, left of Obsidian's edit button, and removed with the viewer", () => {
+	test('in a bar of its own that survives a redraw', () => {
 		const { app, opened } = fakeApp();
-		const widget = new FakeElement('cm-embed-block');
-		const viewerEl = widget.createDiv('master-plugin-molecule');
-		const bar = widget.createDiv('embed-actions');
-		bar.createDiv('embed-action edit-block-button');
+		const viewerEl = new FakeElement('master-plugin-molecule');
 		const button = new OpenInTabButton(app as never, viewerEl as never, file as never, 'notes/a.md');
-		assert.deepEqual(bar.children.map(classesOf), [
-			'embed-action',
-			'embed-action master-plugin-molecule-open',
-			'embed-action edit-block-button',
-		]);
-		assert.equal((button.el as unknown as { tooltip: string }).tooltip, 'Open in new tab');
-		assert.equal(viewerEl.children.length, 0, 'no bar of its own');
+		assert.deepEqual(viewerEl.children.map(classesOf), ['embed-actions']);
 		let bubbled = true;
 		(button.el as unknown as FakeElement).click({ stopPropagation: () => (bubbled = false) });
 		assert.deepEqual(opened, [['proteins/sh2.pdb', 'tab']]);
 		assert.equal(bubbled, false);
-		button.remove();
-		assert.deepEqual(bar.children.map(classesOf), ['embed-action edit-block-button'], "Obsidian's button stays");
-	});
-
-	test('elsewhere, in a bar of its own that survives a redraw', () => {
-		const { app } = fakeApp();
-		const viewerEl = new FakeElement('master-plugin-molecule');
-		const button = new OpenInTabButton(app as never, viewerEl as never, file as never, 'notes/a.md');
-		assert.deepEqual(viewerEl.children.map(classesOf), ['embed-actions']);
 		const tooltips = viewerEl.children[0].children.map((el) => (el as unknown as { tooltip: string }).tooltip);
 		assert.deepEqual(tooltips, ['More options', 'Open in new tab'], 'no edit button outside Live Preview');
 		viewerEl.empty();
@@ -68,7 +50,7 @@ describe('the open-in-tab button', () => {
 		assert.notEqual(menus[0].menu.shownAt, null);
 	});
 
-	test('an embed in Live Preview also gets Edit this block, between the two', () => {
+	test('in Live Preview also Edit this block, between the two', () => {
 		const { app } = fakeApp();
 		const embedEl = new FakeElement('cm-content').createDiv('internal-embed');
 		const viewerEl = embedEl.createDiv('master-plugin-molecule');

@@ -1,13 +1,7 @@
 import type { SettingDefinitionItem } from 'obsidian';
 import { FeatureModule } from '../feature-module';
 import { addEditorExtension } from '../plugin-parts';
-import {
-	BlockOptions,
-	CODE_BLOCK_LANGUAGE,
-	parseBlock,
-	StructureBlock,
-} from './block';
-import { registerCodeBlock } from './code-block';
+import { BlockOptions, StructureBlock } from './block';
 import type { LiveViewer } from './drawing';
 import { registerEmbeds } from './embed';
 import { registerStructureFileView } from './file-view';
@@ -20,15 +14,9 @@ import {
 import { ViewerFiles } from './viewer-files';
 
 /**
- * Draws 3D protein structures from PDB and mmCIF files in the vault,
- * in a code block:
- *
- *     ```molecule
- *     file: [[1crn.pdb]]
- *     style: cartoon
- *     ```
- *
- * and, with their switches on, in `![[1crn.pdb]]` embeds and in a tab.
+ * Draws 3D protein structures from PDB and mmCIF files in the vault, with
+ * their switches on, in `![[1crn.pdb]]` embeds and in a tab. Embeds, not
+ * code blocks, so Obsidian updates the link when the file is renamed.
  *
  * Reads only the linked file; makes no network requests.
  */
@@ -37,10 +25,10 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 	readonly name = 'Macromolecule viewer';
 	readonly icon = 'dna';
 	readonly description =
-		'Show 3D structures of proteins from PDB and mmCIF files in the vault, in a "molecule" code block.';
+		'Show 3D structures of proteins from PDB and mmCIF files in the vault, in embeds and in a tab.';
 	readonly defaultSettings = DEFAULT_MACROMOLECULE_VIEWER_SETTINGS;
 
-	/** Viewers on screen (code blocks and tabs): updated on settings changes, closed when the module turns off. */
+	/** Viewers on screen (embeds and tabs): updated on settings changes, closed when the module turns off. */
 	private readonly viewers = new Set<LiveViewer>();
 	readonly viewerFiles = new ViewerFiles(
 		(path) => this.app.vault.adapter.readBinary(path),
@@ -72,17 +60,6 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 	);
 
 	onload(): void {
-		this.register(
-			registerCodeBlock(
-				this.app,
-				CODE_BLOCK_LANGUAGE,
-				(source, el, ctx) => {
-					ctx.addChild(
-						this.newViewer(el, parseBlock(source), ctx.sourcePath),
-					);
-				},
-			),
-		);
 		this.shown = { ...this.settings };
 		this.running = true;
 		this.syncSwitches();
@@ -139,7 +116,7 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 	/** A viewer kept up to date with the settings until it unloads; not loaded yet. */
 	private newViewer(
 		el: HTMLElement,
-		options: BlockOptions | string,
+		options: BlockOptions,
 		sourcePath: string,
 	): StructureBlock {
 		const viewer = new StructureBlock(
