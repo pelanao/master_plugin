@@ -327,10 +327,13 @@ export class FakeElement {
 		if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this);
 		this.parent = null;
 	}
-	prepend(el: FakeElement): void {
-		el.remove();
-		el.parent = this;
-		this.children.unshift(el);
+	prepend(...els: FakeElement[]): void {
+		for (const el of els) el.remove();
+		for (const el of els) el.parent = this;
+		this.children.unshift(...els);
+	}
+	getBoundingClientRect(): { x: number; y: number; bottom: number; width: number } {
+		return { x: 0, y: 0, bottom: 0, width: 0 };
 	}
 	/** The nearest of itself and its ancestors with one of the classes in `selector` (".a, .b"). */
 	closest(selector: string): FakeElement | null {
@@ -452,6 +455,19 @@ export class TFile extends TAbstractFile {
 	}
 }
 export class PluginSettingTab {}
+/** Records where it was shown. */
+export class Menu {
+	parentEl: unknown = null;
+	shownAt: unknown = null;
+	setParentElement(el: unknown): this {
+		this.parentEl = el;
+		return this;
+	}
+	showAtPosition(position: unknown): this {
+		this.shownAt = position;
+		return this;
+	}
+}
 export function setIcon(): void {}
 export function setTooltip(el: { tooltip?: string }, text: string): void {
 	el.tooltip = text;

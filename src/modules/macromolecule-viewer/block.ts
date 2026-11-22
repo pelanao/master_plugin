@@ -188,7 +188,7 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 		const data = await this.app.vault.cachedRead(file);
 		if (this.gone) return;
 		// Now, not at load: in Live Preview, Obsidian adds its edit button after the block is drawn.
-		this.openButton = new OpenInTabButton(this.app, this.containerEl, file);
+		this.openButton = new OpenInTabButton(this.app, this.containerEl, file, this.sourcePath);
 		this.openButton.el.toggle(this.settings().openFiles);
 		this.findPane();
 		this.setHeight();
