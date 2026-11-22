@@ -78,7 +78,12 @@ export class FakeInput {
 	readonly classes = new Set<string>();
 	readonly attributes: Record<string, string> = {};
 	readonly validity = { badInput: false };
+	visible = true;
 	private readonly listeners: Record<string, ((evt: unknown) => void)[]> = {};
+
+	toggleVisibility(visible: boolean): void {
+		this.visible = visible;
+	}
 
 	addEventListener(type: string, listener: (evt: unknown) => void): void {
 		(this.listeners[type] ??= []).push(listener);

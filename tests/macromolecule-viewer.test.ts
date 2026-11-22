@@ -229,6 +229,7 @@ describe('settings changes reach viewers already on screen', () => {
 		backend: string;
 		styles: string[];
 		backgrounds: (string | null)[];
+		opacities?: number[];
 		resizes: number;
 		disposed: boolean;
 	}
@@ -240,7 +241,10 @@ describe('settings changes reach viewers already on screen', () => {
 			return {
 				load: async () => {},
 				setStyle: (style: string) => d.styles.push(style),
-				setBackground: (color: string | null) => d.backgrounds.push(color),
+				setBackground: (color: string | null, opacity: number) => {
+					d.backgrounds.push(color);
+					d.opacities?.push(opacity);
+				},
 				resize: () => d.resizes++,
 				dispose: () => {
 					d.disposed = true;
@@ -374,21 +378,48 @@ describe('settings changes reach viewers already on screen', () => {
 		await off();
 	});
 
-	test('the background is transparent by default and changes in place, picker shown only for Color', async () => {
+	test('the Background switch is off (transparent) by default and changes in place, picker shown only while on', async () => {
 		const { mod, row, off } = await setUp();
 		assert.deepEqual(drawn.map((d) => d.backgrounds), [[null], [null]]);
-		const background = row('Viewer background');
+		const background = row('Background');
 		const picker = background?.colorPickers[0];
-		assert.equal(picker?.visible, false, 'hidden while Transparent');
-		await background?.dropdowns[0]?.changed?.('color');
+		assert.equal(background?.toggles[0]?.value, false);
+		assert.equal(picker?.visible, false, 'hidden while off');
+		await background?.toggles[0]?.changed?.(true);
 		assert.equal(picker?.visible, true);
 		await picker?.changed?.('#203040');
 		assert.deepEqual([mod.settings.background, mod.settings.backgroundColor], ['color', '#203040']);
 		assert.deepEqual(drawn.map((d) => d.backgrounds), [[null, '#ffffff', '#203040'], [null, '#ffffff', '#203040']]);
-		await background?.dropdowns[0]?.changed?.('transparent');
+		await background?.toggles[0]?.changed?.(false);
+		assert.equal(mod.settings.background, 'transparent');
 		assert.equal(picker?.visible, false);
 		assert.equal(drawn.length, 2, 'no redraw');
 		assert.deepEqual(drawn.map((d) => d.resizes), [0, 0]);
+		await off();
+	});
+
+	test('the opacity box sets the colour opacity in place, shown only while on', async () => {
+		const { mod, row, off } = await setUp();
+		const background = row('Background');
+		const opacity = box(background);
+		assert.equal(opacity.visible, false);
+		assert.deepEqual(background?.descLines, ['Range: 0-100']);
+		await background?.toggles[0]?.changed?.(true);
+		assert.equal(opacity.visible, true);
+		const opacities: number[] = [];
+		for (const d of drawn) d.opacities = opacities;
+		opacity.force('40');
+		await settle();
+		assert.equal(mod.settings.backgroundOpacity, 40);
+		assert.deepEqual(opacities, [0.4, 0.4]);
+		assert.equal(drawn.length, 2, 'no redraw');
+		await off();
+	});
+
+	test('a saved colour background shows the switch on', async () => {
+		const { row, off } = await setUp({ background: 'color' });
+		assert.equal(row('Background')?.toggles[0]?.value, true);
+		assert.equal(row('Background')?.colorPickers[0]?.visible, true);
 		await off();
 	});
 
