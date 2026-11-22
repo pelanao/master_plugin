@@ -61,7 +61,7 @@ export class StructureDrawing implements ZoomControls {
 		if (draw !== this.draws) return;
 		await created.load(structure.data, structure.format);
 		created.setStyle(style);
-		created.setBackground(backgroundOf(this.settings()));
+		created.setBackground(...backgroundOf(this.settings()));
 	}
 
 	setStyle(style: StructureStyle): void {
@@ -71,7 +71,7 @@ export class StructureDrawing implements ZoomControls {
 	/** Settings every viewer shares, applied in place. */
 	settingsChanged(before: MacromoleculeViewerSettings): void {
 		const now = this.settings();
-		if (backgroundOf(now) !== backgroundOf(before)) this.renderer?.setBackground(backgroundOf(now));
+		if (String(backgroundOf(now)) !== String(backgroundOf(before))) this.renderer?.setBackground(...backgroundOf(now));
 	}
 
 	zoom(factor: number): void {
@@ -95,8 +95,9 @@ export class StructureDrawing implements ZoomControls {
 	}
 }
 
-function backgroundOf({ background, backgroundColor }: MacromoleculeViewerSettings): string | null {
-	return background === 'color' ? backgroundColor : null;
+/** The colour and opacity (0-1) behind a viewer; no colour for transparent. */
+function backgroundOf(settings: MacromoleculeViewerSettings): [color: string | null, opacity: number] {
+	return settings.background === 'color' ? [settings.backgroundColor, settings.backgroundOpacity / 100] : [null, 0];
 }
 
 /** Cmd (Ctrl off macOS), or Ctrl, which a trackpad pinch arrives with. */

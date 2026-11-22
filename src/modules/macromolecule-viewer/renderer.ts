@@ -18,8 +18,8 @@ export const STYLE_NAMES: Record<StructureStyle, string> = {
 export interface StructureRenderer {
 	load(data: string, format: StructureFormat): Promise<void>;
 	setStyle(style: StructureStyle): void;
-	/** A CSS hex colour, or null for transparent (the note shows through). */
-	setBackground(color: string | null): void;
+	/** A CSS hex colour at `opacity` (0-1), or null for transparent (the note shows through). */
+	setBackground(color: string | null, opacity: number): void;
 	/** Zoom in (factor above 1) or out, keeping the rotation. */
 	zoom(factor: number): void;
 	/** Back to the zoom and rotation the structure was loaded with. */

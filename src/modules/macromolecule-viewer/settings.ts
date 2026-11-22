@@ -35,10 +35,12 @@ export const BLOCK_WIDTH: SizeKeys = {
 	ranges: { px: { min: 50, max: 2000, decimals: 0, digits: 4 }, '%': HEIGHT_RANGES['%'] },
 };
 
+const OPACITY_RANGE: NumberRange = { min: 0, max: 100, decimals: 0, digits: 3 };
+
 export interface MacromoleculeViewerSettings {
 	/** Library that draws the structures. */
 	renderer: RendererId;
-	/** Style for blocks without a `style:` line. */
+	/** How structures are drawn. */
 	style: StructureStyle;
 	/** Unit of a viewer's width and height in a note. */
 	heightUnit: SizeUnit;
@@ -56,6 +58,8 @@ export interface MacromoleculeViewerSettings {
 	/** Behind every viewer: the note showing through, or `backgroundColor`. */
 	background: 'transparent' | 'color';
 	backgroundColor: string;
+	/** In %, for `backgroundColor`. */
+	backgroundOpacity: number;
 	/** The scroll wheel over a viewer scrolls the page unless Cmd/Ctrl is held. */
 	holdToZoom: boolean;
 	/** Prototype: which of Obsidian's file views the viewers imitate. */
@@ -75,6 +79,7 @@ export const DEFAULT_MACROMOLECULE_VIEWER_SETTINGS: MacromoleculeViewerSettings 
 	embeds: false,
 	background: 'transparent',
 	backgroundColor: '#ffffff',
+	backgroundOpacity: 100,
 	holdToZoom: false,
 	look: 'standard',
 };
@@ -125,7 +130,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Default style',
-			'How structures are drawn when a block has no "style:" line. Cartoon draws chains as cartoon and everything else, like ligands and small molecules, as sticks, without water.',
+			'How structures are drawn. Cartoon draws chains as cartoon and everything else, like ligands and small molecules, as sticks, without water.',
 			(row) =>
 				row.addDropdown((dropdown) =>
 					dropdown
@@ -161,12 +166,12 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Viewer size',
-			'Width and height of each viewer in a note, in pixels or in % (of the note\'s text width / the pane\'s visible height). A block\'s "width:" line sets its own width.',
+			'Width and height of each viewer in a note, in pixels or in % (of the note\'s text width / the pane\'s visible height).',
 			(row) => addSizeControls(row, [BLOCK_WIDTH, BLOCK_HEIGHT], settings, save),
 		),
 		settingRow(
-			'Viewer background',
-			'Behind every viewer: Transparent shows the note; Color fills it with the colour picked here.',
+			'Background',
+			'Behind every viewer. Off: transparent, the note shows through. On: the colour picked here, at the opacity (%) beside it.',
 			(row) => {
 				row.addColorPicker((picker) =>
 					picker.setValue(settings.backgroundColor).onChange(async (value) => {
@@ -174,18 +179,28 @@ export function macromoleculeViewerSettingDefinitions(
 						await save();
 					}),
 				);
-				// Hidden, not removed, so the description doesn't rewrap.
 				const pickerEl = row.controlEl.lastElementChild as HTMLElement | null;
-				pickerEl?.toggleVisibility(settings.background === 'color');
-				row.addDropdown((dropdown) =>
-					dropdown
-						.addOptions({ transparent: 'Transparent', color: 'Color' })
-						.setValue(settings.background)
-						.onChange(async (value) => {
-							settings.background = value as MacromoleculeViewerSettings['background'];
-							pickerEl?.toggleVisibility(value === 'color');
-							await save();
-						}),
+				let opacityEl: HTMLElement | null = null;
+				row.addText((text) => {
+					opacityEl = text.inputEl;
+					setUpNumberInput(row, text, OPACITY_RANGE, () => settings.backgroundOpacity, async (value) => {
+						settings.backgroundOpacity = value;
+						await save();
+					});
+					setTooltip(text.inputEl, 'Opacity');
+				});
+				// Hidden, not removed, so the description doesn't rewrap.
+				const showColor = (on: boolean) => {
+					pickerEl?.toggleVisibility(on);
+					opacityEl?.toggleVisibility(on);
+				};
+				showColor(settings.background === 'color');
+				row.addToggle((toggle) =>
+					toggle.setValue(settings.background === 'color').onChange(async (on) => {
+						settings.background = on ? 'color' : 'transparent';
+						showColor(on);
+						await save();
+					}),
 				);
 			},
 		),

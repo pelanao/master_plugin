@@ -136,7 +136,7 @@ describe('the Show embedded structure files switch', () => {
 		const before = MarkdownPreviewRenderer.postProcessors.size;
 		const { p, mod } = plugin(false);
 		assert.equal(mod.settings.embeds, false);
-		assert.equal(MarkdownPreviewRenderer.postProcessors.size, before + 1, 'only the code block one');
+		assert.equal(MarkdownPreviewRenderer.postProcessors.size, before);
 		assert.deepEqual(p.editorExtensions, []);
 		p.unload();
 	});
@@ -144,7 +144,7 @@ describe('the Show embedded structure files switch', () => {
 	test('on, then the module off (as on Reload): both added, then both removed', async () => {
 		const before = MarkdownPreviewRenderer.postProcessors.size;
 		const { p, mod, updates } = plugin(true);
-		assert.equal(MarkdownPreviewRenderer.postProcessors.size, before + 2);
+		assert.equal(MarkdownPreviewRenderer.postProcessors.size, before + 1);
 		const [extensions] = p.editorExtensions as unknown[][];
 		assert.equal(extensions?.length, 1);
 		await p.modules.setEnabled(mod, false);
