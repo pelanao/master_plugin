@@ -1,8 +1,7 @@
 // Builds the plugin and copies the files Obsidian needs into
-// export/<yyyy-mm-dd>_<commit>/<plugin id>/, ready to copy into a vault's
-// .obsidian/plugins/ folder. Every exported commit gets its own folder, so
-// earlier versions are kept, also several on the same day. Exporting the
-// same commit again replaces its folder (the files are the same).
+// export/<version>/<plugin id>/, ready to copy into a vault's
+// .obsidian/plugins/ folder. Every version gets its own folder, so earlier
+// versions are kept. Exporting the same version again replaces its folder.
 //
 //   npm run export
 //
@@ -31,13 +30,6 @@ function npmRun(script) {
 	if (result.status !== 0) stop(`npm run ${script} failed.`);
 }
 
-/** Today's date as yyyy-mm-dd, in local time. */
-function today() {
-	const now = new Date();
-	const pad = (n) => String(n).padStart(2, '0');
-	return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
 const branch = git('branch', '--show-current');
 if (branch !== 'main') stop(`you're on "${branch}". Only main is deployable; switch to main first.`);
 if (git('status', '--porcelain', '--untracked-files=no') !== '') {
@@ -49,7 +41,7 @@ npmRun('build');
 
 const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'));
 const commit = git('rev-parse', '--short', 'HEAD');
-const target = join('export', `${today()}_${commit}`, manifest.id);
+const target = join('export', manifest.version, manifest.id);
 const replaced = existsSync(target);
 rmSync(target, { recursive: true, force: true });
 mkdirSync(target, { recursive: true });
