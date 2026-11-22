@@ -385,7 +385,8 @@ describe('word delete stops at brackets', () => {
 		assert.equal(press('[[many]]|', -1), '[[many|');
 		assert.equal(press('[[many|', -1), '[[|');
 		assert.equal(press('[[|', -1), '|');
-		assert.equal(press('[[many]] |', -1), '[[many|', 'one space at the cursor goes with them, as in Obsidian');
+		assert.equal(press('[[many]] |', -1), '[[many]]|', 'a space next to brackets goes alone');
+		assert.equal(press('a| ((b', 1), 'a|((b');
 	});
 
 	test('without brackets, the same as Obsidian', () => {
