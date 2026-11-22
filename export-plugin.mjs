@@ -2,6 +2,9 @@
 // export/<version>/<plugin id>/, ready to copy into a vault's
 // .obsidian/plugins/ folder. Every version gets its own folder, so earlier
 // versions are kept. Exporting the same version again replaces its folder.
+// Its data.json has only what is on and off in this (the dev) vault: the
+// master switch, each module, and the Commands switches. Every other
+// setting is left to its default.
 //
 //   npm run export
 //
@@ -10,11 +13,23 @@
 // each merge into main (githooks/post-merge).
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-/** What Obsidian needs. data.json (this vault's settings) is never copied. */
+/** What Obsidian needs. data.json is written from this vault's, not copied. */
 const FILES = ['main.js', 'manifest.json', 'styles.css'];
+
+/** Modules whose own settings are all on/off switches, copied with the module's switch. */
+const SWITCH_MODULES = ['commands'];
+
+/** This vault's saved settings, cut down to what is on and off. */
+function onOffSettings(saved) {
+	const modules = {};
+	for (const [id, state] of Object.entries(saved.modules ?? {})) {
+		modules[id] = { enabled: state.enabled, settings: SWITCH_MODULES.includes(id) ? state.settings : {} };
+	}
+	return { enabled: saved.enabled, modules };
+}
 
 function git(...args) {
 	return execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -36,6 +51,9 @@ if (git('status', '--porcelain', '--untracked-files=no') !== '') {
 	stop('there are uncommitted changes. Commit them first.');
 }
 
+if (!existsSync('data.json')) stop('there is no data.json, so what is on and off in this vault is unknown.');
+const saved = JSON.parse(readFileSync('data.json', 'utf8'));
+
 npmRun('test');
 npmRun('build');
 
@@ -46,9 +64,10 @@ const replaced = existsSync(target);
 rmSync(target, { recursive: true, force: true });
 mkdirSync(target, { recursive: true });
 for (const file of FILES) cpSync(file, join(target, file));
+writeFileSync(join(target, 'data.json'), JSON.stringify(onOffSettings(saved), null, '\t'));
 
 const tag = git('tag', '--points-at', 'HEAD').split('\n').find(Boolean);
-console.log(`\n${replaced ? 'Replaced' : 'Created'} ${target}/ (${FILES.join(', ')})`);
+console.log(`\n${replaced ? 'Replaced' : 'Created'} ${target}/ (${[...FILES, 'data.json'].join(', ')})`);
 console.log(
 	`Version ${manifest.version}, commit ${commit}` +
 		(tag ? `, tag ${tag}.` : '. Not tagged, so not a release yet.'),
