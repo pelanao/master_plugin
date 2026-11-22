@@ -8,6 +8,7 @@ import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
 import { cellLineStart, continueCellList, groupLines, listDecorations, listLines, renumberCellLists, toggleCellList, toggleRowList } from '../src/modules/commands/table-bullets';
 import { MAX_PAGES, onlyInSettings, SettingsHistory, SettingsNav } from '../src/modules/commands/settings-nav';
+import { CloseToOpener } from '../src/modules/commands/close-to-opener';
 import { moveTab, ReopenInPlace } from '../src/modules/commands/tabs';
 import { deleteGroup } from '../src/modules/commands/word-delete';
 import { drawDefinitions } from './support/draw-definitions';
@@ -777,5 +778,98 @@ describe('Settings navigation hotkeys', () => {
 		assert.equal(Object.values(registry).length, 2, 'still listed, as on the Hotkeys page');
 		undo();
 		assert.equal(commands.findCommand, findCommand);
+	});
+});
+
+describe('close tab returns to opener', () => {
+	/** A workspace whose tabs open and close like Obsidian's: closing the active tab activates the one beside it. */
+	function workspace() {
+		const sidebar = {};
+		const main = {};
+		const tabs: { name: string; getRoot(): unknown }[] = [];
+		let active: (typeof tabs)[number] | null = null;
+		let featureSwitches = 0;
+		const listeners: ((leaf: unknown) => void)[] = [];
+		const activate = (leaf: (typeof tabs)[number] | null) => {
+			active = leaf;
+			for (const listener of [...listeners]) listener(leaf);
+		};
+		const ws = {
+			leftSplit: sidebar,
+			rightSplit: {},
+			on: (_name: string, listener: (leaf: unknown) => void) => {
+				listeners.push(listener);
+				return { off: () => listeners.splice(listeners.indexOf(listener), 1) };
+			},
+			iterateAllLeaves: (cb: (leaf: unknown) => void) => tabs.forEach(cb),
+			getMostRecentLeaf: () => active,
+			setActiveLeaf: (leaf: (typeof tabs)[number]) => {
+				featureSwitches++;
+				activate(leaf);
+			},
+		};
+		const open = (name: string, { background = false, root = main } = {}) => {
+			const leaf = { name, getRoot: () => root };
+			tabs.push(leaf);
+			if (!background) activate(leaf);
+			return leaf;
+		};
+		const close = (leaf: (typeof tabs)[number]) => {
+			const i = tabs.indexOf(leaf);
+			tabs.splice(i, 1);
+			if (active === leaf) activate(tabs[Math.min(i, tabs.length - 1)] ?? null);
+		};
+		const activeName = () => active?.name;
+		return { app: { workspace: ws } as AnyApp, open, close, activate, activeName, sidebar, listeners, switches: () => featureSwitches };
+	}
+
+	test('closing a tab opened from another goes back to it, not the one beside it', () => {
+		const w = workspace();
+		const a = w.open('a');
+		w.open('b');
+		w.activate(a);
+		const feature = new CloseToOpener(w.app);
+		feature.load();
+		const c = w.open('c'); // a link in a opens c
+		w.close(c);
+		assert.equal(w.activeName(), 'a');
+		feature.unload();
+		assert.equal(w.listeners.length, 0, 'unload removes its listener');
+	});
+
+	test('without it, or for tabs opened in the background or already open, Obsidian picks as usual', () => {
+		const w = workspace();
+		const a = w.open('a');
+		const b = w.open('b');
+		const feature = new CloseToOpener(w.app);
+		feature.load();
+		w.activate(a);
+		w.close(a);
+		assert.equal(w.activeName(), 'b', 'a was open before: no opener');
+		const c = w.open('c', { background: true });
+		w.activate(c);
+		w.close(c);
+		assert.equal(w.activeName(), 'b');
+		feature.unload();
+	});
+
+	test('a closed opener, or a sidebar, is not gone back to', () => {
+		const w = workspace();
+		const a = w.open('a');
+		w.open('b');
+		const feature = new CloseToOpener(w.app);
+		feature.load();
+		w.activate(a);
+		const c = w.open('c');
+		w.close(a);
+		w.activate(c);
+		w.close(c);
+		assert.equal(w.activeName(), 'b');
+		w.open('outline', { root: w.sidebar });
+		const d = w.open('d');
+		const before = w.switches();
+		w.close(d);
+		assert.equal(w.switches(), before, 'd was opened from the sidebar: no opener');
+		feature.unload();
 	});
 });
