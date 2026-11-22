@@ -9,6 +9,7 @@ import type { Feature, FeatureContext } from './feature';
 import { EnterOnSelection } from './enter-selection';
 import { TableBullets } from './table-bullets';
 import { MAX_PAGES, onlyInSettings, SettingsNav } from './settings-nav';
+import { CloseToOpener } from './close-to-opener';
 import { ReopenInPlace } from './tabs';
 import { WordDelete } from './word-delete';
 
@@ -22,6 +23,7 @@ export interface CommandsSettings {
 	newlineOnSelection: boolean;
 	tableBullets: boolean;
 	reopenInPlace: boolean;
+	closeToOpener: boolean;
 	settingsNav: boolean;
 }
 
@@ -83,6 +85,12 @@ const FEATURES: Feature<Key>[] = [
 		start: ({ app }) => new ReopenInPlace(app),
 	},
 	{
+		key: 'closeToOpener',
+		name: 'Close tab returns to opener',
+		desc: 'Closing a tab opened from another one (a link opened in a new tab, or a viewer opened in a new tab) goes back to that tab, rather than the one beside it.',
+		start: ({ app }) => new CloseToOpener(app),
+	},
+	{
 		key: 'settingsNav',
 		name: 'Settings navigation',
 		desc: `Back and forward arrows in the settings window's title bar, with hotkeys (Option+← and Option+→) that work only in settings. Arrows show only when settings open in their own window. Remembers the last ${MAX_PAGES} pages.`,
@@ -111,6 +119,7 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		newlineOnSelection: false,
 		tableBullets: false,
 		reopenInPlace: false,
+		closeToOpener: false,
 		settingsNav: false,
 	};
 
