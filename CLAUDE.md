@@ -52,7 +52,10 @@ install with `--ignore-scripts`, commit `package-lock.json`.
   An unfinished feature must not block a merge: keep it switched off, or
   leave it uncommitted until it's ready.
 - Release = bump `manifest.json`/`versions.json`, tag `main` (`x.y.z`, no
-  `v`). Only tagged `main` goes to the notes vault, and never `data.json`.
+  `v`). Only tagged `main` goes to the notes vault, as exported by
+  `npm run export` (`export/<version>/`). Its `data.json` holds only the
+  dev vault's on/off switches, and only for modules that version has;
+  never the dev vault's own `data.json`.
 - Committing, merging, tagging, renaming, deleting or pushing: only when
   the user explicitly asks. The user writes most commit messages; say which
   files belong together and draft a message only if asked.
