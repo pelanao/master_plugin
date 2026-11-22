@@ -37,6 +37,10 @@ least 2 weeks old, its maintainer and repo match the known project, it
 has no install scripts (`npm view <pkg>@<ver> scripts`), `npm audit` is
 clean, and the same holds for its dependencies. Pin exact versions,
 install with `--ignore-scripts`, commit `package-lock.json`.
+Never run `npx`, `npm exec`, `pnpm dlx`, `yarn dlx` or `bunx`: they download
+and run any package not installed. Run tools with `npm run …` or
+`./node_modules/.bin/…`; a worktree without `node_modules` links the
+project's. (`.claude/settings.local.json` denies these commands.)
 
 ## Branching: `dev` and `main`, tagged releases
 
