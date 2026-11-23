@@ -91,7 +91,7 @@ export class ModuleSettingTab extends PluginSettingTab {
 					}),
 				),
 			),
-			...(module.settingDefinitions?.() ?? []),
+			...(module.settingDefinitions?.(() => this.update()) ?? []),
 			hotkeysGroup(this.hotkeys, () => this.hotkeyRows()),
 		];
 	}

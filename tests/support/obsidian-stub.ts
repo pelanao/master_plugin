@@ -214,6 +214,9 @@ export class Setting {
 		prepend: (el: unknown) => this.prepended.push(el),
 		lastElementChild: null as unknown,
 	};
+	/** Classes added to the row with `settingEl.addClass`. */
+	readonly classes = new Set<string>();
+	readonly settingEl = { addClass: (cls: string) => this.classes.add(cls) };
 	constructor(public containerEl: unknown) {
 		Setting.drawn.push(this);
 	}

@@ -120,6 +120,19 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	display: none;
 }
 
+/*
+ * A switch that only matters while the row above is on (Commands page),
+ * drawn as part of that row: indented, without the divider between them.
+ */
+.setting-group .setting-item.master-plugin-suboption {
+	padding-top: 0;
+	padding-inline-start: calc(var(--setting-items-padding-x) + var(--size-4-5));
+}
+
+.setting-group .setting-item.master-plugin-suboption::before {
+	content: none;
+}
+
 /* Macromolecule viewer: 3D structure blocks. The height comes from settings. */
 .master-plugin-molecule-viewer {
 	position: relative;
