@@ -56,8 +56,9 @@ export abstract class FeatureModule<
 	 * (nested under Master Plugin in the settings sidebar), below its
 	 * on/off switch. Shown whether or not the module is running, and found
 	 * by settings search. See `settingRow` in `src/ui/setting-definitions.ts`.
+	 * `refresh` re-checks which rows are `visible`.
 	 */
-	settingDefinitions?(): SettingDefinitionItem[];
+	settingDefinitions?(refresh: () => void): SettingDefinitionItem[];
 
 	/*
 	 * Obsidian unloads a plugin's children one after another, then its own

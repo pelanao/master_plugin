@@ -25,6 +25,8 @@ export interface CommandsSettings {
 	reopenInPlace: boolean;
 	closeToOpener: boolean;
 	settingsNav: boolean;
+	settingsNavStopGlide: boolean;
+	settingsNavRememberScroll: boolean;
 }
 
 type Key = keyof CommandsSettings;
@@ -94,12 +96,25 @@ const FEATURES: Feature<Key>[] = [
 		key: 'settingsNav',
 		name: 'Settings navigation',
 		desc: `Back and forward arrows in the settings window's title bar, with hotkeys (Option+← and Option+→) that work only in settings. Arrows show only when settings open in their own window. Remembers the last ${MAX_PAGES} pages.`,
-		start: ({ app, commandId }) =>
+		start: ({ app, settings, commandId }) =>
 			new SettingsNav(
 				app,
 				{ back: commandId('settings-back'), forward: commandId('settings-forward') },
 				commandId('settings-history'),
+				() => ({ stopGlide: settings.settingsNavStopGlide, rememberScroll: settings.settingsNavRememberScroll }),
 			),
+		options: [
+			{
+				key: 'settingsNavStopGlide',
+				name: 'Stop sidebar glide',
+				desc: 'Going back or forward stops the sidebar\'s trackpad glide, which would otherwise carry the page\'s entry out of view.',
+			},
+			{
+				key: 'settingsNavRememberScroll',
+				name: 'Remember scroll position',
+				desc: 'Going back or forward returns to where you were on that page. Opening a page from the sidebar still starts at the top.',
+			},
+		],
 	},
 ];
 
@@ -121,6 +136,8 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		reopenInPlace: false,
 		closeToOpener: false,
 		settingsNav: false,
+		settingsNavStopGlide: false,
+		settingsNavRememberScroll: false,
 	};
 
 	/** Newline on selected text was saved as `enterOnSelection` at first. */
@@ -179,14 +196,31 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		return running instanceof SettingsNav ? running : undefined;
 	}
 
-	settingDefinitions(): SettingDefinitionItem[] {
-		return FEATURES.map((feature) =>
-			settingRow(feature.name, feature.desc, (row) =>
-				row.addToggle((toggle) =>
-					toggle.setValue(this.settings[feature.key]).onChange((on) => this.setFeature(feature, on)),
+	settingDefinitions(refresh?: () => void): SettingDefinitionItem[] {
+		const toggleRow = (name: string, desc: string, key: Key, onChange: (on: boolean) => Promise<void>, cls?: string) =>
+			settingRow(name, desc, (row) => {
+				if (cls) row.settingEl.addClass(cls);
+				row.addToggle((toggle) => toggle.setValue(this.settings[key]).onChange(onChange));
+			});
+		return FEATURES.flatMap((feature) => [
+			toggleRow(feature.name, feature.desc, feature.key, async (on) => {
+				await this.setFeature(feature, on);
+				refresh?.();
+			}),
+			...(feature.options ?? []).map((option) => ({
+				...toggleRow(
+					option.name,
+					option.desc,
+					option.key,
+					async (on) => {
+						this.settings[option.key] = on;
+						await this.saveSettings();
+					},
+					'master-plugin-suboption',
 				),
-			),
-		);
+				visible: () => this.settings[feature.key],
+			})),
+		]);
 	}
 
 	private async setFeature(feature: Feature<Key>, on: boolean): Promise<void> {
@@ -199,8 +233,9 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 
 	private start(feature: Feature<Key>): void {
 		if (this.running.has(feature.key)) return;
-		const context: FeatureContext = {
+		const context: FeatureContext<Key> = {
 			app: this.app,
+			settings: this.settings,
 			addExtension: (extension) => {
 				const added = addEditorExtension(this.plugin, extension);
 				return () => added.remove();

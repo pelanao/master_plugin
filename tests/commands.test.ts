@@ -7,6 +7,7 @@ import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
 import { cellLineStart, continueCellList, groupLines, listDecorations, listLines, renumberCellLists, toggleCellList, toggleRowList } from '../src/modules/commands/table-bullets';
+import { stopSidebarMomentum } from '../src/ui/open-settings';
 import { MAX_PAGES, onlyInSettings, SettingsHistory, SettingsNav } from '../src/modules/commands/settings-nav';
 import { CloseToOpener } from '../src/modules/commands/close-to-opener';
 import { moveTab, ReopenInPlace } from '../src/modules/commands/tabs';
@@ -124,6 +125,17 @@ describe('feature switches', () => {
 		};
 		return { p, mod, vault, toggle };
 	}
+
+	test('the settings navigation options show only while it is on, and start off', async () => {
+		const { mod, toggle } = load({});
+		assert.equal(toggle('Stop sidebar glide'), undefined);
+		await toggle('Settings navigation')?.changed?.(true);
+		assert.equal(toggle('Stop sidebar glide')?.value, false);
+		assert.equal(toggle('Remember scroll position')?.value, false);
+		assert.ok(Setting.drawn.find((row) => row.name === 'Remember scroll position')?.classes.has('master-plugin-suboption'), 'drawn as part of the row above');
+		await toggle('Stop sidebar glide')?.changed?.(true);
+		assert.equal(mod.settings.settingsNavStopGlide, true);
+	});
 
 	test('off by default', () => {
 		const { mod, vault, toggle } = load({});
@@ -644,8 +656,15 @@ describe('settings navigation', () => {
 	});
 
 	test('going back or forward scrolls the page\'s sidebar entry into view', () => {
+		const options = { stopGlide: false, rememberScroll: false };
 		// A 100px sidebar with 20px entries: 'a' sits at its top edge, 'b' in the middle.
-		const sidebar = { scrollTop: 0, getBoundingClientRect: () => ({ top: 0, bottom: 100, height: 100 }) };
+		const sidebar = {
+			scrollTop: 0,
+			getBoundingClientRect: () => ({ top: 0, bottom: 100, height: 100 }),
+			win: { setTimeout, clearTimeout },
+			addEventListener() {},
+			removeEventListener() {},
+		};
 		const tops: Record<string, number> = { a: 0, b: 40 };
 		const tab = (id: string) => ({
 			id,
@@ -665,7 +684,7 @@ describe('settings navigation', () => {
 			getPopoutWindow: () => null,
 			scope: new Scope(),
 		};
-		const nav = new SettingsNav({ setting: settings } as AnyApp, { back: 'back', forward: 'forward' }, 'scroll-history');
+		const nav = new SettingsNav({ setting: settings } as AnyApp, { back: 'back', forward: 'forward' }, 'scroll-history', () => options);
 		nav.load();
 		settings.openTab(tab('a'));
 		settings.openTab(tab('b'));
@@ -676,6 +695,70 @@ describe('settings navigation', () => {
 		nav.go(1);
 		assert.equal(sidebar.scrollTop, 0, 'an entry in clear view stays put');
 		nav.unload();
+	});
+
+	test('going back or forward returns to where the page was scrolled, if switched on', () => {
+		const pages = new Map<string, { scrollTop: number }>();
+		const tab = (id: string) => {
+			if (!pages.has(id)) pages.set(id, { scrollTop: 0 });
+			return { id, containerEl: pages.get(id) };
+		};
+		const options = { stopGlide: false, rememberScroll: true };
+		const settings = {
+			activeTab: tab('a') as ReturnType<typeof tab> | null,
+			openTab(t: ReturnType<typeof tab>) {
+				settings.activeTab = t;
+				t.containerEl!.scrollTop = 0; // Obsidian draws a page afresh, at the top.
+			},
+			openTabById(id: string) {
+				settings.openTab(tab(id));
+			},
+			getPopoutWindow: () => null,
+			scope: new Scope(),
+		};
+		const nav = new SettingsNav({ setting: settings } as AnyApp, { back: 'back', forward: 'forward' }, 'remember-history', () => options);
+		nav.load();
+		pages.get('a')!.scrollTop = 300;
+		settings.openTab(tab('b'));
+		pages.get('b')!.scrollTop = 120;
+		nav.go(-1);
+		assert.equal(pages.get('a')!.scrollTop, 300, 'back returns to where a was');
+		nav.go(1);
+		assert.equal(pages.get('b')!.scrollTop, 120, 'and forward to where b was');
+		settings.openTab(tab('a'));
+		assert.equal(pages.get('a')!.scrollTop, 0, 'opening a page by hand starts at the top');
+		options.rememberScroll = false;
+		pages.get('a')!.scrollTop = 50;
+		settings.openTab(tab('b'));
+		nav.go(-1);
+		assert.equal(pages.get('a')!.scrollTop, 0, 'switched off, back starts at the top');
+		nav.unload();
+	});
+
+	test('going back or forward stops the sidebar\'s trackpad momentum', async () => {
+		const listeners = new Map<string, () => void>();
+		const sidebar = {
+			scrollTop: 40,
+			win: { setTimeout, clearTimeout },
+			addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
+			removeEventListener: (type: string) => listeners.delete(type),
+		};
+		const glide = () => {
+			sidebar.scrollTop += 30;
+			listeners.get('scroll')?.();
+		};
+		const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+		stopSidebarMomentum({ closest: () => sidebar } as unknown as HTMLElement);
+		await wait(100);
+		glide();
+		assert.equal(sidebar.scrollTop, 40, 'the glide is undone');
+		await wait(100);
+		glide();
+		assert.equal(sidebar.scrollTop, 40, 'for as long as it keeps scrolling');
+		await wait(200);
+		assert.equal(listeners.size, 0, 'and let go once it stops');
+		glide();
+		assert.equal(sidebar.scrollTop, 70, 'then it scrolls again');
 	});
 
 	test('arrows in the title bar follow the pages opened, and go away when off', () => {
@@ -705,7 +788,7 @@ describe('settings navigation', () => {
 			removeHotkeys() {},
 			save: async () => {},
 		};
-		const nav = new SettingsNav({ setting: settings, hotkeyManager } as AnyApp, { back: 'back', forward: 'forward' }, 'history');
+		const nav = new SettingsNav({ setting: settings, hotkeyManager } as AnyApp, { back: 'back', forward: 'forward' }, 'history', () => ({ stopGlide: false, rememberScroll: false }));
 		nav.load();
 		assert.equal(bar.children.length, 0, 'no title bar while settings are closed');
 		windowOpen = true;
@@ -769,7 +852,7 @@ describe('settings navigation', () => {
 				scope: new Scope(),
 			};
 			const start = () => {
-				const nav = new SettingsNav({ setting: settings } as AnyApp, { back: 'back', forward: 'forward' }, 'history');
+				const nav = new SettingsNav({ setting: settings } as AnyApp, { back: 'back', forward: 'forward' }, 'history', () => ({ stopGlide: false, rememberScroll: false }));
 				nav.load();
 				return nav;
 			};
