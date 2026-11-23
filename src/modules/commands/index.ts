@@ -87,7 +87,7 @@ const FEATURES: Feature<Key>[] = [
 	{
 		key: 'closeToOpener',
 		name: 'Close tab returns to opener',
-		desc: 'Closing a tab opened from another one (a link opened in a new tab, or a viewer opened in a new tab) goes back to that tab, rather than the one beside it.',
+		desc: 'Closing a tab opened from another one (a link opened in a new tab, or a viewer opened in a new tab) goes back to that tab, rather than the one beside it, unless you switched tabs since, as in Chrome.',
 		start: ({ app }) => new CloseToOpener(app),
 	},
 	{

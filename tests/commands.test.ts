@@ -853,6 +853,38 @@ describe('close tab returns to opener', () => {
 		feature.unload();
 	});
 
+	test('as in Chrome, switching tabs by hand forgets the opener', () => {
+		const w = workspace();
+		const a = w.open('a');
+		const b = w.open('b');
+		w.activate(a);
+		const feature = new CloseToOpener(w.app);
+		feature.load();
+		const c = w.open('c');
+		w.activate(b);
+		w.activate(c);
+		const before = w.switches();
+		w.close(c);
+		assert.equal(w.switches(), before, 'Obsidian picks as usual');
+		feature.unload();
+	});
+
+	test('a chain of tabs goes back one opener at a time', () => {
+		const w = workspace();
+		const a = w.open('a');
+		w.open('x');
+		w.activate(a);
+		const feature = new CloseToOpener(w.app);
+		feature.load();
+		const b = w.open('b');
+		const c = w.open('c');
+		w.close(c);
+		assert.equal(w.activeName(), 'b');
+		w.close(b);
+		assert.equal(w.activeName(), 'a', 'going back is not a switch by hand');
+		feature.unload();
+	});
+
 	test('a closed opener, or a sidebar, is not gone back to', () => {
 		const w = workspace();
 		const a = w.open('a');
