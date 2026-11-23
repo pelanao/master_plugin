@@ -643,6 +643,41 @@ describe('settings navigation', () => {
 		assert.equal(h.canGoForward, true, 'reopening the shown page is no new visit');
 	});
 
+	test('going back or forward scrolls the page\'s sidebar entry into view', () => {
+		// A 100px sidebar with 20px entries: 'a' sits at its top edge, 'b' in the middle.
+		const sidebar = { scrollTop: 0, getBoundingClientRect: () => ({ top: 0, bottom: 100, height: 100 }) };
+		const tops: Record<string, number> = { a: 0, b: 40 };
+		const tab = (id: string) => ({
+			id,
+			navEl: {
+				closest: () => sidebar,
+				getBoundingClientRect: () => ({ top: tops[id] ?? 0, bottom: (tops[id] ?? 0) + 20, height: 20 }),
+			},
+		});
+		const settings = {
+			activeTab: tab('a') as ReturnType<typeof tab> | null,
+			openTab(t: ReturnType<typeof tab>) {
+				settings.activeTab = t;
+			},
+			openTabById(id: string) {
+				settings.openTab(tab(id));
+			},
+			getPopoutWindow: () => null,
+			scope: new Scope(),
+		};
+		const nav = new SettingsNav({ setting: settings } as AnyApp, { back: 'back', forward: 'forward' }, 'scroll-history');
+		nav.load();
+		settings.openTab(tab('a'));
+		settings.openTab(tab('b'));
+		assert.equal(sidebar.scrollTop, 0, 'opening a page by hand scrolls nothing');
+		nav.go(-1);
+		assert.equal(sidebar.scrollTop, -40, 'an entry at the edge is centred');
+		sidebar.scrollTop = 0;
+		nav.go(1);
+		assert.equal(sidebar.scrollTop, 0, 'an entry in clear view stays put');
+		nav.unload();
+	});
+
 	test('arrows in the title bar follow the pages opened, and go away when off', () => {
 		const bar = new FakeElement('titlebar-button-container mod-left');
 		const popout = { document: { querySelector: () => bar } };
