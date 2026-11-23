@@ -1,4 +1,5 @@
 import { App, Component, Notice, Scope, setIcon, setTooltip } from 'obsidian';
+import { revealInSidebar } from '../../ui/open-settings';
 import { addSettingsHotkey } from '../../ui/settings-hotkey';
 
 /*
@@ -105,6 +106,8 @@ function saveHistory(key: string, history: SettingsHistory): void {
 
 interface SettingTab {
 	id: string;
+	/** The page's entry in the settings sidebar. */
+	navEl?: HTMLElement;
 }
 export interface SettingsWindow {
 	activeTab: SettingTab | null;
@@ -157,6 +160,8 @@ export class SettingsNav extends Component {
 		} finally {
 			this.goingTo = false;
 		}
+		const navEl = settingsWindow.activeTab?.navEl;
+		if (navEl) revealInSidebar(navEl);
 		return true;
 	}
 

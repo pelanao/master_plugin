@@ -64,3 +64,17 @@ function centerInSidebar(navEl: HTMLElement): void {
 	scrollArea.scrollTop +=
 		item.top - area.top - (area.height - item.height) / 2;
 }
+
+/**
+ * Centre `navEl` in the settings sidebar if it's out of view or within
+ * one entry's height of an edge, where the sidebar's fade covers it.
+ */
+export function revealInSidebar(navEl: HTMLElement): void {
+	const scrollArea = navEl.closest<HTMLElement>(SIDEBAR_SCROLL_AREA);
+	if (!scrollArea) return;
+	const area = scrollArea.getBoundingClientRect();
+	const item = navEl.getBoundingClientRect();
+	if (item.top - item.height < area.top || item.bottom + item.height > area.bottom) {
+		centerInSidebar(navEl);
+	}
+}
