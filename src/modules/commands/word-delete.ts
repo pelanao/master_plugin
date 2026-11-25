@@ -12,15 +12,15 @@ import type { AddExtension } from './feature';
  * The same goes forward (Opt+Fn+Delete, Ctrl+Delete).
  */
 
-const BRACKETS = '()[]{}<>';
+const ALL_BRACKETS = '()[]{}<>';
 
-/** CodeMirror's word, space or other, with brackets apart from other. */
-function groupOf(categorize: (char: string) => CharCategory, char: string): CharCategory | 'bracket' {
-	return BRACKETS.includes(char) ? 'bracket' : categorize(char);
+/** CodeMirror's word, space or other, with `brackets` apart from other. */
+function groupOf(categorize: (char: string) => CharCategory, char: string, brackets: string): CharCategory | 'bracket' {
+	return brackets.includes(char) ? 'bracket' : categorize(char);
 }
 
 /** Where deleting one group from `pos` stops, going back (`dir` -1) or forward (1). */
-export function groupEnd(state: EditorState, pos: number, dir: -1 | 1): number {
+export function groupEnd(state: EditorState, pos: number, dir: -1 | 1, brackets = ALL_BRACKETS): number {
 	const forward = dir > 0;
 	const start = pos;
 	const line = state.doc.lineAt(pos);
@@ -32,7 +32,7 @@ export function groupEnd(state: EditorState, pos: number, dir: -1 | 1): number {
 		}
 		const next = findClusterBreak(line.text, pos - line.from, forward) + line.from;
 		const char = line.text.slice(Math.min(pos, next) - line.from, Math.max(pos, next) - line.from);
-		const nextGroup = groupOf(categorize, char);
+		const nextGroup = groupOf(categorize, char, brackets);
 		if (group !== null && nextGroup !== group) return pos;
 		// A single space at the cursor goes with the group after it, except brackets: it goes alone.
 		if (group === null && pos !== start && nextGroup === 'bracket') return pos;
@@ -42,11 +42,11 @@ export function groupEnd(state: EditorState, pos: number, dir: -1 | 1): number {
 }
 
 /** Delete one group at each cursor. Null with text selected, to leave it to Obsidian. */
-export function deleteGroup(state: EditorState, dir: -1 | 1): TransactionSpec | null {
+export function deleteGroup(state: EditorState, dir: -1 | 1, brackets = ALL_BRACKETS): TransactionSpec | null {
 	if (state.selection.ranges.some((range) => !range.empty)) return null;
 	return {
 		...state.changeByRange((range) => {
-			const end = groupEnd(state, range.head, dir);
+			const end = groupEnd(state, range.head, dir, brackets);
 			const [from, to] = dir < 0 ? [end, range.head] : [range.head, end];
 			return { changes: { from, to }, range: EditorSelection.cursor(from) };
 		}),
@@ -56,13 +56,17 @@ export function deleteGroup(state: EditorState, dir: -1 | 1): TransactionSpec | 
 }
 
 export class WordDelete extends Component {
-	constructor(private readonly addExtension: AddExtension) {
+	/** `brackets`: the bracket characters that stop, read at each press. */
+	constructor(
+		private readonly addExtension: AddExtension,
+		private readonly brackets: () => string,
+	) {
 		super();
 	}
 
 	onload(): void {
 		const run = (dir: -1 | 1) => (view: EditorView) => {
-			const spec = deleteGroup(view.state, dir);
+			const spec = deleteGroup(view.state, dir, this.brackets());
 			if (spec) view.dispatch(spec);
 			return spec !== null;
 		};

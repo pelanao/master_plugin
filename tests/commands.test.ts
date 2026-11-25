@@ -373,9 +373,9 @@ describe('comments in code blocks', () => {
 });
 
 describe('word delete stops at brackets', () => {
-	const press = (text: string, dir: -1 | 1, times = 1) => {
+	const press = (text: string, dir: -1 | 1, times = 1, brackets?: string) => {
 		let s = EditorState.create({ doc: text.replace('|', ''), selection: { anchor: text.indexOf('|') } });
-		for (let i = 0; i < times; i++) s = s.update(deleteGroup(s, dir) ?? {}).state;
+		for (let i = 0; i < times; i++) s = s.update(deleteGroup(s, dir, brackets) ?? {}).state;
 		const head = s.selection.main.head;
 		return s.doc.sliceString(0, head) + '|' + s.doc.sliceString(head);
 	};
@@ -400,6 +400,11 @@ describe('word delete stops at brackets', () => {
 		assert.equal(press('[[|', -1), '|');
 		assert.equal(press('[[many]] |', -1), '[[many]]|', 'a space next to brackets goes alone');
 		assert.equal(press('a| ((b', 1), 'a|((b');
+	});
+
+	test('only the bracket types switched on stop', () => {
+		assert.equal(press('a]).|', -1, 1, '[]'), 'a]|', '( ) off: joins the other punctuation');
+		assert.equal(press('a]).|', -1, 1, ''), 'a|', 'all off: the same as Obsidian');
 	});
 
 	test('without brackets, the same as Obsidian', () => {
