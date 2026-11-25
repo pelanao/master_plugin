@@ -20,6 +20,10 @@ export interface CommandsSettings {
 	bracesAutoIndent: boolean;
 	codeComments: boolean;
 	wordDelete: boolean;
+	wordDeleteRound: boolean;
+	wordDeleteSquare: boolean;
+	wordDeleteCurly: boolean;
+	wordDeleteAngle: boolean;
 	newlineOnSelection: boolean;
 	tableBullets: boolean;
 	reopenInPlace: boolean;
@@ -30,6 +34,14 @@ export interface CommandsSettings {
 }
 
 type Key = keyof CommandsSettings;
+
+/** Each bracket pair that Brackets break delete word can stop at, with its switch. */
+const WORD_DELETE_BRACKETS: [Key, string][] = [
+	['wordDeleteRound', '()'],
+	['wordDeleteSquare', '[]'],
+	['wordDeleteCurly', '{}'],
+	['wordDeleteAngle', '<>'],
+];
 
 const FEATURES: Feature<Key>[] = [
 	{
@@ -66,7 +78,13 @@ const FEATURES: Feature<Key>[] = [
 		key: 'wordDelete',
 		name: 'Brackets break delete word',
 		desc: 'Opt+Delete and Opt+Fn+Delete stop at brackets, deleting them apart from other punctuation.',
-		start: ({ addExtension }) => new WordDelete(addExtension),
+		start: ({ addExtension, settings }) =>
+			new WordDelete(addExtension, () => WORD_DELETE_BRACKETS.filter(([key]) => settings[key]).map(([, chars]) => chars).join('')),
+		options: WORD_DELETE_BRACKETS.map(([key, chars]) => ({
+			key,
+			name: `${chars[0]} ${chars[1]}`,
+			desc: `Stop at ${chars[0]} and ${chars[1]}.`,
+		})),
 	},
 	{
 		key: 'newlineOnSelection',
@@ -131,6 +149,10 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		bracesAutoIndent: false,
 		codeComments: false,
 		wordDelete: false,
+		wordDeleteRound: true,
+		wordDeleteSquare: true,
+		wordDeleteCurly: true,
+		wordDeleteAngle: true,
 		newlineOnSelection: false,
 		tableBullets: false,
 		reopenInPlace: false,
