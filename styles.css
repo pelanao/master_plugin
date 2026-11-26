@@ -177,8 +177,13 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	}
 }
 
-/* A viewer's width in a note: the Viewer width setting, or its block's "width:" line. */
-.master-plugin-molecule {
+/*
+ * An embed showing a viewer is as wide as the viewer (Viewer size), not the
+ * whole line: Obsidian opens the file on a click on the embed, so the empty
+ * space beside the viewer must be the note's.
+ */
+.internal-embed:has(> .master-plugin-molecule-embed) {
+	display: block;
 	width: var(--master-plugin-molecule-width);
 }
 

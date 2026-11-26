@@ -80,8 +80,10 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 		this.unload();
 	}
 
+	/** On the embed the viewer is in, which takes that width (see styles.css). */
 	private setWidth(): void {
-		this.containerEl.setCssProps({ '--master-plugin-molecule-width': cssWidth(this.settings(), BLOCK_WIDTH) });
+		const embedEl = this.containerEl.parentElement ?? this.containerEl;
+		embedEl.setCssProps({ '--master-plugin-molecule-width': cssWidth(this.settings(), BLOCK_WIDTH) });
 	}
 
 	/** In %, waits for the pane: a block is drawn before it's put on the page. */
