@@ -425,6 +425,7 @@ export class FileView extends Component {
 }
 export class EditableFileView extends FileView {
 	async onOpen(): Promise<void> {}
+	onPaneMenu(): void {}
 }
 export class MarkdownRenderChild extends Component {
 	constructor(public containerEl: unknown) {

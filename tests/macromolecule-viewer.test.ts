@@ -760,6 +760,27 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		assert.ok(el.hasClass('mod-pdf') && el.hasClass('mod-image'));
 	});
 
+	test("the looks get their own group in the tab's menu, above the view options", async () => {
+		const { view } = await open();
+		const items: { section?: string; title?: string }[] = [];
+		const item = {
+			setSection(section: string) { items.at(-1)!.section = section; return item; },
+			setTitle(title: string) { items.at(-1)!.title = title; return item; },
+			setChecked: () => item,
+			onClick: () => item,
+		};
+		// Obsidian's sections for the more-options menu (1.15.1).
+		const menu = {
+			sections: ['close', 'pane', 'open', 'action', 'find', 'info', 'info.copy', 'view', 'view.linked', 'system', '', 'danger'],
+			addItem(make: (i: typeof item) => void) { items.push({}); make(item); return menu; },
+		};
+		view.onPaneMenu(menu as never, 'more-options');
+		assert.deepEqual(items.map((i) => i.title), ['PDF look', 'Image look', 'Note look']);
+		const section = items[0]!.section!;
+		assert.ok(items.every((i) => i.section === section) && section !== 'view');
+		assert.equal(menu.sections.indexOf(section), menu.sections.indexOf('view') - 1);
+	});
+
 	test("the tab's icon is the module's", async () => {
 		const { view } = await open();
 		assert.equal(view.getIcon(), 'dna');

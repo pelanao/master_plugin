@@ -21,6 +21,9 @@ import type { ViewerFiles } from './viewer-files';
 
 export const STRUCTURE_VIEW_TYPE = 'master-plugin-structure';
 
+/** The tab menu's section for the looks. */
+const LOOK_SECTION = 'master-plugin-look';
+
 /**
  * A structure file in its own tab, like Obsidian's PDF view: the 3D viewer
  * fills the tab, renaming is the tab header's title, the tab's menu has
@@ -62,16 +65,22 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 		return STRUCTURE_EXTENSIONS.includes(extension);
 	}
 
-	/** The tab's menu also picks the look, like the Viewer look setting. */
+	/** The tab's menu also picks the look, like the Viewer look setting, in a group of its own above the view options. */
 	onPaneMenu(menu: Menu, source: string): void {
 		super.onPaneMenu(menu, source);
+		// Menu sections aren't public (checked against 1.15.1); a section it doesn't list would go last.
+		const sections = (menu as Menu & { sections?: string[] }).sections;
+		if (sections && !sections.includes(LOOK_SECTION)) {
+			const view = sections.indexOf('view');
+			sections.splice(view < 0 ? sections.length : view, 0, LOOK_SECTION);
+		}
 		for (const [look, name] of Object.entries(LOOK_NAMES) as [
 			ViewerLook,
 			string,
 		][]) {
 			menu.addItem((item) =>
 				item
-					.setSection('view')
+					.setSection(LOOK_SECTION)
 					.setTitle(`${name} look`)
 					.setChecked(this.settings().look === look)
 					.onClick(() => void this.setLook(look)),
