@@ -1,23 +1,39 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { Component, FakeElement } from 'obsidian';
+import { Component, FakeElement, Menu } from 'obsidian';
 import { addNoteLayout, addPdfToolbar } from '../src/modules/macromolecule-viewer/looks';
 
 const classesOf = (el: FakeElement) => el.children.map((c) => [...c.classes].join(' '));
 
 describe('viewer looks', () => {
-	const noZoom = { zoom() {}, resetView() {} };
+	const noZoom = { zoom() {}, resetView() {}, style: 'cartoon' as const, setStyle() {}, canDraw: () => true };
 
 	test("the PDF toolbar's buttons zoom and reset", () => {
 		const calls: string[] = [];
 		const el = new FakeElement();
-		addPdfToolbar(el as never, { zoom: (f) => calls.push(f > 1 ? 'in' : 'out'), resetView: () => calls.push('reset') }, false);
+		addPdfToolbar(el as never, { ...noZoom, zoom: (f) => calls.push(f > 1 ? 'in' : 'out'), resetView: () => calls.push('reset') }, false);
 		const barEl = el.children[0]!.children[0]!.children[0]!;
-		assert.deepEqual(classesOf(barEl), ['clickable-icon', 'pdf-toolbar-divider', 'clickable-icon', 'pdf-toolbar-spacer', 'clickable-icon']);
+		assert.deepEqual(classesOf(barEl), ['clickable-icon', 'pdf-toolbar-divider', 'clickable-icon', 'pdf-toolbar-spacer', 'clickable-icon', 'pdf-toolbar-divider', 'clickable-icon']);
 		let stopped = 0;
-		for (const b of barEl.children.filter((c) => c.hasClass('clickable-icon'))) b.click({ stopPropagation: () => stopped++ });
+		for (const b of barEl.children.filter((c) => c.hasClass('clickable-icon')).slice(0, 3)) b.click({ stopPropagation: () => stopped++ });
 		assert.deepEqual(calls, ['out', 'in', 'reset']);
 		assert.equal(stopped, 3, "a click doesn't reach the note");
+	});
+
+	test('the style button opens a menu of the styles, the current one checked, that restyles this viewer', () => {
+		const styles: string[] = [];
+		const el = new FakeElement();
+		addPdfToolbar(el as never, { ...noZoom, style: 'stick', setStyle: (style) => styles.push(style), canDraw: (style) => style !== 'cartoon' }, false);
+		const styleEl = el.children[0]!.children[0]!.children[0]!.children.at(-1)!;
+		assert.equal(styleEl.tooltip, 'Style');
+		styleEl.click({ stopPropagation() {} });
+		const menu = (Menu as unknown as { last: { items: { title?: string; checked?: boolean; disabled?: boolean; onClick?: () => void }[]; parentEl: unknown } }).last;
+		assert.deepEqual(menu.items.map((i) => i.title), ['Cartoon', 'Sticks', 'Spheres', 'Lines']);
+		assert.deepEqual(menu.items.map((i) => i.checked), [false, true, false, false]);
+		assert.deepEqual(menu.items.map((i) => i.disabled), [true, false, false, false], 'no chain: Cartoon greyed out');
+		assert.equal(menu.parentEl, styleEl);
+		menu.items[2]!.onClick?.();
+		assert.deepEqual(styles, ['sphere']);
 	});
 
 	test('in a note it has no chevron', () => {

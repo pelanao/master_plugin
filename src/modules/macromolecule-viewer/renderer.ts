@@ -21,6 +21,8 @@ export interface StructureRenderer {
 	/** Fit the structure to the container's current size again, keeping the rotation. */
 	fit(): void;
 	setStyle(style: StructureStyle): void;
+	/** Whether the structure has a chain (protein or nucleic acid), which only the cartoon style draws as such. */
+	hasChain(): boolean;
 	/** A CSS hex colour at `opacity` (0-1), or null for transparent (the note shows through). */
 	setBackground(color: string | null, opacity: number): void;
 	/** Zoom in (factor above 1) or out, keeping the rotation. */

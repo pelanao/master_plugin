@@ -59,6 +59,11 @@ class ThreeDmolRenderer implements StructureRenderer {
 		this.fit();
 	}
 
+	/** A chain's backbone atoms, as 3Dmol's cartoon traces them: alpha carbons, or phosphates. */
+	hasChain(): boolean {
+		return this.viewer.selectedAtoms({ hetflag: false }).some((atom) => atom.atom === 'CA' || atom.atom === 'P');
+	}
+
 	setStyle(style: StructureStyle): void {
 		for (const [selection, look] of STYLE_RULES[style]) this.viewer.setStyle(selection, look);
 		this.viewer.render();

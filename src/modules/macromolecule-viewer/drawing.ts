@@ -1,5 +1,5 @@
 import { Keymap } from 'obsidian';
-import { addPdfToolbar, ZoomControls } from './looks';
+import { addPdfToolbar, ToolbarControls } from './looks';
 import { RENDERERS, RendererId, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
 import type { ViewerFiles } from './viewer-files';
 import type { MacromoleculeViewerSettings } from './settings';
@@ -19,8 +19,9 @@ export interface Structure {
 }
 
 /** One structure drawn into `el`, redrawn or restyled in place. */
-export class StructureDrawing implements ZoomControls {
+export class StructureDrawing implements ToolbarControls {
 	private renderer: StructureRenderer | null = null;
+	style: StructureStyle = 'cartoon';
 	/** Holds the viewer and its toolbar. */
 	private frameEl: HTMLElement | null = null;
 	/** Bumped on each draw and dispose, so a draw that finishes late is dropped. */
@@ -41,6 +42,7 @@ export class StructureDrawing implements ZoomControls {
 		const draw = this.draws;
 		const viewer = await this.files.load(RENDERERS[renderer].file);
 		if (draw !== this.draws) return;
+		this.style = style;
 		// Every look frames it like a PDF, with the toolbar.
 		const frameEl = (this.frameEl = this.el.createDiv('master-plugin-molecule-frame mod-pdf'));
 		const toolbarEl = addPdfToolbar(frameEl, this, this.inTab);
@@ -70,7 +72,12 @@ export class StructureDrawing implements ZoomControls {
 	}
 
 	setStyle(style: StructureStyle): void {
+		this.style = style;
 		this.renderer?.setStyle(style);
+	}
+
+	canDraw(style: StructureStyle): boolean {
+		return style !== 'cartoon' || (this.renderer?.hasChain() ?? false);
 	}
 
 	/** Settings every viewer shares, applied in place. */

@@ -467,10 +467,27 @@ export class TFile extends TAbstractFile {
 	}
 }
 export class PluginSettingTab {}
-/** Records where it was shown. */
+/** Records its items and where it was shown. */
 export class Menu {
+	static last: Menu | null = null;
 	parentEl: unknown = null;
 	shownAt: unknown = null;
+	items: { title?: string; checked?: boolean; disabled?: boolean; onClick?: () => void }[] = [];
+	constructor() {
+		Menu.last = this;
+	}
+	addItem(make: (item: unknown) => void): this {
+		const record: Menu['items'][number] = {};
+		const item = {
+			setTitle: (title: string) => ((record.title = title), item),
+			setChecked: (checked: boolean) => ((record.checked = checked), item),
+			setDisabled: (disabled: boolean) => ((record.disabled = disabled), item),
+			onClick: (onClick: () => void) => ((record.onClick = onClick), item),
+		};
+		make(item);
+		this.items.push(record);
+		return this;
+	}
 	setParentElement(el: unknown): this {
 		this.parentEl = el;
 		return this;

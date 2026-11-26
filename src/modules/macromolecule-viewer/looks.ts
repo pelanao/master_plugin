@@ -1,4 +1,5 @@
-import { App, Component, setIcon, setTooltip, TFile } from 'obsidian';
+import { App, Component, Menu, setIcon, setTooltip, TFile } from 'obsidian';
+import { STYLE_NAMES, StructureStyle } from './renderer';
 
 /** Prototype looks for the viewers, imitating Obsidian's own file views. */
 export type ViewerLook = 'pdf' | 'image' | 'note';
@@ -11,29 +12,35 @@ export const LOOK_NAMES: Record<ViewerLook, string> = {
 
 const ZOOM_STEP = 1.25;
 
-export interface ZoomControls {
+export interface ToolbarControls {
 	zoom(factor: number): void;
 	resetView(): void;
+	/** The style this viewer draws in, and changing it for this viewer only. */
+	readonly style: StructureStyle;
+	setStyle(style: StructureStyle): void;
+	/** False for Cartoon without a chain to draw: it would look just like Sticks. */
+	canDraw(style: StructureStyle): boolean;
 }
 
 /**
  * Obsidian's PDF toolbar (checked against 1.15.1), with zoom buttons like
- * the PDF view's. If `collapsible`, it lies over the viewer (see
+ * the PDF view's, and a style button opening a menu of the styles, like
+ * the PDF view's sidebar options. If `collapsible`, it lies over the viewer (see
  * styles.css) and a chevron at its end collapses it, leaving, like the
  * graph view's closed controls, only a chevron in that same place to open
  * it again. It starts open.
  */
-export function addPdfToolbar(el: HTMLElement, controls: ZoomControls, collapsible: boolean): HTMLElement {
+export function addPdfToolbar(el: HTMLElement, controls: ToolbarControls, collapsible: boolean): HTMLElement {
 	const toolbarEl = el.createDiv(collapsible ? 'master-plugin-molecule-toolbar mod-collapsible' : 'master-plugin-molecule-toolbar');
 	const barEl = toolbarEl.createDiv('pdf-toolbar');
 	const leftEl = barEl.createDiv('pdf-toolbar-left');
-	const button = (parentEl: HTMLElement, cls: string, icon: string, tooltip: string, onClick: () => void) => {
+	const button = (parentEl: HTMLElement, cls: string, icon: string, tooltip: string, onClick: (buttonEl: HTMLElement) => void) => {
 		const buttonEl = parentEl.createDiv(cls);
 		setIcon(buttonEl, icon);
 		setTooltip(buttonEl, tooltip);
 		buttonEl.addEventListener('click', (evt) => {
 			evt.stopPropagation();
-			onClick();
+			onClick(buttonEl);
 		});
 	};
 	button(leftEl, 'clickable-icon', 'lucide-zoom-out', 'Zoom out', () => controls.zoom(1 / ZOOM_STEP));
@@ -41,6 +48,21 @@ export function addPdfToolbar(el: HTMLElement, controls: ZoomControls, collapsib
 	button(leftEl, 'clickable-icon', 'lucide-zoom-in', 'Zoom in', () => controls.zoom(ZOOM_STEP));
 	leftEl.createDiv('pdf-toolbar-spacer');
 	button(leftEl, 'clickable-icon', 'lucide-rotate-ccw', 'Reset view', () => controls.resetView());
+	leftEl.createDiv('pdf-toolbar-divider');
+	button(leftEl, 'clickable-icon', 'lucide-shapes', 'Style', (buttonEl) => {
+		const menu = new Menu();
+		for (const [style, name] of Object.entries(STYLE_NAMES) as [StructureStyle, string][]) {
+			menu.addItem((item) =>
+				item
+					.setTitle(name)
+					.setChecked(controls.style === style)
+					.setDisabled(!controls.canDraw(style))
+					.onClick(() => controls.setStyle(style)),
+			);
+		}
+		const { x, bottom, width } = buttonEl.getBoundingClientRect();
+		menu.setParentElement(buttonEl).showAtPosition({ x, y: bottom, width, overlap: true });
+	});
 	if (!collapsible) return toolbarEl;
 
 	const cornerEl = toolbarEl.createDiv('graph-controls is-close');
