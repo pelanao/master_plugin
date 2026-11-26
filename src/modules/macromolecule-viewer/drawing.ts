@@ -21,7 +21,7 @@ export interface Structure {
 /** One structure drawn into `el`, redrawn or restyled in place. */
 export class StructureDrawing implements ZoomControls {
 	private renderer: StructureRenderer | null = null;
-	/** Holds the viewer and, in the PDF look, its toolbar. */
+	/** Holds the viewer and its toolbar. */
 	private frameEl: HTMLElement | null = null;
 	/** Bumped on each draw and dispose, so a draw that finishes late is dropped. */
 	private draws = 0;
@@ -42,12 +42,10 @@ export class StructureDrawing implements ZoomControls {
 		const viewer = await this.files.load(RENDERERS[renderer].file);
 		if (draw !== this.draws) return;
 		const { look } = this.settings();
-		// Standard keeps the viewer on its own, as before the other looks. Note
-		// frames it like a PDF: in notes with the toolbar, in its tab without.
-		const frame = look === 'note' ? 'pdf' : look;
-		this.frameEl = frame === 'standard' ? null : this.el.createDiv(`master-plugin-molecule-frame mod-${frame}`);
-		if (this.frameEl && frame === 'pdf' && !(look === 'note' && this.inTab)) addPdfToolbar(this.frameEl, this);
-		const viewerEl = (this.frameEl ?? this.el).createDiv('master-plugin-molecule-viewer');
+		// Both looks frame it like a PDF; Note's tab without the toolbar.
+		this.frameEl = this.el.createDiv('master-plugin-molecule-frame mod-pdf');
+		if (!(look === 'note' && this.inTab)) addPdfToolbar(this.frameEl, this);
+		const viewerEl = this.frameEl.createDiv('master-plugin-molecule-viewer');
 		// Removed with viewerEl on dispose. Caught on the way down to 3Dmol's
 		// canvas, whose wheel listener zooms and stops the page scrolling.
 		const guardWheel = (evt: WheelEvent) => {

@@ -1,10 +1,9 @@
 import { App, Component, setIcon, setTooltip, TFile } from 'obsidian';
 
 /** Prototype looks for the viewers, imitating Obsidian's own file views. */
-export type ViewerLook = 'standard' | 'pdf' | 'image' | 'note';
+export type ViewerLook = 'pdf' | 'image' | 'note';
 
 export const LOOK_NAMES: Record<ViewerLook, string> = {
-	standard: 'Standard',
 	pdf: 'PDF',
 	image: 'Image',
 	note: 'Note',
@@ -34,17 +33,6 @@ export function addPdfToolbar(el: HTMLElement, controls: ZoomControls): void {
 	button('lucide-zoom-in', 'Zoom in', () => controls.zoom(ZOOM_STEP));
 	barEl.createDiv('pdf-toolbar-spacer');
 	button('lucide-rotate-ccw', 'Reset view', () => controls.resetView());
-}
-
-/** An embed's `|300` or `|300x200`, which sizes it in the Image look, like an image. */
-export interface ImageSize {
-	width: number;
-	height?: number;
-}
-
-export function parseImageSize(alt: string | null): ImageSize | undefined {
-	const [, width, height] = /^\s*(\d+)(?:x(\d+))?\s*$/.exec(alt ?? '') ?? [];
-	return width ? { width: Number(width), ...(height && { height: Number(height) }) } : undefined;
 }
 
 /** Obsidian's backlinks footer (not public): what the core Backlinks pane and notes show. */

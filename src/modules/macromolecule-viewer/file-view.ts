@@ -133,7 +133,9 @@ export class StructureFileView extends FileView implements LiveViewer {
 		const { renderer, style, look } = this.settings();
 		this.drawing.dispose();
 		this.clear();
-		for (const name of ['pdf', 'image', 'note'])
+		// Image is the PDF layout with mod-image on top, which drops the frame's box.
+		this.contentEl.toggleClass('mod-pdf', look === 'pdf' || look === 'image');
+		for (const name of ['image', 'note'])
 			this.contentEl.toggleClass(`mod-${name}`, look === name);
 		if (look === 'note') {
 			this.layout = this.addChild(new Component());
@@ -147,7 +149,7 @@ export class StructureFileView extends FileView implements LiveViewer {
 			this.bodyEl = bodyEl;
 			this.setNoteHeight();
 		}
-		if (look === 'pdf') {
+		if (look === 'pdf' || look === 'image') {
 			this.layout = this.addChild(new Component());
 			this.bodyEl = this.contentEl.createDiv('master-plugin-molecule-page');
 			addNoteFooter(this.app, this.layout, this.contentEl, this.file);

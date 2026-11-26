@@ -589,6 +589,16 @@ describe('older saved settings', () => {
 		);
 	});
 
+	test('a saved Standard look, removed, loads as PDF; Image and Note are kept', () => {
+		const fake = fakeApp();
+		(fake.app.workspace as Record<string, unknown>).trigger = () => {};
+		const lookAfterLoad = (look: string) => {
+			const p = fakePlugin({ enabled: true, modules: { [ID]: { enabled: false, settings: { look } } } }, fake);
+			return p.modules.all.find((m: { id: string }) => m.id === ID).settings.look;
+		};
+		assert.deepEqual(['standard', 'image', 'note'].map(lookAfterLoad), ['pdf', 'image', 'note']);
+	});
+
 	test('drop the Structure tab height, which the tab no longer has', () => {
 		const fake = fakeApp();
 		(fake.app.workspace as Record<string, unknown>).trigger = () => {};
@@ -655,9 +665,7 @@ describe('viewer looks', () => {
 
 	test('each look frames the viewer as it says, in a note and in a tab', async () => {
 		const viewer = 'master-plugin-molecule-viewer';
-		assert.deepEqual((await drawn('standard', false))[0], [viewer]);
 		assert.deepEqual(await drawn('pdf', true), [['master-plugin-molecule-frame mod-pdf'], ['pdf-toolbar', viewer]]);
-		assert.deepEqual(await drawn('image', false), [['master-plugin-molecule-frame mod-image'], [viewer]]);
 		assert.deepEqual(await drawn('note', false), [['master-plugin-molecule-frame mod-pdf'], ['pdf-toolbar', viewer]], 'in notes, as PDF');
 		assert.deepEqual(await drawn('note', true), [['master-plugin-molecule-frame mod-pdf'], [viewer]], 'in its tab, the frame only');
 	});
@@ -708,7 +716,7 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 	const pdb = { path: 'proteins/sh2.pdb', name: 'sh2.pdb', basename: 'sh2', extension: 'pdb' };
 	async function open(
 		load: () => Promise<unknown> = async () => ({ createRenderer: () => ({ load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose() {} }) }),
-		look: ViewerLook = 'standard',
+		look: ViewerLook = 'pdf',
 	) {
 		const app = { vault: { cachedRead: async () => 'ATOM' }, workspace: { getLeavesOfType: () => [] } };
 		const view = new StructureFileView({ app } as never, () => ({ ...DEFAULTS, look }), new Set(), { load } as never, async () => {});
@@ -719,12 +727,6 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		return { view, el: view.contentEl as unknown as FakeElement };
 	}
 
-	test('the viewer alone fills the tab', async () => {
-		const { el } = await open();
-		assert.ok(el.hasClass('master-plugin-molecule-view'));
-		assert.deepEqual(el.children.map((c) => [...c.classes].join(' ')), ['master-plugin-molecule-viewer']);
-	});
-
 	test('in the PDF look, the backlinks footer is below the viewer, and goes on redraw', async () => {
 		const { view, el } = await open(undefined, 'pdf');
 		const classes = () => el.children.map((c) => [...c.classes].join(' '));
@@ -733,6 +735,12 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		assert.deepEqual(el.children[0]!.children.map((c) => [...c.classes].join(' ')), ['master-plugin-molecule-frame mod-pdf']);
 		await view.onLoadFile(pdb as never);
 		assert.deepEqual(classes(), ['master-plugin-molecule-page', footer], 'not doubled');
+	});
+
+	test('the Image look is the PDF layout, marked to drop the box', async () => {
+		const { el } = await open(undefined, 'image');
+		assert.deepEqual(el.children.map((c) => [...c.classes].join(' ')), ['master-plugin-molecule-page', 'markdown-source-view cm-s-obsidian mod-cm6 is-live-preview']);
+		assert.ok(el.hasClass('mod-pdf') && el.hasClass('mod-image'));
 	});
 
 	test("the tab's icon is the module's", async () => {
@@ -751,6 +759,6 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		const { el } = await open(async () => {
 			throw new Error('broken');
 		});
-		assert.deepEqual(el.children.map((c) => c.text), ["Couldn't show the structure: Error: broken"]);
+		assert.deepEqual(el.children[0]!.children.map((c) => c.text), ["Couldn't show the structure: Error: broken"], 'in the page, above the footer');
 	});
 });

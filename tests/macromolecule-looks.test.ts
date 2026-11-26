@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Component, FakeElement } from 'obsidian';
-import { addNoteLayout, addPdfToolbar, parseImageSize } from '../src/modules/macromolecule-viewer/looks';
+import { addNoteLayout, addPdfToolbar } from '../src/modules/macromolecule-viewer/looks';
 
 const classesOf = (el: FakeElement) => el.children.map((c) => [...c.classes].join(' '));
 
@@ -16,12 +16,6 @@ describe('viewer looks', () => {
 		for (const b of barEl.children.filter((c) => c.hasClass('clickable-icon'))) b.click({ stopPropagation: () => stopped++ });
 		assert.deepEqual(calls, ['out', 'in', 'reset']);
 		assert.equal(stopped, 3, "a click doesn't reach the note");
-	});
-
-	test('an embed size reads like an image size', () => {
-		assert.deepEqual(parseImageSize('300'), { width: 300 });
-		assert.deepEqual(parseImageSize('300x200'), { width: 300, height: 200 });
-		for (const alt of [null, '', 'sh2.pdb', '300px', 'x200']) assert.equal(parseImageSize(alt), undefined);
 	});
 
 	test("the note layout, as in Live Preview, has the title, the body and the backlinks footer, without Backlinks' list while it's off", async () => {

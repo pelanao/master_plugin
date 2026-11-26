@@ -82,6 +82,8 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 			tabHeightPercent,
 			...kept
 		} = saved as Record<string, unknown>;
+		// The Standard look was removed: it falls back to the default.
+		if (kept.look === 'standard') delete kept.look;
 		return kept;
 	}
 

@@ -1,6 +1,5 @@
 import { App, MarkdownRenderChild, TFile } from 'obsidian';
 import { LiveViewer, Structure, StructureDrawing } from './drawing';
-import type { ImageSize } from './looks';
 import { OpenInTabButton } from './open-button';
 import type { StructureFormat } from './renderer';
 import {
@@ -23,8 +22,6 @@ const FORMATS_BY_EXTENSION: Record<string, StructureFormat> = {
 export interface BlockOptions {
 	/** Path to the structure file. */
 	file: string;
-	/** An embed's `|300` or `|300x200`, used in the Image look. */
-	imageSize?: ImageSize;
 }
 
 export const STRUCTURE_EXTENSIONS = Object.keys(FORMATS_BY_EXTENSION);
@@ -83,23 +80,13 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 		this.unload();
 	}
 
-	/** An embed's size, in the Image look. */
-	private imageSize(): ImageSize | undefined {
-		return this.settings().look === 'image' ? this.options.imageSize : undefined;
-	}
-
-	/** In the Image look the embed's size, else the Viewer size setting's width. */
 	private setWidth(): void {
-		const imageWidth = this.imageSize()?.width;
-		const width = imageWidth ? `${imageWidth}px` : cssWidth(this.settings(), BLOCK_WIDTH);
-		this.containerEl.setCssProps({ '--master-plugin-molecule-width': width });
+		this.containerEl.setCssProps({ '--master-plugin-molecule-width': cssWidth(this.settings(), BLOCK_WIDTH) });
 	}
 
 	/** In %, waits for the pane: a block is drawn before it's put on the page. */
 	private setHeight(): void {
 		const settings = this.settings();
-		const imageHeight = this.imageSize()?.height;
-		if (imageHeight) return this.containerEl.setCssProps({ '--master-plugin-molecule-height': `${imageHeight}px` });
 		if (settings.heightUnit === '%' && !this.pane) return;
 		const px = viewerHeight(settings, BLOCK_HEIGHT, this.pane?.clientHeight ?? 0);
 		this.containerEl.setCssProps({ '--master-plugin-molecule-height': `${px}px` });

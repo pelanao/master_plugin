@@ -198,11 +198,7 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	--master-plugin-molecule-height: 100%;
 }
 
-/*
- * Prototype looks (Viewer look setting). PDF: framed like Obsidian's
- * `.pdf-embed`, toolbar on top. Image: rounded like `.image-embed img`, and
- * the tab keeps page margins like the image view.
- */
+/* Prototype looks (Viewer look setting): framed like Obsidian's `.pdf-embed`, toolbar on top. */
 .master-plugin-molecule-frame.mod-pdf {
 	display: flex;
 	flex-direction: column;
@@ -211,16 +207,13 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	overflow: hidden;
 }
 
-.master-plugin-molecule-frame.mod-image {
-	border-radius: var(--image-radius);
-	overflow: hidden;
+/* Image: the PDF look without the box, in the tab. */
+.master-plugin-molecule-view.mod-image .master-plugin-molecule-frame {
+	border: none;
+	border-radius: 0;
 }
 
-.master-plugin-molecule-view.mod-image {
-	padding: var(--file-margins);
-}
-
-/* PDF: the viewer fills the tab, and the backlinks footer is below it, as at the end of a note. */
+/* PDF and Image: the viewer fills the tab, and the backlinks footer is below it, as at the end of a note. */
 .master-plugin-molecule-view.mod-pdf {
 	overflow-y: auto;
 }

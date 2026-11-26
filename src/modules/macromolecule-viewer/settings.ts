@@ -81,7 +81,7 @@ export const DEFAULT_MACROMOLECULE_VIEWER_SETTINGS: MacromoleculeViewerSettings 
 	backgroundColor: '#ffffff',
 	backgroundOpacity: 100,
 	holdToZoom: false,
-	look: 'standard',
+	look: 'pdf',
 };
 
 /** The height in `keys` in pixels, in a pane whose visible height is `paneHeight`. */
@@ -206,7 +206,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Viewer look (prototype)',
-			'Standard: as before. PDF: like a PDF, framed, with a toolbar to zoom and reset the view; the tab has the backlinks below it, like a note. Image: like an image, rounded and unframed; embeds take a size in pixels like ![[file.pdb|300]] or ![[file.pdb|300x200]], and the tab keeps page margins. Note: the tab shows the file name, the viewer at the Viewer size height and the backlinks, like a note in Live Preview, the viewer framed like a PDF; viewers in notes look PDF.',
+			'PDF: like a PDF, framed, with a toolbar to zoom and reset the view; the tab has the backlinks below it, like a note. Image: the same as PDF, but in the tab the viewer has no box around it. Note: the tab shows the file name, the viewer at the Viewer size height and the backlinks, like a note in Live Preview, the viewer framed like a PDF; viewers in notes look PDF.',
 			(row) =>
 				row.addDropdown((dropdown) =>
 					dropdown
