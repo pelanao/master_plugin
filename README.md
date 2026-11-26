@@ -1,6 +1,6 @@
 # Daniel's master plugin
 
-**Version on `main`: 1.3.3**
+**Version on `main`: 1.3.4**
 
 Obsidian (https://obsidian.md).
 
