@@ -15,9 +15,19 @@ export const STYLE_NAMES: Record<StructureStyle, string> = {
 	line: 'Lines',
 };
 
+/** What a structure is centred on, and what it rotates around. */
+export type StructureCentre = 'atoms' | 'outline';
+
+export const CENTRE_NAMES: Record<StructureCentre, string> = {
+	atoms: 'Average atom position',
+	outline: 'Middle of the outline',
+};
+
 export interface StructureRenderer {
-	/** Fitted to the container, but for `covered` pixels at its top and bottom each. */
-	load(data: string, format: StructureFormat, covered?: number): Promise<void>;
+	/** Fitted to the container, but for `covered` pixels at its top and bottom each, centred as `centre` says. */
+	load(data: string, format: StructureFormat, covered?: number, centre?: StructureCentre): Promise<void>;
+	/** Centre it again as `centre` says, fitted, keeping the rotation. */
+	setCentre(centre: StructureCentre): void;
 	/** Fit the structure to the container's current size again, keeping the rotation. */
 	fit(): void;
 	setStyle(style: StructureStyle): void;

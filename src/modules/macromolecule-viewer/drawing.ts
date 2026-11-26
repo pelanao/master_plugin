@@ -66,7 +66,7 @@ export class StructureDrawing implements ToolbarControls {
 			frameEl.setCssProps({ '--master-plugin-toolbar-height': `${covered}px` });
 			created.resize();
 		}
-		await created.load(structure.data, structure.format, covered);
+		await created.load(structure.data, structure.format, covered, this.settings().centre);
 		created.setStyle(style);
 		created.setBackground(...backgroundOf(this.settings()));
 	}
@@ -84,6 +84,7 @@ export class StructureDrawing implements ToolbarControls {
 	settingsChanged(before: MacromoleculeViewerSettings): void {
 		const now = this.settings();
 		if (String(backgroundOf(now)) !== String(backgroundOf(before))) this.renderer?.setBackground(...backgroundOf(now));
+		if (now.centre !== before.centre) this.renderer?.setCentre(now.centre);
 	}
 
 	zoom(factor: number): void {

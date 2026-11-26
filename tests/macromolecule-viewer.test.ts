@@ -232,12 +232,13 @@ describe('settings changes reach viewers already on screen', () => {
 		opacities?: number[];
 		resizes: number;
 		fits: number;
+		centres: string[];
 		disposed: boolean;
 	}
 	const drawn: Drawn[] = [];
 	const fakeViewer = (backend: string) => ({
 		createRenderer: (container: FakeEl) => {
-			const d: Drawn = { backend, styles: [], backgrounds: [], resizes: 0, fits: 0, disposed: false };
+			const d: Drawn = { backend, styles: [], backgrounds: [], resizes: 0, fits: 0, centres: [], disposed: false };
 			drawn.push(d);
 			return {
 				load: async () => {},
@@ -248,6 +249,7 @@ describe('settings changes reach viewers already on screen', () => {
 				},
 				resize: () => d.resizes++,
 				fit: () => d.fits++,
+				setCentre: (centre: string) => d.centres.push(centre),
 				dispose: () => {
 					d.disposed = true;
 					container.remove();
@@ -288,6 +290,19 @@ describe('settings changes reach viewers already on screen', () => {
 		const off = () => p.modules.setEnabled(mod, false);
 		return { mod, plain, second, row, off };
 	}
+
+	test('Centre: 3Dmol\'s own by default, changed in place on every viewer', async () => {
+		const { mod, row, off } = await setUp();
+		assert.equal(mod.settings.centre, 'atoms');
+		const centre = row('Centre');
+		assert.deepEqual(Object.keys(centre?.dropdowns[0]?.options ?? {}), ['atoms', 'outline']);
+		await centre?.dropdowns[0]?.changed?.('outline');
+		await settle();
+		assert.equal(mod.settings.centre, 'outline');
+		assert.deepEqual(drawn.map((d) => d.centres), [['outline'], ['outline']]);
+		assert.equal(drawn.length, 2, 'no new viewers');
+		await off();
+	});
 
 	test('the height changes in place, without drawing again', async () => {
 		const { plain, second, row, off } = await setUp();

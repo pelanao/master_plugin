@@ -1,5 +1,5 @@
 import { createViewer, GLModel, GLViewer } from '3dmol';
-import type { StructureFormat, StructureRenderer, StructureStyle } from './renderer';
+import type { StructureCentre, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
 import { STYLE_RULES } from './threedmol-styles';
 
 /*
@@ -16,6 +16,11 @@ const MIN_REACH = 5;
 /** 3Dmol's sphere radius for elements missing from its table, in Å. */
 const DEFAULT_RADIUS = 1.5;
 
+type Point = [x: number, y: number, z: number];
+
+const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const distance = (a: Point, b: Point) => Math.hypot(...minus(a, b));
+
 const FORMATS: Record<StructureFormat, string> = { pdb: 'pdb', mmcif: 'cif' };
 
 /** Watchers 3Dmol keeps but never stops (checked against 3dmol 2.5.5). */
@@ -29,47 +34,59 @@ class ThreeDmolRenderer implements StructureRenderer {
 	private loadedView: number[] = [];
 	/** Pixels hidden at the container's top and bottom each (see StructureRenderer.load). */
 	private covered = 0;
+	private centre: StructureCentre = 'atoms';
 
 	constructor(private readonly container: HTMLElement) {
 		this.viewer = createViewer(container, { backgroundAlpha: 0 });
 	}
 
-	async load(data: string, format: StructureFormat, covered = 0): Promise<void> {
+	async load(data: string, format: StructureFormat, covered = 0, centre: StructureCentre = 'atoms'): Promise<void> {
 		this.covered = covered;
+		this.centre = centre;
 		this.viewer.addModel(data, FORMATS[format]);
 		this.fit();
 		this.loadedView = this.viewer.getView() as number[];
 	}
 
+	setCentre(centre: StructureCentre): void {
+		this.centre = centre;
+		this.fit();
+	}
+
 	/*
 	 * zoomTo centres on the atoms' average position and fits the atoms'
 	 * centres, not their spheres, to the height only (3Dmol's field of view
-	 * is vertical; checked against 3dmol 2.5.5). Zoom out further so the
-	 * spheres (the largest any style draws) fit too, and the width and the
-	 * part the toolbar doesn't cover.
+	 * is vertical; checked against 3dmol 2.5.5). Then: centre as `centre`
+	 * says, and zoom so the spheres (the largest any style draws) fit around
+	 * that centre, in the width too and in the part the toolbar doesn't cover.
 	 */
 	fit(): void {
 		this.viewer.zoomTo();
 		const { offsetWidth: width, offsetHeight: height } = this.container;
-		const share = (Math.min(width, height - 2 * this.covered) / height) * this.centresShare();
-		if (share > 0 && share < 1) this.viewer.zoom(share);
-	}
-
-	/** How far the farthest atom's centre reaches from the centre, as a share of how far its sphere reaches. */
-	private centresShare(): number {
-		const atoms = this.viewer.selectedAtoms({});
-		if (atoms.length === 0) return 1;
-		const mean = (axis: 'x' | 'y' | 'z') => atoms.reduce((sum, atom) => sum + (atom[axis] ?? 0), 0) / atoms.length;
-		const [cx, cy, cz] = [mean('x'), mean('y'), mean('z')];
-		let centres = MIN_REACH;
-		let spheres = MIN_REACH;
-		for (const atom of atoms) {
-			const distance = Math.hypot((atom.x ?? 0) - cx, (atom.y ?? 0) - cy, (atom.z ?? 0) - cz);
-			const radius = (GLModel.vdwRadii as Record<string, number>)[atom.elem ?? ''] ?? DEFAULT_RADIUS;
-			centres = Math.max(centres, distance);
-			spheres = Math.max(spheres, distance + radius);
+		let share = Math.min(width, height - 2 * this.covered) / height;
+		const atoms = this.viewer.selectedAtoms({}).map((atom): [Point, number] => [
+			[atom.x ?? 0, atom.y ?? 0, atom.z ?? 0],
+			(GLModel.vdwRadii as Record<string, number>)[atom.elem ?? ''] ?? DEFAULT_RADIUS,
+		]);
+		if (atoms.length > 0) {
+			const average = [0, 1, 2].map((axis) => atoms.reduce((sum, [point]) => sum + point[axis]!, 0) / atoms.length) as Point;
+			const outline = [0, 1, 2].map((axis) => {
+				let min = Infinity;
+				let max = -Infinity;
+				for (const [point] of atoms) {
+					min = Math.min(min, point[axis]!);
+					max = Math.max(max, point[axis]!);
+				}
+				return (min + max) / 2;
+			}) as Point;
+			const centre = this.centre === 'outline' ? outline : average;
+			const reach = (from: Point, radii: boolean) =>
+				atoms.reduce((most, [point, radius]) => Math.max(most, distance(point, from) + (radii ? radius : 0)), MIN_REACH);
+			const [, , , cameraAt, ...rotation] = this.viewer.getView() as number[];
+			this.viewer.setView([...minus([0, 0, 0], centre), cameraAt!, ...rotation]);
+			share *= reach(average, false) / reach(centre, true);
 		}
-		return centres / spheres;
+		if (share > 0 && share !== 1) this.viewer.zoom(share);
 	}
 
 	zoom(factor: number): void {

@@ -2,7 +2,7 @@ import { Platform, Setting, SettingDefinitionItem, setTooltip, TextComponent } f
 import { NumberRange, setUpNumberInput } from '../../ui/number-input';
 import { settingRow } from '../../ui/setting-definitions';
 import { LOOK_NAMES, ViewerLook } from './looks';
-import { RENDERERS, RendererId, STYLE_NAMES, StructureStyle } from './renderer';
+import { CENTRE_NAMES, RENDERERS, RendererId, STYLE_NAMES, StructureCentre, StructureStyle } from './renderer';
 
 export type SizeUnit = 'px' | '%';
 
@@ -42,6 +42,8 @@ export interface MacromoleculeViewerSettings {
 	renderer: RendererId;
 	/** How structures are drawn. */
 	style: StructureStyle;
+	/** What a structure is centred on and rotates around. */
+	centre: StructureCentre;
 	/** Unit of a viewer's width and height in a note. */
 	heightUnit: SizeUnit;
 	/** Viewer height in pixels, while `heightUnit` is px. */
@@ -69,6 +71,7 @@ export interface MacromoleculeViewerSettings {
 export const DEFAULT_MACROMOLECULE_VIEWER_SETTINGS: MacromoleculeViewerSettings = {
 	renderer: '3dmol',
 	style: 'cartoon',
+	centre: 'atoms',
 	heightUnit: 'px',
 	height: 400,
 	heightPercent: 50,
@@ -138,6 +141,20 @@ export function macromoleculeViewerSettingDefinitions(
 						.setValue(settings.style)
 						.onChange(async (value) => {
 							settings.style = value as StructureStyle;
+							await save();
+						}),
+				),
+		),
+		settingRow(
+			'Centre',
+			'Average atom position: 3Dmol\'s own; a lopsided structure can look off-centre. Middle of the outline: looks centred, and rotates around that middle, which may have few atoms near it.',
+			(row) =>
+				row.addDropdown((dropdown) =>
+					dropdown
+						.addOptions(CENTRE_NAMES)
+						.setValue(settings.centre)
+						.onChange(async (value) => {
+							settings.centre = value as StructureCentre;
 							await save();
 						}),
 				),
