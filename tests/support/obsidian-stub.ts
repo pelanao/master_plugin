@@ -423,6 +423,9 @@ export class FileView extends Component {
 	async onClose(): Promise<void> {}
 	async onRename(): Promise<void> {}
 }
+export class EditableFileView extends FileView {
+	async onOpen(): Promise<void> {}
+}
 export class MarkdownRenderChild extends Component {
 	constructor(public containerEl: unknown) {
 		super();

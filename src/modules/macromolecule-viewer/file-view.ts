@@ -1,6 +1,7 @@
 import {
 	App,
 	Component,
+	EditableFileView,
 	FileView,
 	Menu,
 	Notice,
@@ -22,11 +23,12 @@ export const STRUCTURE_VIEW_TYPE = 'master-plugin-structure';
 
 /**
  * A structure file in its own tab, like Obsidian's PDF view: the 3D viewer
- * fills the tab, renaming is the tab header's title, and backlinks are the
- * core Backlinks pane's. In the Note look it's laid out like a note
+ * fills the tab, renaming is the tab header's title, the tab's menu has
+ * the file's options (rename, delete, those of the file menu), and
+ * backlinks are the core Backlinks pane's. In the Note look it's laid out like a note
  * instead. Follows settings changes while open.
  */
-export class StructureFileView extends FileView implements LiveViewer {
+export class StructureFileView extends EditableFileView implements LiveViewer {
 	private readonly drawing: StructureDrawing;
 	/** The Note and PDF looks' layout (with the backlinks footer), the Note look's inline title and the body the drawing goes in; rebuilt on each redraw. */
 	private layout: Component | null = null;
@@ -60,7 +62,7 @@ export class StructureFileView extends FileView implements LiveViewer {
 		return STRUCTURE_EXTENSIONS.includes(extension);
 	}
 
-	/** The tab's menu picks the look, like the Viewer look setting. */
+	/** The tab's menu also picks the look, like the Viewer look setting. */
 	onPaneMenu(menu: Menu, source: string): void {
 		super.onPaneMenu(menu, source);
 		for (const [look, name] of Object.entries(LOOK_NAMES) as [
@@ -78,6 +80,7 @@ export class StructureFileView extends FileView implements LiveViewer {
 	}
 
 	async onOpen(): Promise<void> {
+		await super.onOpen(); // makes the header's title rename the file
 		this.viewers.add(this);
 	}
 
