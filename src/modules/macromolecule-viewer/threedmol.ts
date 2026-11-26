@@ -1,4 +1,4 @@
-import { createViewer, GLViewer } from '3dmol';
+import { createViewer, GLModel, GLViewer } from '3dmol';
 import type { StructureFormat, StructureRenderer, StructureStyle } from './renderer';
 import { STYLE_RULES } from './threedmol-styles';
 
@@ -11,6 +11,10 @@ export function createRenderer(container: HTMLElement): StructureRenderer {
 }
 
 const ZOOM_ANIMATION_MS = 150;
+/** zoomTo's smallest reach from the centre, in Å. */
+const MIN_REACH = 5;
+/** 3Dmol's sphere radius for elements missing from its table, in Å. */
+const DEFAULT_RADIUS = 1.5;
 
 const FORMATS: Record<StructureFormat, string> = { pdb: 'pdb', mmcif: 'cif' };
 
@@ -38,16 +42,34 @@ class ThreeDmolRenderer implements StructureRenderer {
 	}
 
 	/*
-	 * zoomTo centres on the atoms' average position and fits the structure
-	 * to the height only (3Dmol's field of view is vertical; checked against
-	 * 3dmol 2.5.5). Zoom out further so it also fits the width and the part
-	 * the toolbar doesn't cover.
+	 * zoomTo centres on the atoms' average position and fits the atoms'
+	 * centres, not their spheres, to the height only (3Dmol's field of view
+	 * is vertical; checked against 3dmol 2.5.5). Zoom out further so the
+	 * spheres (the largest any style draws) fit too, and the width and the
+	 * part the toolbar doesn't cover.
 	 */
 	fit(): void {
 		this.viewer.zoomTo();
 		const { offsetWidth: width, offsetHeight: height } = this.container;
-		const share = Math.min(width, height - 2 * this.covered) / height;
+		const share = (Math.min(width, height - 2 * this.covered) / height) * this.centresShare();
 		if (share > 0 && share < 1) this.viewer.zoom(share);
+	}
+
+	/** How far the farthest atom's centre reaches from the centre, as a share of how far its sphere reaches. */
+	private centresShare(): number {
+		const atoms = this.viewer.selectedAtoms({});
+		if (atoms.length === 0) return 1;
+		const mean = (axis: 'x' | 'y' | 'z') => atoms.reduce((sum, atom) => sum + (atom[axis] ?? 0), 0) / atoms.length;
+		const [cx, cy, cz] = [mean('x'), mean('y'), mean('z')];
+		let centres = MIN_REACH;
+		let spheres = MIN_REACH;
+		for (const atom of atoms) {
+			const distance = Math.hypot((atom.x ?? 0) - cx, (atom.y ?? 0) - cy, (atom.z ?? 0) - cz);
+			const radius = (GLModel.vdwRadii as Record<string, number>)[atom.elem ?? ''] ?? DEFAULT_RADIUS;
+			centres = Math.max(centres, distance);
+			spheres = Math.max(spheres, distance + radius);
+		}
+		return centres / spheres;
 	}
 
 	zoom(factor: number): void {
