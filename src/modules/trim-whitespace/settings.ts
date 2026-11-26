@@ -25,6 +25,8 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 	trailingLines: true,
 	trailingLinesToKeep: 0,
 	leadingSpaces: true,
+	leadingSpacesToTabs: false,
+	spacesPerTab: 4,
 	multipleSpaces: true,
 	multipleTabs: false,
 	multipleLines: false,
@@ -33,6 +35,7 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 };
 
 const DELAY_RANGE: NumberRange = { min: 0, max: 5, decimals: 1, digits: 2 };
+const SPACES_PER_TAB_RANGE: NumberRange = { min: 1, max: 8, decimals: 0, digits: 1 };
 const LINES_RANGE = { min: 0, max: 5, decimals: 0, digits: 1 } satisfies NumberRange;
 
 /**
@@ -111,6 +114,14 @@ export function trimWhitespaceSettingDefinitions(
 				'Trim leading spaces',
 				'Remove spaces from the indentation of each line, also when they come after a tab. Tabs are kept. Text indented only with spaces, such as indented code blocks or lists, loses its indentation.',
 				'leadingSpaces',
+			),
+			settingRow(
+				'Turn leading spaces into tabs',
+				'Turn each run of this many spaces in the indentation of a line into a tab. With trim leading spaces on, the spaces left over are then removed.',
+				(row) =>
+					row
+						.addText(numberInput(row, SPACES_PER_TAB_RANGE, 'spacesPerTab'))
+						.addToggle(toggleInput('leadingSpacesToTabs')),
 			),
 		]),
 

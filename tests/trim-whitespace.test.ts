@@ -74,6 +74,13 @@ describe('start of lines', () => {
 		assert.equal(trim('  a\n\tb\n \t c\n\t\t  d', on), 'a\n\tb\n\tc\n\t\td');
 	});
 
+	test('turns leading spaces into tabs', () => {
+		const tabs = { leadingSpacesToTabs: true, spacesPerTab: 4 };
+		assert.equal(trim('- a\n    - b\n         - c\n  d  e', tabs), '- a\n\t- b\n\t\t - c\n  d  e');
+		assert.equal(trim('         - c', { ...tabs, ...on }), '\t\t- c');
+		assert.equal(trim('\t  x', { ...tabs, spacesPerTab: 2 }), '\t\tx');
+	});
+
 	test('the example: spaces after a tab go, tab levels stay', () => {
 		const note = 'random text\n\tqfewh\n\t  vwecs je. 3rewf. 2.\n\t\tersdfe';
 		assert.equal(trim(note, on), 'random text\n\tqfewh\n\tvwecs je. 3rewf. 2.\n\t\tersdfe');

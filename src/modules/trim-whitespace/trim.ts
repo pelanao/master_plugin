@@ -22,6 +22,9 @@ export interface TrimOptions {
 	 * tabs. Tabs are kept.
 	 */
 	leadingSpaces: boolean;
+	/** Turn each run of `spacesPerTab` spaces in the indentation into a tab. */
+	leadingSpacesToTabs: boolean;
+	spacesPerTab: number;
 	/** Turn runs of spaces between words into one space. */
 	multipleSpaces: boolean;
 	/** Turn runs of tabs between words into one tab. */
@@ -100,7 +103,7 @@ export function findTrimEdits(text: string, options: TrimOptions): TrimEdit[] {
 		if (kind === 'text' && /^[ \t]*$/.test(line)) {
 			// Blank line: remove what the leading and trailing rules allow.
 			let kept = trailing ? line.replace(trailing, '') : line;
-			if (options.leadingSpaces) kept = kept.replace(/ /g, '');
+			kept = kept.replace(/ +/g, (spaces) => indentSpaces(spaces, options));
 			blanks.add(
 				lineStart,
 				lineEnd,
@@ -167,7 +170,7 @@ function lineEdits(
 	const edits: TrimEdit[] = [];
 
 	const indent = /^[ \t]*/.exec(line)?.[0] ?? '';
-	if (options.leadingSpaces) edits.push(...indentSpaceEdits(indent, lineStart));
+	edits.push(...indentSpaceEdits(indent, lineStart, options));
 
 	if (options.multipleSpaces || options.multipleTabs) {
 		edits.push(...collapseEdits(line, lineStart, options));
@@ -179,14 +182,25 @@ function lineEdits(
 }
 
 /**
- * Remove every run of spaces in `indent`, keeping its tabs:
- * `\t  text` becomes `\ttext`, ` \t text` becomes `\ttext`.
+ * Edits for each run of spaces in `indent`, keeping its tabs. With trim
+ * leading spaces on, `\t  text` becomes `\ttext`, ` \t text` becomes `\ttext`.
  */
-function indentSpaceEdits(indent: string, lineStart: number): TrimEdit[] {
-	return [...indent.matchAll(/ +/g)].map((match) => {
+function indentSpaceEdits(indent: string, lineStart: number, options: TrimOptions): TrimEdit[] {
+	const edits: TrimEdit[] = [];
+	for (const match of indent.matchAll(/ +/g)) {
+		const text = indentSpaces(match[0], options);
 		const from = lineStart + match.index;
-		return { from, to: from + match[0].length, text: '' };
-	});
+		if (text !== match[0]) edits.push({ from, to: from + match[0].length, text });
+	}
+	return edits;
+}
+
+/** What a run of indentation spaces becomes: tabs first, then leftover spaces trimmed. */
+function indentSpaces(spaces: string, options: TrimOptions): string {
+	const perTab = options.spacesPerTab;
+	const tabs = options.leadingSpacesToTabs ? Math.floor(spaces.length / perTab) : 0;
+	const rest = spaces.length - tabs * perTab;
+	return '\t'.repeat(tabs) + (options.leadingSpaces ? '' : ' '.repeat(rest));
 }
 
 /**
