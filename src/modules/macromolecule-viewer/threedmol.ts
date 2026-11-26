@@ -11,10 +11,6 @@ export function createRenderer(container: HTMLElement): StructureRenderer {
 }
 
 const ZOOM_ANIMATION_MS = 150;
-/** 3Dmol's zoomTo never zooms in closer than this distance from the centre. */
-const MIN_REACH = 5;
-
-type Point = [x: number, y: number, z: number];
 
 const FORMATS: Record<StructureFormat, string> = { pdb: 'pdb', mmcif: 'cif' };
 
@@ -27,45 +23,31 @@ interface ViewerWatchers {
 class ThreeDmolRenderer implements StructureRenderer {
 	private readonly viewer: GLViewer;
 	private loadedView: number[] = [];
+	/** Pixels hidden at the container's top and bottom each (see StructureRenderer.load). */
+	private covered = 0;
 
 	constructor(private readonly container: HTMLElement) {
 		this.viewer = createViewer(container, { backgroundAlpha: 0 });
 	}
 
-	async load(data: string, format: StructureFormat, fit = 1): Promise<void> {
+	async load(data: string, format: StructureFormat, covered = 0): Promise<void> {
+		this.covered = covered;
 		this.viewer.addModel(data, FORMATS[format]);
-		this.viewer.zoomTo();
-		this.centreOnBox(fit);
+		this.fit();
 		this.loadedView = this.viewer.getView() as number[];
 	}
 
 	/*
-	 * zoomTo centres on the atoms' average position, so a lopsided structure
-	 * sits off-centre. Move the centre to the middle of its bounding box, and
-	 * the camera to fit it from there the way zoomTo does: at a distance in
-	 * proportion to the farthest atom (checked against 3dmol 2.5.5), and
-	 * farther in proportion for a smaller `fit` share of the height.
+	 * zoomTo centres on the atoms' average position and fits the structure
+	 * to the height only (3Dmol's field of view is vertical; checked against
+	 * 3dmol 2.5.5). Zoom out further so it also fits the width and the part
+	 * the toolbar doesn't cover.
 	 */
-	private centreOnBox(fit: number): void {
-		const atoms: Point[] = this.viewer.selectedAtoms({}).map((atom) => [atom.x ?? 0, atom.y ?? 0, atom.z ?? 0]);
-		if (atoms.length === 0) return;
-		const middle = (axis: number) => {
-			let min = Infinity;
-			let max = -Infinity;
-			for (const atom of atoms) {
-				min = Math.min(min, atom[axis]!);
-				max = Math.max(max, atom[axis]!);
-			}
-			return (min + max) / 2;
-		};
-		const box: Point = [middle(0), middle(1), middle(2)];
-		const reach = ([x, y, z]: Point) =>
-			Math.sqrt(atoms.reduce((most, [ax, ay, az]) => Math.max(most, (ax - x) ** 2 + (ay - y) ** 2 + (az - z) ** 2), MIN_REACH ** 2));
-		const [px, py, pz, cameraAt, ...rotation] = this.viewer.getView() as number[];
-		const average: Point = [-px!, -py!, -pz!];
-		const cameraZ = (this.viewer as unknown as { CAMERA_Z: number }).CAMERA_Z;
-		const fittedAt = cameraZ - (cameraZ - cameraAt!) * (reach(box) / reach(average) / fit);
-		this.viewer.setView([-box[0], -box[1], -box[2], fittedAt, ...rotation]);
+	fit(): void {
+		this.viewer.zoomTo();
+		const { offsetWidth: width, offsetHeight: height } = this.container;
+		const share = Math.min(width, height - 2 * this.covered) / height;
+		if (share > 0 && share < 1) this.viewer.zoom(share);
 	}
 
 	zoom(factor: number): void {
@@ -74,7 +56,7 @@ class ThreeDmolRenderer implements StructureRenderer {
 
 	resetView(): void {
 		this.viewer.setView(this.loadedView);
-		this.viewer.render();
+		this.fit();
 	}
 
 	setStyle(style: StructureStyle): void {

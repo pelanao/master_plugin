@@ -68,7 +68,7 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 		if (sizeChanged(now, before, BLOCK_HEIGHT) || sizeChanged(now, before, BLOCK_WIDTH) || now.look !== before.look) {
 			this.setWidth();
 			this.setHeight();
-			this.drawing.resize();
+			this.drawing.refit();
 		}
 		this.openButton?.el.toggle(now.openFiles);
 		this.drawing.settingsChanged(before);

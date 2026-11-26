@@ -133,7 +133,10 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 		if (now.renderer !== before.renderer || now.look !== before.look)
 			return void this.redraw();
 		if (now.style !== before.style) this.drawing.setStyle(now.style);
-		if (sizeChanged(now, before, BLOCK_HEIGHT)) this.onResize();
+		if (sizeChanged(now, before, BLOCK_HEIGHT)) {
+			this.setNoteHeight();
+			this.drawing.refit();
+		}
 	}
 
 	shutDown(): void {

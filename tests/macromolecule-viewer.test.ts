@@ -231,12 +231,13 @@ describe('settings changes reach viewers already on screen', () => {
 		backgrounds: (string | null)[];
 		opacities?: number[];
 		resizes: number;
+		fits: number;
 		disposed: boolean;
 	}
 	const drawn: Drawn[] = [];
 	const fakeViewer = (backend: string) => ({
 		createRenderer: (container: FakeEl) => {
-			const d: Drawn = { backend, styles: [], backgrounds: [], resizes: 0, disposed: false };
+			const d: Drawn = { backend, styles: [], backgrounds: [], resizes: 0, fits: 0, disposed: false };
 			drawn.push(d);
 			return {
 				load: async () => {},
@@ -246,6 +247,7 @@ describe('settings changes reach viewers already on screen', () => {
 					d.opacities?.push(opacity);
 				},
 				resize: () => d.resizes++,
+				fit: () => d.fits++,
 				dispose: () => {
 					d.disposed = true;
 					container.remove();
@@ -295,6 +297,7 @@ describe('settings changes reach viewers already on screen', () => {
 		for (const el of [plain, second]) assert.equal(el.css['--master-plugin-molecule-height'], '650px');
 		assert.equal(drawn.length, 2, 'no new viewers');
 		assert.deepEqual(drawn.map((d) => d.resizes), [1, 1]);
+		assert.deepEqual(drawn.map((d) => d.fits), [1, 1], 'fitted to the new size');
 		await off();
 	});
 

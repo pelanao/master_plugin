@@ -59,14 +59,12 @@ export class StructureDrawing implements ZoomControls {
 		// In a tab the toolbar lies over the viewer, which reaches as far below
 		// the frame (see styles.css), so collapsing it doesn't move the view:
 		// fit the structure to the part between the two.
-		let fit = 1;
-		if (this.inTab) {
-			const barHeight = toolbarEl.offsetHeight;
-			frameEl.setCssProps({ '--master-plugin-toolbar-height': `${barHeight}px` });
+		const covered = this.inTab ? toolbarEl.offsetHeight : 0;
+		if (covered) {
+			frameEl.setCssProps({ '--master-plugin-toolbar-height': `${covered}px` });
 			created.resize();
-			fit = (viewerEl.offsetHeight - 2 * barHeight) / viewerEl.offsetHeight;
 		}
-		await created.load(structure.data, structure.format, fit);
+		await created.load(structure.data, structure.format, covered);
 		created.setStyle(style);
 		created.setBackground(...backgroundOf(this.settings()));
 	}
@@ -91,6 +89,12 @@ export class StructureDrawing implements ZoomControls {
 
 	resize(): void {
 		this.renderer?.resize();
+	}
+
+	/** After a Viewer size change: resized and fitted again, keeping the rotation. */
+	refit(): void {
+		this.renderer?.resize();
+		this.renderer?.fit();
 	}
 
 	dispose(): void {

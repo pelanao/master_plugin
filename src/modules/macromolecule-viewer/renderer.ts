@@ -16,14 +16,16 @@ export const STYLE_NAMES: Record<StructureStyle, string> = {
 };
 
 export interface StructureRenderer {
-	/** Fitted into the middle `fit` share (0-1) of the container's height. */
-	load(data: string, format: StructureFormat, fit?: number): Promise<void>;
+	/** Fitted to the container, but for `covered` pixels at its top and bottom each. */
+	load(data: string, format: StructureFormat, covered?: number): Promise<void>;
+	/** Fit the structure to the container's current size again, keeping the rotation. */
+	fit(): void;
 	setStyle(style: StructureStyle): void;
 	/** A CSS hex colour at `opacity` (0-1), or null for transparent (the note shows through). */
 	setBackground(color: string | null, opacity: number): void;
 	/** Zoom in (factor above 1) or out, keeping the rotation. */
 	zoom(factor: number): void;
-	/** Back to the zoom and rotation the structure was loaded with. */
+	/** Back to the rotation the structure was loaded with, fitted to the current size. */
 	resetView(): void;
 	/** Fit the drawing to the container's current size. */
 	resize(): void;
