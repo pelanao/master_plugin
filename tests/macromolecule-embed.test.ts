@@ -61,6 +61,7 @@ describe('structure embeds in reading view', () => {
 		const [postProcessor] = [...MarkdownPreviewRenderer.postProcessors].filter((p) => !before.has(p));
 		const section = new FakeElement();
 		const pdb = embed(section, 'sh2.pdb#chain');
+		pdb.appendText('sh2.pdb'); // the link text Obsidian puts in an embed until it loads it
 		const png = embed(section, 'photo.png');
 		const children: unknown[] = [];
 		(postProcessor as (el: unknown, ctx: unknown) => void)(section, {
@@ -70,6 +71,7 @@ describe('structure embeds in reading view', () => {
 		assert.deepEqual(made.map((m) => [m.path, m.sourcePath]), [['proteins/sh2.pdb', 'note.md']]);
 		assert.deepEqual(made[0]?.options, { file: 'proteins/sh2.pdb' });
 		assert.ok(pdb.hasClass('is-loaded'));
+		assert.deepEqual(pdb.children, [made[0]?.el], 'the link text is gone, the viewer in its place');
 		assert.equal(png.hasClass('is-loaded'), false, 'other embeds are left to Obsidian');
 		assert.deepEqual(children, [made[0]?.viewer]);
 		assert.ok(made[0]?.el.hasClass('interactive-child'));

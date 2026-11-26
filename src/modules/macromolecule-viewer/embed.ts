@@ -51,6 +51,7 @@ export function registerEmbeds(
 			const file = embeddedStructure(app, embedEl, ctx.sourcePath);
 			if (!file || embedEl.hasClass('is-loaded')) continue;
 			embedEl.addClass('is-loaded');
+			embedEl.empty(); // the link text Obsidian shows until it loads the embed, which it now won't
 			ctx.addChild(create(viewerHost(embedEl), { file: file.path }, ctx.sourcePath));
 		}
 	};
