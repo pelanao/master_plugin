@@ -4,7 +4,7 @@ import { addEditorExtension } from '../plugin-parts';
 import { BlockOptions, StructureBlock } from './block';
 import type { LiveViewer } from './drawing';
 import { registerEmbeds } from './embed';
-import { registerStructureFileView } from './file-view';
+import { registerStructureFileView, StructureFileView } from './file-view';
 import type { ViewerLook } from './looks';
 import {
 	DEFAULT_MACROMOLECULE_VIEWER_SETTINGS,
@@ -37,6 +37,8 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 	/** Settings as the viewers on screen last saw them. */
 	private shown!: MacromoleculeViewerSettings;
 	private running = false;
+	/** While unloading: structure tabs stay open for Obsidian to reopen (see onunload). */
+	private keepTabs = false;
 	/** The file view and the embeds, each registered while the module runs with its switch on. */
 	private readonly fileView = new WhileWanted(() =>
 		registerStructureFileView(
@@ -45,6 +47,7 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 			this.viewers,
 			this.viewerFiles,
 			(look) => this.setLook(look),
+			() => this.keepTabs,
 		),
 	);
 	private readonly embeds = new WhileWanted(() =>
@@ -65,10 +68,21 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 		this.syncSwitches();
 	}
 
+	/**
+	 * Like Obsidian for its plugins' views (checked against 1.15.1): when the
+	 * plugin unloads but isn't turned off by the user (Reload, quitting),
+	 * structure tabs stay open, and Obsidian reopens them once the view is
+	 * registered again. Switching the module off closes them.
+	 */
 	onunload(): void {
+		const userDisabled = (this.plugin as { _userDisabled?: boolean })._userDisabled === true;
+		this.keepTabs = this.plugin.modules.isRunning(this) && !userDisabled;
 		this.running = false;
 		this.syncSwitches();
-		for (const viewer of [...this.viewers]) viewer.shutDown();
+		for (const viewer of [...this.viewers]) {
+			if (!(this.keepTabs && viewer instanceof StructureFileView)) viewer.shutDown();
+		}
+		this.keepTabs = false;
 	}
 
 	/** Width and height in a note share `heightUnit` now and the viewer fills the structure tab, so `widthUnit` and the tab height saved before are dropped. */

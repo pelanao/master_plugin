@@ -511,7 +511,8 @@ describe('structure tab', () => {
 		assert.equal(Object.hasOwn(StructureFileView.prototype, 'close'), false);
 	});
 
-	test('the plugin unloads cleanly with a structure tab open', async () => {
+	/** Open a structure tab, then stop: Obsidian turning the plugin off ('user'), Reload ('reload'), or the module's switch ('module'). How often the tab closed. */
+	async function stopWithTabOpen(how: 'user' | 'reload' | 'module') {
 		let create: ((leaf: unknown) => StructureFileView) | null = null;
 		const leaves: { detach(): void }[] = [];
 		const fake = fakeApp();
@@ -550,14 +551,30 @@ describe('structure tab', () => {
 		const consoleError = console.error;
 		console.error = (...args: unknown[]) => errors.push(args);
 		try {
-			p.unload();
+			if (how === 'module') await p.modules.setEnabled(p.modules.all.find((m: { id: string }) => m.id === ID), false);
+			else {
+				p._userDisabled = how === 'user';
+				p.unload();
+			}
 			await new Promise((resolve) => setTimeout(resolve, 0));
 		} finally {
 			console.error = consoleError;
 		}
 		assert.deepEqual(errors, []);
-		assert.equal(closes, 1, 'the tab closed once');
-		assert.equal(p.tabs.length, 0);
+		if (how !== 'module') assert.equal(p.tabs.length, 0);
+		return closes;
+	}
+
+	test('turning the plugin off closes a structure tab once, cleanly', async () => {
+		assert.equal(await stopWithTabOpen('user'), 1);
+	});
+
+	test('Reload leaves the tab open for Obsidian to reopen', async () => {
+		assert.equal(await stopWithTabOpen('reload'), 0);
+	});
+
+	test("switching the module off closes the tab", async () => {
+		assert.equal(await stopWithTabOpen('module'), 1);
 	});
 });
 

@@ -212,6 +212,8 @@ export function registerStructureFileView(
 	viewers: Set<LiveViewer>,
 	files: ViewerFiles,
 	setLook: (look: ViewerLook) => Promise<void>,
+	/** When undone: leave the tabs open, for Obsidian to reopen when the view is back. */
+	keepTabs: () => boolean,
 ): () => void {
 	const found = (app as App & { viewRegistry?: Partial<ViewRegistry> })
 		.viewRegistry;
@@ -251,7 +253,7 @@ export function registerStructureFileView(
 
 	return () => {
 		registry.unregisterExtensions(claimed);
-		app.workspace.detachLeavesOfType(STRUCTURE_VIEW_TYPE);
+		if (!keepTabs()) app.workspace.detachLeavesOfType(STRUCTURE_VIEW_TYPE);
 		registry.unregisterView(STRUCTURE_VIEW_TYPE);
 	};
 }
