@@ -1,4 +1,5 @@
 import { App, Component, Notice, Scope, setIcon, setTooltip } from 'obsidian';
+import { revealInSidebar, stopSidebarMomentum } from '../../ui/open-settings';
 import { addSettingsHotkey } from '../../ui/settings-hotkey';
 
 /*
@@ -105,6 +106,10 @@ function saveHistory(key: string, history: SettingsHistory): void {
 
 interface SettingTab {
 	id: string;
+	/** The page, which is also its scroll area. */
+	containerEl?: HTMLElement;
+	/** The page's entry in the settings sidebar. */
+	navEl?: HTMLElement;
 }
 export interface SettingsWindow {
 	activeTab: SettingTab | null;
@@ -115,6 +120,15 @@ export interface SettingsWindow {
 	/** The settings window, when it's open in a window of its own. */
 	getPopoutWindow: () => Window | null;
 }
+
+/** The switches under Settings navigation, read when they're needed. */
+export interface SettingsNavOptions {
+	stopGlide: boolean;
+	rememberScroll: boolean;
+}
+
+/** Frames to keep trying to scroll a page back, while it's still being drawn. */
+const SCROLL_TRIES = 10;
 
 /** Full IDs of the back and forward commands. */
 export interface SettingsNavCommands {
@@ -127,12 +141,15 @@ export class SettingsNav extends Component {
 	private settingsWindow: SettingsWindow | null = null;
 	/** Set while the arrows or hotkeys open a page, which isn't a new visit. */
 	private goingTo = false;
+	/** How far down each page was when it was left, by settings tab ID. */
+	private readonly scrollTops = new Map<string, number>();
 
 	constructor(
 		private readonly app: App,
 		private readonly commands: SettingsNavCommands,
 		/** Where the history is kept in sessionStorage. */
 		private readonly storageKey: string,
+		private readonly options: () => SettingsNavOptions,
 	) {
 		super();
 		this.history = new SettingsHistory(loadHistory(storageKey));
@@ -157,6 +174,14 @@ export class SettingsNav extends Component {
 		} finally {
 			this.goingTo = false;
 		}
+		const { stopGlide, rememberScroll } = this.options();
+		const tab = settingsWindow.activeTab;
+		if (tab?.navEl) {
+			revealInSidebar(tab.navEl);
+			if (stopGlide) stopSidebarMomentum(tab.navEl); // After revealing, so it holds the entry in view.
+		}
+		const scrollTop = this.scrollTops.get(id);
+		if (rememberScroll && tab?.containerEl && scrollTop !== undefined) scrollBack(tab.containerEl, scrollTop);
 		return true;
 	}
 
@@ -208,7 +233,10 @@ export class SettingsNav extends Component {
 		const visit = (id: string) => {
 			if (!this.goingTo) this.visit(id);
 		};
+		const scrollTops = this.scrollTops;
 		const openTab = function (this: SettingsWindow, tab: SettingTab) {
+			const leaving = this.activeTab;
+			if (leaving?.containerEl) scrollTops.set(leaving.id, leaving.containerEl.scrollTop);
 			originalOpenTab.call(this, tab);
 			visit(tab.id);
 			showArrows();
@@ -221,6 +249,18 @@ export class SettingsNav extends Component {
 			// If another plugin wrapped it after us, leave its wrapper; ours then only notes pages.
 			if (settingsWindow.openTab === openTab) settingsWindow.openTab = originalOpenTab;
 		});
+	}
+}
+
+/**
+ * Scroll a page back to `scrollTop`. A page may still be drawing its rows
+ * when it opens, too short to scroll that far yet, so this tries again on
+ * the next frames until it gets there.
+ */
+function scrollBack(pageEl: HTMLElement, scrollTop: number, tries = SCROLL_TRIES): void {
+	pageEl.scrollTop = scrollTop;
+	if (Math.abs(pageEl.scrollTop - scrollTop) >= 1 && tries > 1) {
+		pageEl.win.requestAnimationFrame(() => scrollBack(pageEl, scrollTop, tries - 1));
 	}
 }
 

@@ -1,7 +1,7 @@
 {
 	"id": "master_plugin", 
 	"name": "Master Plugin",
-	"version": "1.3.3",
+	"version": "1.3.4",
 	"minAppVersion": "1.13.0",
 	"description": "refresh pull.",
 	"author": "DGG",

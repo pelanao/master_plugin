@@ -9,6 +9,7 @@ import type { Feature, FeatureContext } from './feature';
 import { EnterOnSelection } from './enter-selection';
 import { TableBullets } from './table-bullets';
 import { MAX_PAGES, onlyInSettings, SettingsNav } from './settings-nav';
+import { CloseToOpener } from './close-to-opener';
 import { ReopenInPlace } from './tabs';
 import { WordDelete } from './word-delete';
 
@@ -19,13 +20,28 @@ export interface CommandsSettings {
 	bracesAutoIndent: boolean;
 	codeComments: boolean;
 	wordDelete: boolean;
+	wordDeleteRound: boolean;
+	wordDeleteSquare: boolean;
+	wordDeleteCurly: boolean;
+	wordDeleteAngle: boolean;
 	newlineOnSelection: boolean;
 	tableBullets: boolean;
 	reopenInPlace: boolean;
+	closeToOpener: boolean;
 	settingsNav: boolean;
+	settingsNavStopGlide: boolean;
+	settingsNavRememberScroll: boolean;
 }
 
 type Key = keyof CommandsSettings;
+
+/** Each bracket pair that Brackets break delete word can stop at, with its switch. */
+const WORD_DELETE_BRACKETS: [Key, string][] = [
+	['wordDeleteRound', '()'],
+	['wordDeleteSquare', '[]'],
+	['wordDeleteCurly', '{}'],
+	['wordDeleteAngle', '<>'],
+];
 
 const FEATURES: Feature<Key>[] = [
 	{
@@ -61,8 +77,14 @@ const FEATURES: Feature<Key>[] = [
 	{
 		key: 'wordDelete',
 		name: 'Brackets break delete word',
-		desc: 'Opt+Delete and Opt+Fn+Delete stop at brackets, deleting them apart from other punctuation.',
-		start: ({ addExtension }) => new WordDelete(addExtension),
+		desc: 'Opt+Delete and Opt+Fn+Delete stop at brackets, deleting each bracket type apart from other punctuation and other types.',
+		start: ({ addExtension, settings }) =>
+			new WordDelete(addExtension, () => WORD_DELETE_BRACKETS.filter(([key]) => settings[key]).map(([, chars]) => chars).join('')),
+		options: WORD_DELETE_BRACKETS.map(([key, chars]) => ({
+			key,
+			name: `${chars[0]} ${chars[1]}`,
+			desc: `Stop at ${chars[0]} and ${chars[1]}.`,
+		})),
 	},
 	{
 		key: 'newlineOnSelection',
@@ -83,15 +105,34 @@ const FEATURES: Feature<Key>[] = [
 		start: ({ app }) => new ReopenInPlace(app),
 	},
 	{
+		key: 'closeToOpener',
+		name: 'Close tab returns to opener',
+		desc: 'Closing a tab opened from another one (a link opened in a new tab, or a viewer opened in a new tab) goes back to that tab, rather than the one beside it, unless you switched tabs since, as in Chrome.',
+		start: ({ app }) => new CloseToOpener(app),
+	},
+	{
 		key: 'settingsNav',
 		name: 'Settings navigation',
 		desc: `Back and forward arrows in the settings window's title bar, with hotkeys (Option+← and Option+→) that work only in settings. Arrows show only when settings open in their own window. Remembers the last ${MAX_PAGES} pages.`,
-		start: ({ app, commandId }) =>
+		start: ({ app, settings, commandId }) =>
 			new SettingsNav(
 				app,
 				{ back: commandId('settings-back'), forward: commandId('settings-forward') },
 				commandId('settings-history'),
+				() => ({ stopGlide: settings.settingsNavStopGlide, rememberScroll: settings.settingsNavRememberScroll }),
 			),
+		options: [
+			{
+				key: 'settingsNavStopGlide',
+				name: 'Stop sidebar glide',
+				desc: 'Going back or forward stops the sidebar\'s trackpad glide, which would otherwise carry the page\'s entry out of view.',
+			},
+			{
+				key: 'settingsNavRememberScroll',
+				name: 'Remember scroll position',
+				desc: 'Going back or forward returns to where you were on that page. Opening a page from the sidebar still starts at the top.',
+			},
+		],
 	},
 ];
 
@@ -108,10 +149,17 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		bracesAutoIndent: false,
 		codeComments: false,
 		wordDelete: false,
+		wordDeleteRound: true,
+		wordDeleteSquare: true,
+		wordDeleteCurly: true,
+		wordDeleteAngle: true,
 		newlineOnSelection: false,
 		tableBullets: false,
 		reopenInPlace: false,
+		closeToOpener: false,
 		settingsNav: false,
+		settingsNavStopGlide: false,
+		settingsNavRememberScroll: false,
 	};
 
 	/** Newline on selected text was saved as `enterOnSelection` at first. */
@@ -170,14 +218,31 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		return running instanceof SettingsNav ? running : undefined;
 	}
 
-	settingDefinitions(): SettingDefinitionItem[] {
-		return FEATURES.map((feature) =>
-			settingRow(feature.name, feature.desc, (row) =>
-				row.addToggle((toggle) =>
-					toggle.setValue(this.settings[feature.key]).onChange((on) => this.setFeature(feature, on)),
+	settingDefinitions(refresh?: () => void): SettingDefinitionItem[] {
+		const toggleRow = (name: string, desc: string, key: Key, onChange: (on: boolean) => Promise<void>, cls?: string) =>
+			settingRow(name, desc, (row) => {
+				if (cls) row.settingEl.addClass(cls);
+				row.addToggle((toggle) => toggle.setValue(this.settings[key]).onChange(onChange));
+			});
+		return FEATURES.flatMap((feature) => [
+			toggleRow(feature.name, feature.desc, feature.key, async (on) => {
+				await this.setFeature(feature, on);
+				refresh?.();
+			}),
+			...(feature.options ?? []).map((option) => ({
+				...toggleRow(
+					option.name,
+					option.desc,
+					option.key,
+					async (on) => {
+						this.settings[option.key] = on;
+						await this.saveSettings();
+					},
+					'master-plugin-suboption',
 				),
-			),
-		);
+				visible: () => this.settings[feature.key],
+			})),
+		]);
 	}
 
 	private async setFeature(feature: Feature<Key>, on: boolean): Promise<void> {
@@ -190,8 +255,9 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 
 	private start(feature: Feature<Key>): void {
 		if (this.running.has(feature.key)) return;
-		const context: FeatureContext = {
+		const context: FeatureContext<Key> = {
 			app: this.app,
+			settings: this.settings,
 			addExtension: (extension) => {
 				const added = addEditorExtension(this.plugin, extension);
 				return () => added.remove();

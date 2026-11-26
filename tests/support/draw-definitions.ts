@@ -12,6 +12,7 @@ export function drawDefinitions(items: SettingDefinitionItem[]): void {
 			if (item.type !== 'page') drawDefinitions(item.items ?? []);
 			continue;
 		}
+		if (item.visible && !item.visible()) continue;
 		const setting = new Setting({}) as unknown as Setting;
 		setting.setName(item.name);
 		if (typeof item.desc === 'string') setting.setDesc(item.desc);

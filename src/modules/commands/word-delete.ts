@@ -6,47 +6,54 @@ import type { AddExtension } from './feature';
 /*
  * Opt+Delete (Ctrl+Backspace elsewhere) deletes by word exactly as
  * Obsidian does (CodeMirror's deleteGroupBackward/Forward, copied below),
- * except that brackets are a group of their own instead of joining other
- * punctuation: in `hello]).` it deletes `.`, then `])`, then `hello`. A
+ * except that each bracket type is a group of its own instead of joining
+ * other punctuation: in `hello]]).` it deletes `.`, then `)`, then `]]`,
+ * then `hello`. A
  * space next to brackets goes alone: in `[[a]] ` only the space goes.
  * The same goes forward (Opt+Fn+Delete, Ctrl+Delete).
  */
 
-const BRACKETS = '()[]{}<>';
+const ALL_BRACKETS = '()[]{}<>';
 
-/** CodeMirror's word, space or other, with brackets apart from other. */
-function groupOf(categorize: (char: string) => CharCategory, char: string): CharCategory | 'bracket' {
-	return BRACKETS.includes(char) ? 'bracket' : categorize(char);
+/** A bracket's pair, such as `()`, out of `brackets` (pairs side by side); undefined for other characters. */
+function pairOf(char: string, brackets: string): string | undefined {
+	const at = char.length === 1 ? brackets.indexOf(char) : -1;
+	return at < 0 ? undefined : brackets.slice(at - (at % 2), at - (at % 2) + 2);
+}
+
+/** CodeMirror's word, space or other, with each bracket pair apart from other. */
+function groupOf(categorize: (char: string) => CharCategory, char: string, brackets: string): CharCategory | string {
+	return pairOf(char, brackets) ?? categorize(char);
 }
 
 /** Where deleting one group from `pos` stops, going back (`dir` -1) or forward (1). */
-export function groupEnd(state: EditorState, pos: number, dir: -1 | 1): number {
+export function groupEnd(state: EditorState, pos: number, dir: -1 | 1, brackets = ALL_BRACKETS): number {
 	const forward = dir > 0;
 	const start = pos;
 	const line = state.doc.lineAt(pos);
 	const categorize = state.charCategorizer(pos);
-	for (let group: CharCategory | 'bracket' | null = null; ; ) {
+	for (let group: CharCategory | string | null = null; ; ) {
 		if (pos === (forward ? line.to : line.from)) {
 			if (pos === start && line.number !== (forward ? state.doc.lines : 1)) pos += dir;
 			return pos;
 		}
 		const next = findClusterBreak(line.text, pos - line.from, forward) + line.from;
 		const char = line.text.slice(Math.min(pos, next) - line.from, Math.max(pos, next) - line.from);
-		const nextGroup = groupOf(categorize, char);
+		const nextGroup = groupOf(categorize, char, brackets);
 		if (group !== null && nextGroup !== group) return pos;
 		// A single space at the cursor goes with the group after it, except brackets: it goes alone.
-		if (group === null && pos !== start && nextGroup === 'bracket') return pos;
+		if (group === null && pos !== start && pairOf(char, brackets)) return pos;
 		if (char !== ' ' || pos !== start) group = nextGroup;
 		pos = next;
 	}
 }
 
 /** Delete one group at each cursor. Null with text selected, to leave it to Obsidian. */
-export function deleteGroup(state: EditorState, dir: -1 | 1): TransactionSpec | null {
+export function deleteGroup(state: EditorState, dir: -1 | 1, brackets = ALL_BRACKETS): TransactionSpec | null {
 	if (state.selection.ranges.some((range) => !range.empty)) return null;
 	return {
 		...state.changeByRange((range) => {
-			const end = groupEnd(state, range.head, dir);
+			const end = groupEnd(state, range.head, dir, brackets);
 			const [from, to] = dir < 0 ? [end, range.head] : [range.head, end];
 			return { changes: { from, to }, range: EditorSelection.cursor(from) };
 		}),
@@ -56,13 +63,17 @@ export function deleteGroup(state: EditorState, dir: -1 | 1): TransactionSpec | 
 }
 
 export class WordDelete extends Component {
-	constructor(private readonly addExtension: AddExtension) {
+	/** `brackets`: the bracket characters that stop, read at each press. */
+	constructor(
+		private readonly addExtension: AddExtension,
+		private readonly brackets: () => string,
+	) {
 		super();
 	}
 
 	onload(): void {
 		const run = (dir: -1 | 1) => (view: EditorView) => {
-			const spec = deleteGroup(view.state, dir);
+			const spec = deleteGroup(view.state, dir, this.brackets());
 			if (spec) view.dispatch(spec);
 			return spec !== null;
 		};

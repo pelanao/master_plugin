@@ -64,3 +64,50 @@ function centerInSidebar(navEl: HTMLElement): void {
 	scrollArea.scrollTop +=
 		item.top - area.top - (area.height - item.height) / 2;
 }
+
+/**
+ * Centre `navEl` in the settings sidebar if it's out of view or within
+ * one entry's height of an edge, where the sidebar's fade covers it.
+ */
+export function revealInSidebar(navEl: HTMLElement): void {
+	const scrollArea = navEl.closest<HTMLElement>(SIDEBAR_SCROLL_AREA);
+	if (!scrollArea) return;
+	const area = scrollArea.getBoundingClientRect();
+	const item = navEl.getBoundingClientRect();
+	if (item.top - item.height < area.top || item.bottom + item.height > area.bottom) {
+		centerInSidebar(navEl);
+	}
+}
+
+/** The sidebar not moving for this long means a trackpad's glide has ended. */
+const GLIDE_GAP_MS = 150;
+/** Longest the sidebar is held, so a steady scroll can't keep it stuck. */
+const MAX_HOLD_MS = 2000;
+
+/**
+ * Keep the settings sidebar where it is while a trackpad's glide is still
+ * scrolling it, so a page opened mid-glide doesn't leave it moving. A
+ * glide can't be cancelled (the browser won't let its wheel events be),
+ * so each scroll it makes is undone until the sidebar stops moving.
+ */
+export function stopSidebarMomentum(navEl: HTMLElement): void {
+	const scrollArea = navEl.closest<HTMLElement>(SIDEBAR_SCROLL_AREA);
+	if (!scrollArea) return;
+	const win = scrollArea.win;
+	const heldTop = scrollArea.scrollTop;
+	let quietTimer = 0;
+	const release = () => {
+		win.clearTimeout(quietTimer);
+		win.clearTimeout(maxTimer);
+		scrollArea.removeEventListener('scroll', hold);
+	};
+	const hold = () => {
+		if (scrollArea.scrollTop === heldTop) return;
+		scrollArea.scrollTop = heldTop;
+		win.clearTimeout(quietTimer);
+		quietTimer = win.setTimeout(release, GLIDE_GAP_MS);
+	};
+	scrollArea.addEventListener('scroll', hold);
+	quietTimer = win.setTimeout(release, GLIDE_GAP_MS);
+	const maxTimer = win.setTimeout(release, MAX_HOLD_MS);
+}

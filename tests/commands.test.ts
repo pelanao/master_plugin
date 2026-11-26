@@ -7,7 +7,9 @@ import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '
 import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
 import { cellLineStart, continueCellList, groupLines, listDecorations, listLines, renumberCellLists, toggleCellList, toggleRowList } from '../src/modules/commands/table-bullets';
+import { stopSidebarMomentum } from '../src/ui/open-settings';
 import { MAX_PAGES, onlyInSettings, SettingsHistory, SettingsNav } from '../src/modules/commands/settings-nav';
+import { CloseToOpener } from '../src/modules/commands/close-to-opener';
 import { moveTab, ReopenInPlace } from '../src/modules/commands/tabs';
 import { deleteGroup } from '../src/modules/commands/word-delete';
 import { drawDefinitions } from './support/draw-definitions';
@@ -123,6 +125,17 @@ describe('feature switches', () => {
 		};
 		return { p, mod, vault, toggle };
 	}
+
+	test('the settings navigation options show only while it is on, and start off', async () => {
+		const { mod, toggle } = load({});
+		assert.equal(toggle('Stop sidebar glide'), undefined);
+		await toggle('Settings navigation')?.changed?.(true);
+		assert.equal(toggle('Stop sidebar glide')?.value, false);
+		assert.equal(toggle('Remember scroll position')?.value, false);
+		assert.ok(Setting.drawn.find((row) => row.name === 'Remember scroll position')?.classes.has('master-plugin-suboption'), 'drawn as part of the row above');
+		await toggle('Stop sidebar glide')?.changed?.(true);
+		assert.equal(mod.settings.settingsNavStopGlide, true);
+	});
 
 	test('off by default', () => {
 		const { mod, vault, toggle } = load({});
@@ -360,9 +373,9 @@ describe('comments in code blocks', () => {
 });
 
 describe('word delete stops at brackets', () => {
-	const press = (text: string, dir: -1 | 1, times = 1) => {
+	const press = (text: string, dir: -1 | 1, times = 1, brackets?: string) => {
 		let s = EditorState.create({ doc: text.replace('|', ''), selection: { anchor: text.indexOf('|') } });
-		for (let i = 0; i < times; i++) s = s.update(deleteGroup(s, dir) ?? {}).state;
+		for (let i = 0; i < times; i++) s = s.update(deleteGroup(s, dir, brackets) ?? {}).state;
 		const head = s.selection.main.head;
 		return s.doc.sliceString(0, head) + '|' + s.doc.sliceString(head);
 	};
@@ -370,13 +383,15 @@ describe('word delete stops at brackets', () => {
 	test('the example, press by press', () => {
 		assert.equal(press('hello]). hello|', -1), 'hello]). |');
 		assert.equal(press('hello]). |', -1), 'hello])|');
-		assert.equal(press('hello])|', -1), 'hello|');
+		assert.equal(press('hello])|', -1), 'hello]|');
+		assert.equal(press('hello]|', -1), 'hello|');
 		assert.equal(press('hello|', -1), '|');
 	});
 
 	test('forward, the same way', () => {
 		assert.equal(press('|hello]). x', 1), '|]). x');
-		assert.equal(press('|]). x', 1), '|. x');
+		assert.equal(press('|]). x', 1), '|). x');
+		assert.equal(press('|). x', 1), '|. x');
 		assert.equal(press('|. x', 1), '| x');
 	});
 
@@ -385,8 +400,15 @@ describe('word delete stops at brackets', () => {
 		assert.equal(press('[[many]]|', -1), '[[many|');
 		assert.equal(press('[[many|', -1), '[[|');
 		assert.equal(press('[[|', -1), '|');
+		assert.equal(press('a]])|', -1), 'a]]|', 'each bracket type apart');
+		assert.equal(press('a]]|', -1), 'a|');
 		assert.equal(press('[[many]] |', -1), '[[many]]|', 'a space next to brackets goes alone');
 		assert.equal(press('a| ((b', 1), 'a|((b');
+	});
+
+	test('only the bracket types switched on stop', () => {
+		assert.equal(press('a]).|', -1, 1, '[]'), 'a]|', '( ) off: joins the other punctuation');
+		assert.equal(press('a]).|', -1, 1, ''), 'a|', 'all off: the same as Obsidian');
 	});
 
 	test('without brackets, the same as Obsidian', () => {
@@ -642,6 +664,112 @@ describe('settings navigation', () => {
 		assert.equal(h.canGoForward, true, 'reopening the shown page is no new visit');
 	});
 
+	test('going back or forward scrolls the page\'s sidebar entry into view', () => {
+		const options = { stopGlide: false, rememberScroll: false };
+		// A 100px sidebar with 20px entries: 'a' sits at its top edge, 'b' in the middle.
+		const sidebar = {
+			scrollTop: 0,
+			getBoundingClientRect: () => ({ top: 0, bottom: 100, height: 100 }),
+			win: { setTimeout, clearTimeout },
+			addEventListener() {},
+			removeEventListener() {},
+		};
+		const tops: Record<string, number> = { a: 0, b: 40 };
+		const tab = (id: string) => ({
+			id,
+			navEl: {
+				closest: () => sidebar,
+				getBoundingClientRect: () => ({ top: tops[id] ?? 0, bottom: (tops[id] ?? 0) + 20, height: 20 }),
+			},
+		});
+		const settings = {
+			activeTab: tab('a') as ReturnType<typeof tab> | null,
+			openTab(t: ReturnType<typeof tab>) {
+				settings.activeTab = t;
+			},
+			openTabById(id: string) {
+				settings.openTab(tab(id));
+			},
+			getPopoutWindow: () => null,
+			scope: new Scope(),
+		};
+		const nav = new SettingsNav({ setting: settings } as AnyApp, { back: 'back', forward: 'forward' }, 'scroll-history', () => options);
+		nav.load();
+		settings.openTab(tab('a'));
+		settings.openTab(tab('b'));
+		assert.equal(sidebar.scrollTop, 0, 'opening a page by hand scrolls nothing');
+		nav.go(-1);
+		assert.equal(sidebar.scrollTop, -40, 'an entry at the edge is centred');
+		sidebar.scrollTop = 0;
+		nav.go(1);
+		assert.equal(sidebar.scrollTop, 0, 'an entry in clear view stays put');
+		nav.unload();
+	});
+
+	test('going back or forward returns to where the page was scrolled, if switched on', () => {
+		const pages = new Map<string, { scrollTop: number }>();
+		const tab = (id: string) => {
+			if (!pages.has(id)) pages.set(id, { scrollTop: 0 });
+			return { id, containerEl: pages.get(id) };
+		};
+		const options = { stopGlide: false, rememberScroll: true };
+		const settings = {
+			activeTab: tab('a') as ReturnType<typeof tab> | null,
+			openTab(t: ReturnType<typeof tab>) {
+				settings.activeTab = t;
+				t.containerEl!.scrollTop = 0; // Obsidian draws a page afresh, at the top.
+			},
+			openTabById(id: string) {
+				settings.openTab(tab(id));
+			},
+			getPopoutWindow: () => null,
+			scope: new Scope(),
+		};
+		const nav = new SettingsNav({ setting: settings } as AnyApp, { back: 'back', forward: 'forward' }, 'remember-history', () => options);
+		nav.load();
+		pages.get('a')!.scrollTop = 300;
+		settings.openTab(tab('b'));
+		pages.get('b')!.scrollTop = 120;
+		nav.go(-1);
+		assert.equal(pages.get('a')!.scrollTop, 300, 'back returns to where a was');
+		nav.go(1);
+		assert.equal(pages.get('b')!.scrollTop, 120, 'and forward to where b was');
+		settings.openTab(tab('a'));
+		assert.equal(pages.get('a')!.scrollTop, 0, 'opening a page by hand starts at the top');
+		options.rememberScroll = false;
+		pages.get('a')!.scrollTop = 50;
+		settings.openTab(tab('b'));
+		nav.go(-1);
+		assert.equal(pages.get('a')!.scrollTop, 0, 'switched off, back starts at the top');
+		nav.unload();
+	});
+
+	test('going back or forward stops the sidebar\'s trackpad momentum', async () => {
+		const listeners = new Map<string, () => void>();
+		const sidebar = {
+			scrollTop: 40,
+			win: { setTimeout, clearTimeout },
+			addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
+			removeEventListener: (type: string) => listeners.delete(type),
+		};
+		const glide = () => {
+			sidebar.scrollTop += 30;
+			listeners.get('scroll')?.();
+		};
+		const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+		stopSidebarMomentum({ closest: () => sidebar } as unknown as HTMLElement);
+		await wait(100);
+		glide();
+		assert.equal(sidebar.scrollTop, 40, 'the glide is undone');
+		await wait(100);
+		glide();
+		assert.equal(sidebar.scrollTop, 40, 'for as long as it keeps scrolling');
+		await wait(200);
+		assert.equal(listeners.size, 0, 'and let go once it stops');
+		glide();
+		assert.equal(sidebar.scrollTop, 70, 'then it scrolls again');
+	});
+
 	test('arrows in the title bar follow the pages opened, and go away when off', () => {
 		const bar = new FakeElement('titlebar-button-container mod-left');
 		const popout = { document: { querySelector: () => bar } };
@@ -669,7 +797,7 @@ describe('settings navigation', () => {
 			removeHotkeys() {},
 			save: async () => {},
 		};
-		const nav = new SettingsNav({ setting: settings, hotkeyManager } as AnyApp, { back: 'back', forward: 'forward' }, 'history');
+		const nav = new SettingsNav({ setting: settings, hotkeyManager } as AnyApp, { back: 'back', forward: 'forward' }, 'history', () => ({ stopGlide: false, rememberScroll: false }));
 		nav.load();
 		assert.equal(bar.children.length, 0, 'no title bar while settings are closed');
 		windowOpen = true;
@@ -733,7 +861,7 @@ describe('settings navigation', () => {
 				scope: new Scope(),
 			};
 			const start = () => {
-				const nav = new SettingsNav({ setting: settings } as AnyApp, { back: 'back', forward: 'forward' }, 'history');
+				const nav = new SettingsNav({ setting: settings } as AnyApp, { back: 'back', forward: 'forward' }, 'history', () => ({ stopGlide: false, rememberScroll: false }));
 				nav.load();
 				return nav;
 			};
@@ -777,5 +905,130 @@ describe('Settings navigation hotkeys', () => {
 		assert.equal(Object.values(registry).length, 2, 'still listed, as on the Hotkeys page');
 		undo();
 		assert.equal(commands.findCommand, findCommand);
+	});
+});
+
+describe('close tab returns to opener', () => {
+	/** A workspace whose tabs open and close like Obsidian's: closing the active tab activates the one beside it. */
+	function workspace() {
+		const sidebar = {};
+		const main = {};
+		const tabs: { name: string; getRoot(): unknown }[] = [];
+		let active: (typeof tabs)[number] | null = null;
+		let featureSwitches = 0;
+		const listeners: ((leaf: unknown) => void)[] = [];
+		const activate = (leaf: (typeof tabs)[number] | null) => {
+			active = leaf;
+			for (const listener of [...listeners]) listener(leaf);
+		};
+		const ws = {
+			leftSplit: sidebar,
+			rightSplit: {},
+			on: (_name: string, listener: (leaf: unknown) => void) => {
+				listeners.push(listener);
+				return { off: () => listeners.splice(listeners.indexOf(listener), 1) };
+			},
+			iterateAllLeaves: (cb: (leaf: unknown) => void) => tabs.forEach(cb),
+			getMostRecentLeaf: () => active,
+			setActiveLeaf: (leaf: (typeof tabs)[number]) => {
+				featureSwitches++;
+				activate(leaf);
+			},
+		};
+		const open = (name: string, { background = false, root = main } = {}) => {
+			const leaf = { name, getRoot: () => root };
+			tabs.push(leaf);
+			if (!background) activate(leaf);
+			return leaf;
+		};
+		const close = (leaf: (typeof tabs)[number]) => {
+			const i = tabs.indexOf(leaf);
+			tabs.splice(i, 1);
+			if (active === leaf) activate(tabs[Math.min(i, tabs.length - 1)] ?? null);
+		};
+		const activeName = () => active?.name;
+		return { app: { workspace: ws } as AnyApp, open, close, activate, activeName, sidebar, listeners, switches: () => featureSwitches };
+	}
+
+	test('closing a tab opened from another goes back to it, not the one beside it', () => {
+		const w = workspace();
+		const a = w.open('a');
+		w.open('b');
+		w.activate(a);
+		const feature = new CloseToOpener(w.app);
+		feature.load();
+		const c = w.open('c'); // a link in a opens c
+		w.close(c);
+		assert.equal(w.activeName(), 'a');
+		feature.unload();
+		assert.equal(w.listeners.length, 0, 'unload removes its listener');
+	});
+
+	test('without it, or for tabs opened in the background or already open, Obsidian picks as usual', () => {
+		const w = workspace();
+		const a = w.open('a');
+		const b = w.open('b');
+		const feature = new CloseToOpener(w.app);
+		feature.load();
+		w.activate(a);
+		w.close(a);
+		assert.equal(w.activeName(), 'b', 'a was open before: no opener');
+		const c = w.open('c', { background: true });
+		w.activate(c);
+		w.close(c);
+		assert.equal(w.activeName(), 'b');
+		feature.unload();
+	});
+
+	test('as in Chrome, switching tabs by hand forgets the opener', () => {
+		const w = workspace();
+		const a = w.open('a');
+		const b = w.open('b');
+		w.activate(a);
+		const feature = new CloseToOpener(w.app);
+		feature.load();
+		const c = w.open('c');
+		w.activate(b);
+		w.activate(c);
+		const before = w.switches();
+		w.close(c);
+		assert.equal(w.switches(), before, 'Obsidian picks as usual');
+		feature.unload();
+	});
+
+	test('a chain of tabs goes back one opener at a time', () => {
+		const w = workspace();
+		const a = w.open('a');
+		w.open('x');
+		w.activate(a);
+		const feature = new CloseToOpener(w.app);
+		feature.load();
+		const b = w.open('b');
+		const c = w.open('c');
+		w.close(c);
+		assert.equal(w.activeName(), 'b');
+		w.close(b);
+		assert.equal(w.activeName(), 'a', 'going back is not a switch by hand');
+		feature.unload();
+	});
+
+	test('a closed opener, or a sidebar, is not gone back to', () => {
+		const w = workspace();
+		const a = w.open('a');
+		w.open('b');
+		const feature = new CloseToOpener(w.app);
+		feature.load();
+		w.activate(a);
+		const c = w.open('c');
+		w.close(a);
+		w.activate(c);
+		w.close(c);
+		assert.equal(w.activeName(), 'b');
+		w.open('outline', { root: w.sidebar });
+		const d = w.open('d');
+		const before = w.switches();
+		w.close(d);
+		assert.equal(w.switches(), before, 'd was opened from the sidebar: no opener');
+		feature.unload();
 	});
 });
