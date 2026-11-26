@@ -182,13 +182,21 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 		}
 	}
 
-	/** In the Note look, the viewer is as high as the Viewer size setting says, in px or % of the tab. */
+	/**
+	 * In the Note look, the viewer is as high as the Viewer size setting
+	 * says: in px, or in % of the tab's height below the file name, so 100%
+	 * reaches the bottom of the tab.
+	 */
 	private setNoteHeight(): void {
-		if (this.settings().look !== 'note') return;
+		if (this.settings().look !== 'note' || !this.bodyEl) return;
+		const scrollerEl = this.bodyEl.closest('.cm-scroller');
+		const above = scrollerEl
+			? this.bodyEl.getBoundingClientRect().y - scrollerEl.getBoundingClientRect().y + scrollerEl.scrollTop
+			: 0;
 		const px = viewerHeight(
 			this.settings(),
 			BLOCK_HEIGHT,
-			this.contentEl.clientHeight,
+			this.contentEl.clientHeight - above,
 		);
 		this.bodyEl?.setCssProps({
 			'--master-plugin-molecule-height': `${px}px`,

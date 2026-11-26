@@ -166,7 +166,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Viewer size',
-			'Width and height of each viewer in a note, in pixels or in % (of the note\'s text width / the pane\'s visible height).',
+			'Width and height of each viewer in a note, in pixels or in % (of the note\'s text width / the pane\'s visible height; in the Note look\'s tab, the height below the file name).',
 			(row) => addSizeControls(row, [BLOCK_WIDTH, BLOCK_HEIGHT], settings, save),
 		),
 		settingRow(
