@@ -32,6 +32,17 @@ Issues the original plugins also have are noted here and not fixed (see
   re-indenting lists can take two saves. Nothing is lost.
 - **Trim while typing**: Cmd+Z brings the whitespace
   back, and it's trimmed again after the delay. Same in the original.
+- **Turn leading spaces into tabs** (not in the original) can change notes
+  that rely on spaces:
+  - With **Preserve code blocks** off, fenced code gets tabs (breaks YAML,
+    Python mixing tabs and spaces).
+  - A box value that doesn't match the note's indent shifts nesting: 2-space
+    lists with the box at 4 and **Trim leading spaces** on lose level 1
+    while level 2 becomes a tab.
+  - Extra indentation inside indented (unfenced) code blocks becomes tabs
+    and can look wider in reading view.
+  - Text aligned under an ordered item (`1. ` is 3 wide) becomes a tab
+    when the box is 1–3.
 
 ## Ideas for later
 
