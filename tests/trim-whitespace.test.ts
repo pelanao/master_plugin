@@ -152,6 +152,17 @@ describe('repeated whitespace', () => {
 		assert.equal(trim('\n\n\na', opts), '\na');
 	});
 
+	test('removes blank lines between list items', () => {
+		const opts = { listGaps: true };
+		assert.equal(trim('- a\n\n\t- b\n\t\n\n- c', opts), '- a\n\t- b\n- c');
+		assert.equal(trim('1. a\n\n2. b', opts), '1. a\n2. b');
+		assert.equal(trim('text\n\n- a\n\nb', opts), 'text\n\n- a\n\nb');
+		assert.equal(trim('- a\n\n  more\n\n- b', opts), '- a\n\n  more\n\n- b');
+		assert.equal(trim('- a\n\n```\n- b\n\n- c\n```', opts), '- a\n\n```\n- b\n\n- c\n```');
+		assert.equal(trim('- a\n\n\n- b', { ...opts, multipleLines: true }), '- a\n- b');
+		assert.equal(trim('- a\n\n- b', { listGaps: false }), '- a\n\n- b');
+	});
+
 	test('blank lines at the end with trailing lines off', () => {
 		assert.equal(trim('a\n\n\n', { multipleLines: true, trailingLines: false }), 'a\n');
 	});

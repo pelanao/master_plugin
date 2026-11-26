@@ -28,6 +28,7 @@ export const DEFAULT_TRIM_WHITESPACE_SETTINGS: TrimWhitespaceSettings = {
 	multipleSpaces: true,
 	multipleTabs: false,
 	multipleLines: false,
+	listGaps: false,
 	preserveCodeBlocks: true,
 };
 
@@ -128,6 +129,11 @@ export function trimWhitespaceSettingDefinitions(
 				'Collapse multiple blank lines',
 				'Turn runs of blank lines into one blank line.',
 				'multipleLines',
+			),
+			toggle(
+				'Remove blank lines in lists',
+				'Remove blank lines between two list items, also between items of different levels.',
+				'listGaps',
 			),
 		]),
 	];

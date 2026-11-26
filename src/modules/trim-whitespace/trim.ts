@@ -28,6 +28,8 @@ export interface TrimOptions {
 	multipleTabs: boolean;
 	/** Turn runs of blank lines into one blank line. */
 	multipleLines: boolean;
+	/** Remove blank lines between two list items. */
+	listGaps: boolean;
 	/** Leave lines inside fenced code blocks (``` or ~~~) untouched. */
 	preserveCodeBlocks: boolean;
 }
@@ -53,6 +55,9 @@ const FENCE = /^[ \t]*(?:>[ \t]*)*(?:(?:[-+*]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$
  */
 const EMPTY_LIST_ITEM = /^[ \t]*(?:>[ \t]*)*(?:[-+*]|\d+[.)])(?:[ \t]+\[.\])?(?=[ \t]+$)/;
 
+/** A list item (`- `, `1. `), indented or not. */
+const LIST_ITEM = /^[ \t]*(?:[-+*]|\d+[.)])(?:[ \t]|$)/;
+
 /**
  * What a line is, which decides the rules that apply to it:
  * - `code`: inside a fenced code block, left alone;
@@ -66,7 +71,7 @@ type LineKind = 'code' | 'protected' | 'text';
 export function findTrimEdits(text: string, options: TrimOptions): TrimEdit[] {
 	const edits: TrimEdit[] = [];
 	const trailing = trailingRun(options.trailingSpaces, options.trailingTabs);
-	const blanks = new BlankRun(edits, options.multipleLines);
+	const blanks = new BlankRun(edits, options.multipleLines, options.listGaps);
 
 	// Lines inside an open fence: the fence's character and length.
 	let fence: Fence | null = null;
@@ -97,11 +102,12 @@ export function findTrimEdits(text: string, options: TrimOptions): TrimEdit[] {
 			let kept = trailing ? line.replace(trailing, '') : line;
 			if (options.leadingSpaces) kept = kept.replace(/ /g, '');
 			blanks.add(
+				lineStart,
 				lineEnd,
 				kept === line ? null : { from: lineStart, to: lineEnd, text: kept },
 			);
 		} else {
-			blanks.end();
+			blanks.end(kind === 'text' ? line : null);
 			if (kind === 'text') {
 				edits.push(...lineEdits(line, lineStart, trailing, options));
 			} else if (kind === 'protected' && trailing) {
@@ -113,7 +119,7 @@ export function findTrimEdits(text: string, options: TrimOptions): TrimEdit[] {
 		if (newline === -1) break;
 		lineStart = newline + 1;
 	}
-	blanks.end();
+	blanks.end(null);
 
 	// A note that ends inside an unclosed fence ends with code: leave it.
 	if (!options.trailingLines || fence !== null) return edits;
@@ -238,31 +244,51 @@ function inlineCodeSpans(line: string): [number, number][] {
 /**
  * Collects a run of blank lines. With collapsing on, only the first
  * line's edit is kept, and the lines after it are removed in one edit.
+ * With list gaps on, a run between two list items is removed whole.
  */
 class BlankRun {
 	private count = 0;
+	private firstStart = 0;
 	private firstEnd = 0;
 	private lastEnd = 0;
+	private lineEdits: TrimEdit[] = [];
+	private afterListItem = false;
 
 	constructor(
 		private readonly edits: TrimEdit[],
 		private readonly collapse: boolean,
+		private readonly listGaps: boolean,
 	) {}
 
-	/** A blank line ending at `lineEnd`, with its own trim edit if any. */
-	add(lineEnd: number, edit: TrimEdit | null): void {
-		if (this.count === 0) this.firstEnd = lineEnd;
+	/** A blank line from `lineStart` to `lineEnd`, with its own trim edit if any. */
+	add(lineStart: number, lineEnd: number, edit: TrimEdit | null): void {
+		if (this.count === 0) {
+			this.firstStart = lineStart;
+			this.firstEnd = lineEnd;
+		}
 		this.count++;
 		this.lastEnd = lineEnd;
-		if (edit && (!this.collapse || this.count === 1)) this.edits.push(edit);
+		if (edit && (!this.collapse || this.count === 1)) this.lineEdits.push(edit);
 	}
 
-	/** The run is over (a non-blank line or the end of the note). */
-	end(): void {
-		if (this.collapse && this.count > 1) {
-			this.edits.push({ from: this.firstEnd, to: this.lastEnd, text: '' });
+	/**
+	 * The run is over: `next` is the text line after it, or null at a
+	 * protected line or the end of the note.
+	 */
+	end(next: string | null): void {
+		const nextIsListItem = next !== null && LIST_ITEM.test(next);
+		if (this.count > 0 && this.listGaps && this.afterListItem && nextIsListItem) {
+			// The line break after the last blank line goes too.
+			this.edits.push({ from: this.firstStart, to: this.lastEnd + 1, text: '' });
+		} else {
+			this.edits.push(...this.lineEdits);
+			if (this.collapse && this.count > 1) {
+				this.edits.push({ from: this.firstEnd, to: this.lastEnd, text: '' });
+			}
 		}
 		this.count = 0;
+		this.lineEdits = [];
+		this.afterListItem = nextIsListItem;
 	}
 }
 
