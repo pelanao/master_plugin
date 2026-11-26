@@ -383,13 +383,15 @@ describe('word delete stops at brackets', () => {
 	test('the example, press by press', () => {
 		assert.equal(press('hello]). hello|', -1), 'hello]). |');
 		assert.equal(press('hello]). |', -1), 'hello])|');
-		assert.equal(press('hello])|', -1), 'hello|');
+		assert.equal(press('hello])|', -1), 'hello]|');
+		assert.equal(press('hello]|', -1), 'hello|');
 		assert.equal(press('hello|', -1), '|');
 	});
 
 	test('forward, the same way', () => {
 		assert.equal(press('|hello]). x', 1), '|]). x');
-		assert.equal(press('|]). x', 1), '|. x');
+		assert.equal(press('|]). x', 1), '|). x');
+		assert.equal(press('|). x', 1), '|. x');
 		assert.equal(press('|. x', 1), '| x');
 	});
 
@@ -398,6 +400,8 @@ describe('word delete stops at brackets', () => {
 		assert.equal(press('[[many]]|', -1), '[[many|');
 		assert.equal(press('[[many|', -1), '[[|');
 		assert.equal(press('[[|', -1), '|');
+		assert.equal(press('a]])|', -1), 'a]]|', 'each bracket type apart');
+		assert.equal(press('a]]|', -1), 'a|');
 		assert.equal(press('[[many]] |', -1), '[[many]]|', 'a space next to brackets goes alone');
 		assert.equal(press('a| ((b', 1), 'a|((b');
 	});
