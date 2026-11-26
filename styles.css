@@ -205,6 +205,7 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 
 /* Prototype looks (Viewer look setting): framed like Obsidian's `.pdf-embed`, toolbar on top. */
 .master-plugin-molecule-frame.mod-pdf {
+	position: relative; /* for the toolbar's corner button, placed like the graph view's controls */
 	display: flex;
 	flex-direction: column;
 	border: var(--border-width) solid var(--background-modifier-border);
@@ -218,6 +219,38 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	border-radius: 0;
 }
 
+/*
+ * A collapsible toolbar (in a tab) lies over the top of the viewer, which
+ * reaches as far below the frame as the bar is high (hidden), so the
+ * structure is centred below the bar and collapsing it shows more without
+ * moving the view. The height is the bar's, measured when drawn.
+ */
+.master-plugin-molecule-toolbar.mod-collapsible {
+	position: absolute;
+	top: 0;
+	inset-inline: 0;
+	z-index: 1;
+	background-color: var(--background-primary);
+}
+
+.master-plugin-molecule-view .master-plugin-molecule-frame > .master-plugin-molecule-toolbar.mod-collapsible ~ .master-plugin-molecule-viewer {
+	flex: none;
+	height: calc(100% + var(--master-plugin-toolbar-height, 0px));
+}
+
+/*
+ * A collapsed toolbar's chevron: the graph view's closed controls, where
+ * the chevron was (the bar's padding) and above the viewer, which comes
+ * after it on the page and would otherwise take its clicks.
+ */
+.master-plugin-molecule-toolbar > .graph-controls {
+	top: 0;
+	inset-inline-end: 0;
+	padding: var(--size-4-1) var(--size-4-3);
+	border: none;
+	z-index: 1;
+}
+
 /* PDF and Image: the viewer fills the tab, and the backlinks footer is below it, as at the end of a note. */
 .master-plugin-molecule-view.mod-pdf {
 	overflow-y: auto;
@@ -227,7 +260,7 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	height: 100%;
 }
 
-/* The footer is a note's end in Live Preview, so Obsidian sizes it as in notes; only its height and the gap above are set here. */
+/* The footer is a note's end in Live Preview, so Obsidian sizes it as in notes, the gap above it its file margin; only its height is set here. */
 .master-plugin-molecule-view.mod-pdf > .markdown-source-view {
 	height: auto;
 }
@@ -236,17 +269,20 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	flex: none;
 }
 
-.master-plugin-molecule-view.mod-pdf > .markdown-source-view .cm-scroller {
-	padding-top: var(--size-4-2);
-}
-
-.master-plugin-molecule-view:not(.mod-note) .master-plugin-molecule-frame {
-	height: 100%;
+/*
+ * In a tab the frame has the height (all of it, or Note's Viewer size), so
+ * collapsing the toolbar doesn't resize it. In Note's Live Preview layout,
+ * Obsidian makes every child of `.cm-content` a block; it keeps its own
+ * `.pdf-embed` flex the same way.
+ */
+.master-plugin-molecule-view .master-plugin-molecule-frame,
+.master-plugin-molecule-view .markdown-source-view.mod-cm6 .cm-content > .master-plugin-molecule-frame {
+	height: var(--master-plugin-molecule-height);
 	display: flex;
 	flex-direction: column;
 }
 
-.master-plugin-molecule-view:not(.mod-note) .master-plugin-molecule-frame > .master-plugin-molecule-viewer {
+.master-plugin-molecule-view .master-plugin-molecule-frame > .master-plugin-molecule-viewer {
 	flex: 1 1 0;
 	min-height: 0;
 }
@@ -269,6 +305,19 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 
 .master-plugin-molecule-view.mod-note .cm-content {
 	flex-grow: 1;
+}
+
+/*
+ * Unlike a short note, whose content stretches to put the footer at the
+ * bottom of the tab: the footer follows the viewer at a fixed gap,
+ * whatever Viewer size's height: the same as in the PDF and Image looks.
+ */
+.master-plugin-molecule-view.mod-note .cm-contentContainer {
+	flex: none;
+}
+
+.master-plugin-molecule-view.mod-note .embedded-backlinks {
+	margin-top: var(--file-margins-y);
 }
 
 /*

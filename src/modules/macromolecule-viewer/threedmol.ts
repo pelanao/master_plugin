@@ -32,10 +32,10 @@ class ThreeDmolRenderer implements StructureRenderer {
 		this.viewer = createViewer(container, { backgroundAlpha: 0 });
 	}
 
-	async load(data: string, format: StructureFormat): Promise<void> {
+	async load(data: string, format: StructureFormat, fit = 1): Promise<void> {
 		this.viewer.addModel(data, FORMATS[format]);
 		this.viewer.zoomTo();
-		this.centreOnBox();
+		this.centreOnBox(fit);
 		this.loadedView = this.viewer.getView() as number[];
 	}
 
@@ -43,9 +43,10 @@ class ThreeDmolRenderer implements StructureRenderer {
 	 * zoomTo centres on the atoms' average position, so a lopsided structure
 	 * sits off-centre. Move the centre to the middle of its bounding box, and
 	 * the camera to fit it from there the way zoomTo does: at a distance in
-	 * proportion to the farthest atom (checked against 3dmol 2.5.5).
+	 * proportion to the farthest atom (checked against 3dmol 2.5.5), and
+	 * farther in proportion for a smaller `fit` share of the height.
 	 */
-	private centreOnBox(): void {
+	private centreOnBox(fit: number): void {
 		const atoms: Point[] = this.viewer.selectedAtoms({}).map((atom) => [atom.x ?? 0, atom.y ?? 0, atom.z ?? 0]);
 		if (atoms.length === 0) return;
 		const middle = (axis: number) => {
@@ -63,7 +64,7 @@ class ThreeDmolRenderer implements StructureRenderer {
 		const [px, py, pz, cameraAt, ...rotation] = this.viewer.getView() as number[];
 		const average: Point = [-px!, -py!, -pz!];
 		const cameraZ = (this.viewer as unknown as { CAMERA_Z: number }).CAMERA_Z;
-		const fittedAt = cameraZ - (cameraZ - cameraAt!) * (reach(box) / reach(average));
+		const fittedAt = cameraZ - (cameraZ - cameraAt!) * (reach(box) / reach(average) / fit);
 		this.viewer.setView([-box[0], -box[1], -box[2], fittedAt, ...rotation]);
 	}
 

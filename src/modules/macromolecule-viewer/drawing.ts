@@ -31,7 +31,7 @@ export class StructureDrawing implements ZoomControls {
 		public el: HTMLElement,
 		private readonly files: ViewerFiles,
 		private readonly settings: () => MacromoleculeViewerSettings,
-		/** A structure file's tab, rather than a note. */
+		/** A structure file's tab, rather than a note: only there the toolbar collapses. */
 		private readonly inTab = false,
 	) {}
 
@@ -41,11 +41,10 @@ export class StructureDrawing implements ZoomControls {
 		const draw = this.draws;
 		const viewer = await this.files.load(RENDERERS[renderer].file);
 		if (draw !== this.draws) return;
-		const { look } = this.settings();
-		// Both looks frame it like a PDF; Note's tab without the toolbar.
-		this.frameEl = this.el.createDiv('master-plugin-molecule-frame mod-pdf');
-		if (!(look === 'note' && this.inTab)) addPdfToolbar(this.frameEl, this);
-		const viewerEl = this.frameEl.createDiv('master-plugin-molecule-viewer');
+		// Every look frames it like a PDF, with the toolbar.
+		const frameEl = (this.frameEl = this.el.createDiv('master-plugin-molecule-frame mod-pdf'));
+		const toolbarEl = addPdfToolbar(frameEl, this, this.inTab);
+		const viewerEl = frameEl.createDiv('master-plugin-molecule-viewer');
 		// Removed with viewerEl on dispose. Caught on the way down to 3Dmol's
 		// canvas, whose wheel listener zooms and stops the page scrolling.
 		const guardWheel = (evt: WheelEvent) => {
@@ -57,7 +56,17 @@ export class StructureDrawing implements ZoomControls {
 		// Loading fits the structure to the viewer, so wait for its final size.
 		await laidOut(viewerEl);
 		if (draw !== this.draws) return;
-		await created.load(structure.data, structure.format);
+		// In a tab the toolbar lies over the viewer, which reaches as far below
+		// the frame (see styles.css), so collapsing it doesn't move the view:
+		// fit the structure to the part between the two.
+		let fit = 1;
+		if (this.inTab) {
+			const barHeight = toolbarEl.offsetHeight;
+			frameEl.setCssProps({ '--master-plugin-toolbar-height': `${barHeight}px` });
+			created.resize();
+			fit = (viewerEl.offsetHeight - 2 * barHeight) / viewerEl.offsetHeight;
+		}
+		await created.load(structure.data, structure.format, fit);
 		created.setStyle(style);
 		created.setBackground(...backgroundOf(this.settings()));
 	}

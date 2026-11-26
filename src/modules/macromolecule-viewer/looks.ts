@@ -16,11 +16,19 @@ export interface ZoomControls {
 	resetView(): void;
 }
 
-/** Obsidian's PDF toolbar (checked against 1.15.1), with zoom buttons like the PDF view's. */
-export function addPdfToolbar(el: HTMLElement, controls: ZoomControls): void {
-	const barEl = el.createDiv('pdf-toolbar').createDiv('pdf-toolbar-left');
-	const button = (icon: string, tooltip: string, onClick: () => void) => {
-		const buttonEl = barEl.createDiv('clickable-icon');
+/**
+ * Obsidian's PDF toolbar (checked against 1.15.1), with zoom buttons like
+ * the PDF view's. If `collapsible`, it lies over the viewer (see
+ * styles.css) and a chevron at its end collapses it, leaving, like the
+ * graph view's closed controls, only a chevron in that same place to open
+ * it again. It starts open.
+ */
+export function addPdfToolbar(el: HTMLElement, controls: ZoomControls, collapsible: boolean): HTMLElement {
+	const toolbarEl = el.createDiv(collapsible ? 'master-plugin-molecule-toolbar mod-collapsible' : 'master-plugin-molecule-toolbar');
+	const barEl = toolbarEl.createDiv('pdf-toolbar');
+	const leftEl = barEl.createDiv('pdf-toolbar-left');
+	const button = (parentEl: HTMLElement, cls: string, icon: string, tooltip: string, onClick: () => void) => {
+		const buttonEl = parentEl.createDiv(cls);
 		setIcon(buttonEl, icon);
 		setTooltip(buttonEl, tooltip);
 		buttonEl.addEventListener('click', (evt) => {
@@ -28,11 +36,22 @@ export function addPdfToolbar(el: HTMLElement, controls: ZoomControls): void {
 			onClick();
 		});
 	};
-	button('lucide-zoom-out', 'Zoom out', () => controls.zoom(1 / ZOOM_STEP));
-	barEl.createDiv('pdf-toolbar-divider');
-	button('lucide-zoom-in', 'Zoom in', () => controls.zoom(ZOOM_STEP));
-	barEl.createDiv('pdf-toolbar-spacer');
-	button('lucide-rotate-ccw', 'Reset view', () => controls.resetView());
+	button(leftEl, 'clickable-icon', 'lucide-zoom-out', 'Zoom out', () => controls.zoom(1 / ZOOM_STEP));
+	leftEl.createDiv('pdf-toolbar-divider');
+	button(leftEl, 'clickable-icon', 'lucide-zoom-in', 'Zoom in', () => controls.zoom(ZOOM_STEP));
+	leftEl.createDiv('pdf-toolbar-spacer');
+	button(leftEl, 'clickable-icon', 'lucide-rotate-ccw', 'Reset view', () => controls.resetView());
+	if (!collapsible) return toolbarEl;
+
+	const cornerEl = toolbarEl.createDiv('graph-controls is-close');
+	cornerEl.toggle(false);
+	const open = (on: boolean) => {
+		barEl.toggle(on);
+		cornerEl.toggle(!on);
+	};
+	button(barEl.createDiv('pdf-toolbar-right'), 'clickable-icon', 'lucide-chevron-up', 'Collapse toolbar', () => open(false));
+	button(cornerEl, 'clickable-icon graph-controls-button mod-open', 'lucide-chevron-down', 'Expand toolbar', () => open(true));
+	return toolbarEl;
 }
 
 /** Obsidian's backlinks footer (not public): what the core Backlinks pane and notes show. */

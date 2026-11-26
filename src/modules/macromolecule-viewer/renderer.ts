@@ -16,7 +16,8 @@ export const STYLE_NAMES: Record<StructureStyle, string> = {
 };
 
 export interface StructureRenderer {
-	load(data: string, format: StructureFormat): Promise<void>;
+	/** Fitted into the middle `fit` share (0-1) of the container's height. */
+	load(data: string, format: StructureFormat, fit?: number): Promise<void>;
 	setStyle(style: StructureStyle): void;
 	/** A CSS hex colour at `opacity` (0-1), or null for transparent (the note shows through). */
 	setBackground(color: string | null, opacity: number): void;
