@@ -77,7 +77,7 @@ const FEATURES: Feature<Key>[] = [
 	{
 		key: 'wordDelete',
 		name: 'Brackets break delete word',
-		desc: 'Opt+Delete and Opt+Fn+Delete stop at brackets, deleting them apart from other punctuation.',
+		desc: 'Opt+Delete and Opt+Fn+Delete stop at brackets, deleting each bracket type apart from other punctuation and other types.',
 		start: ({ addExtension, settings }) =>
 			new WordDelete(addExtension, () => WORD_DELETE_BRACKETS.filter(([key]) => settings[key]).map(([, chars]) => chars).join('')),
 		options: WORD_DELETE_BRACKETS.map(([key, chars]) => ({
