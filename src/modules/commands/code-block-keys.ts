@@ -1,7 +1,7 @@
 import { countColumn, EditorSelection, EditorState, Prec, Text, TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { App, Component } from 'obsidian';
-import type { AddExtension } from './feature';
+import type { AddExtension } from '../switches-module';
 
 /*
  * Inside fenced code blocks, Tab types an indent at the cursor (Obsidian

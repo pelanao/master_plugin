@@ -1,11 +1,8 @@
-import { Command, Component, SettingDefinitionItem } from 'obsidian';
-import { settingRow } from '../../ui/setting-definitions';
-import { FeatureModule } from '../feature-module';
-import { addEditorExtension } from '../plugin-parts';
+import { Command } from 'obsidian';
+import { Feature, SwitchesModule } from '../switches-module';
 import { bracesEnter, CodeBlockKey, codeBlockTab } from './code-block-keys';
 import { CodeComments } from './code-comments';
 import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
-import type { Feature, FeatureContext } from './feature';
 import { EnterOnSelection } from './enter-selection';
 import { TableBullets } from './table-bullets';
 import { MAX_PAGES, onlyInSettings, SettingsNav } from './settings-nav';
@@ -137,7 +134,7 @@ const FEATURES: Feature<Key>[] = [
 ];
 
 /** Small editing and tab fixes, each with its own switch. */
-export class CommandsModule extends FeatureModule<CommandsSettings> {
+export class CommandsModule extends SwitchesModule<CommandsSettings> {
 	readonly id = 'commands';
 	readonly name = 'Commands';
 	readonly icon = 'keyboard';
@@ -161,22 +158,12 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		settingsNavStopGlide: false,
 		settingsNavRememberScroll: false,
 	};
+	protected readonly features = FEATURES;
 
 	/** Newline on selected text was saved as `enterOnSelection` at first. */
 	upgradeSettings(saved: Partial<CommandsSettings> & { enterOnSelection?: boolean }): Partial<CommandsSettings> {
 		const { enterOnSelection, ...rest } = saved;
 		return enterOnSelection === undefined ? rest : { newlineOnSelection: enterOnSelection, ...rest };
-	}
-
-	/** Features switched on, while the module runs. */
-	private readonly running = new Map<Key, Component>();
-
-	onload(): void {
-		for (const feature of FEATURES) if (this.settings[feature.key]) this.start(feature);
-	}
-
-	onunload(): void {
-		this.running.clear(); // Obsidian unloads the children themselves.
 	}
 
 	protected defineCommands(): Command[] {
@@ -207,70 +194,9 @@ export class CommandsModule extends FeatureModule<CommandsSettings> {
 		this.register(onlyInSettings(this.app, [this.commandId('settings-back'), this.commandId('settings-forward')]));
 	}
 
-	/** A command's full ID, as Obsidian knows it. */
-	private commandId(id: string): string {
-		return `${this.plugin.manifest.id}:${this.id}-${id}`;
-	}
-
 	/** Settings navigation, while it's on. */
 	private settingsNav(): SettingsNav | undefined {
-		const running = this.running.get('settingsNav');
+		const running = this.runningFeature('settingsNav');
 		return running instanceof SettingsNav ? running : undefined;
-	}
-
-	settingDefinitions(refresh?: () => void): SettingDefinitionItem[] {
-		const toggleRow = (name: string, desc: string, key: Key, onChange: (on: boolean) => Promise<void>, cls?: string) =>
-			settingRow(name, desc, (row) => {
-				if (cls) row.settingEl.addClass(cls);
-				row.addToggle((toggle) => toggle.setValue(this.settings[key]).onChange(onChange));
-			});
-		return FEATURES.flatMap((feature) => [
-			toggleRow(feature.name, feature.desc, feature.key, async (on) => {
-				await this.setFeature(feature, on);
-				refresh?.();
-			}),
-			...(feature.options ?? []).map((option) => ({
-				...toggleRow(
-					option.name,
-					option.desc,
-					option.key,
-					async (on) => {
-						this.settings[option.key] = on;
-						await this.saveSettings();
-					},
-					'master-plugin-suboption',
-				),
-				visible: () => this.settings[feature.key],
-			})),
-		]);
-	}
-
-	private async setFeature(feature: Feature<Key>, on: boolean): Promise<void> {
-		this.settings[feature.key] = on;
-		await this.saveSettings();
-		if (!this.plugin.modules.isRunning(this)) return;
-		if (on) this.start(feature);
-		else this.stop(feature);
-	}
-
-	private start(feature: Feature<Key>): void {
-		if (this.running.has(feature.key)) return;
-		const context: FeatureContext<Key> = {
-			app: this.app,
-			settings: this.settings,
-			addExtension: (extension) => {
-				const added = addEditorExtension(this.plugin, extension);
-				return () => added.remove();
-			},
-			commandId: (id) => this.commandId(id),
-		};
-		this.running.set(feature.key, this.addChild(feature.start(context)));
-	}
-
-	private stop(feature: Feature<Key>): void {
-		const component = this.running.get(feature.key);
-		if (!component) return;
-		this.running.delete(feature.key);
-		this.removeChild(component);
 	}
 }

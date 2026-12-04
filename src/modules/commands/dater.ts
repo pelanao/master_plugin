@@ -1,7 +1,7 @@
 import type { Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { App, Component, editorInfoField, Notice, TAbstractFile, TFile } from 'obsidian';
-import type { AddExtension } from './feature';
+import type { AddExtension } from '../switches-module';
 
 /*
  * Dater: `created` and `modified` properties written as `[[yyyy-mm-dd]]`,

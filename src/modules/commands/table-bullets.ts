@@ -2,7 +2,7 @@ import { ChangeSpec, EditorSelection, EditorState, Line, Prec, RangeSetBuilder, 
 import { Decoration, DecorationSet, EditorView, keymap, ViewPlugin, ViewUpdate } from '@codemirror/view';
 import { App, Command, Component, Editor, MarkdownFileInfo, MarkdownPreviewRenderer, MarkdownView, Notice } from 'obsidian';
 import { CELL_EDITOR } from './enter-selection';
-import type { AddExtension } from './feature';
+import type { AddExtension } from '../switches-module';
 
 /*
  * Lists in table cells. A cell can't hold a real list, so an item is a

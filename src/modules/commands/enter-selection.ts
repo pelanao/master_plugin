@@ -1,7 +1,7 @@
 import { ChangeSpec, EditorSelection, EditorState, Prec, Text, TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { Component } from 'obsidian';
-import type { AddExtension } from './feature';
+import type { AddExtension } from '../switches-module';
 
 /*
  * Enter with text selected: Obsidian replaces the selection with a plain

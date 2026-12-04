@@ -1,7 +1,7 @@
 import { CharCategory, EditorSelection, EditorState, findClusterBreak, Prec, TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { Component } from 'obsidian';
-import type { AddExtension } from './feature';
+import type { AddExtension } from '../switches-module';
 
 /*
  * Opt+Delete (Ctrl+Backspace elsewhere) deletes by word exactly as
