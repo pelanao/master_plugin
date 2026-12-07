@@ -249,6 +249,13 @@ describe('toggle chemical formula', () => {
 		assert.equal(wrap('|$$H2O$$'), '$$\\ce{[H2O]}$$');
 	});
 
+	test('a cursor anywhere in $\\ce{…}$ removes it', () => {
+		for (const text of ['($|\\ce{H2O}$)', '($\\c|e{H2O}$)', '($\\ce{|H2O}$)', '($\\ce{H2O|}$)', '($\\ce{H2O}|$)']) {
+			assert.equal(wrap(text).replace('|', ''), '(H2O)', text);
+		}
+		assert.equal(wrap('$x \\ce{[H2O]}$'), '$x [H2O]$', 'the selected \\ce{…}');
+	});
+
 	test('a cursor just outside a formula removes it', () => {
 		assert.equal(wrap('a $\\ce{C6O5H16}$| b'), 'a C6O5H16| b');
 		assert.equal(wrap('a |$$\\ce{H2O}$$ b'), 'a |H2O b');

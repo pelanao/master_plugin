@@ -23,7 +23,7 @@ interface Change extends Range {
 	select: Range;
 }
 
-/** Where the innermost `\ce{` holding `[from, to]` starts and its `}` is, in math; or null. */
+/** Where the innermost `\ce{…}` holding `[from, to]` starts and its `}` is, in math; or null. */
 function enclosingCe(text: string, doc: Text, { from, to }: Range): { start: number; close: number } | null {
 	const math = mathAt(doc, from);
 	if (!math) return null;
@@ -32,7 +32,8 @@ function enclosingCe(text: string, doc: Text, { from, to }: Range): { start: num
 		for (let i = start + CE.length - 1; i < math.to; i++) {
 			if (text[i] === '{') depth++;
 			else if (text[i] === '}' && --depth === 0) {
-				if (i >= to) return { start, close: i };
+				// Up to just after the `}` counts, so a cursor anywhere in `$\ce{…}$` finds it.
+				if (i + 1 >= to) return { start, close: i };
 				break;
 			}
 		}
