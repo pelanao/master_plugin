@@ -1,5 +1,7 @@
+import type { Command } from 'obsidian';
 import { Feature, SwitchesModule } from '../switches-module';
 import { AutoFraction } from './auto-fraction';
+import { toggleChemicalInEditor } from './chemical';
 import { MathPreview } from './math-preview';
 
 export interface LatexSettings {
@@ -30,4 +32,15 @@ export class LatexModule extends SwitchesModule<LatexSettings> {
 	readonly description = 'Faster LaTeX math typing, each feature switched on below.';
 	readonly defaultSettings: LatexSettings = { autoFraction: false, mathPreview: false };
 	protected readonly features = FEATURES;
+
+	protected defineCommands(): Command[] {
+		return [
+			{
+				id: 'toggle-chemical',
+				name: 'Toggle chemical formula',
+				hotkeys: [{ modifiers: ['Mod'], key: '\\' }],
+				editorCallback: (editor) => toggleChemicalInEditor(editor),
+			},
+		];
+	}
 }

@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import { EditorState, Text, TransactionSpec } from '@codemirror/state';
 import { editorLivePreviewField, livePreview, Setting } from 'obsidian';
 import { autoFraction, nextStop, numeratorStart, tabStops } from '../src/modules/latex/auto-fraction';
+import { toggleChemicalInEditor } from '../src/modules/latex/chemical';
 import { mathAt } from '../src/modules/latex/math';
 import { previewOf } from '../src/modules/latex/math-preview';
 import { drawDefinitions } from './support/draw-definitions';
@@ -33,6 +34,10 @@ function slash(text: string): string | null {
 	const after = apply(state(text), autoFraction);
 	return after ? show(after) : null;
 }
+
+// The fake editor only has the members the code uses.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyEditor = any;
 
 describe('math detection', () => {
 	const inMath = (text: string) => {
@@ -152,6 +157,94 @@ describe('math preview', () => {
 		} finally {
 			livePreview.on = false;
 		}
+	});
+});
+
+describe('toggle chemical formula', () => {
+	type Pos = { line: number; ch: number };
+	/** An editor over `text`; `[` and `]` mark each selection, `|` each cursor. Returns the text with the selections marked again. */
+	function wrap(text: string): string {
+		let doc = '';
+		const ranges: [number, number][] = [];
+		for (const char of text) {
+			if (char === '|') ranges.push([doc.length, doc.length]);
+			else if (char === '[') ranges.push([doc.length, -1]);
+			else if (char === ']') ranges[ranges.length - 1]![1] = doc.length;
+			else doc += char;
+		}
+		const toPos = (offset: number): Pos => {
+			const lines = doc.slice(0, offset).split('\n');
+			return { line: lines.length - 1, ch: lines[lines.length - 1]!.length };
+		};
+		const toOffset = ({ line, ch }: Pos) => doc.split('\n').slice(0, line).reduce((sum, l) => sum + l.length + 1, 0) + ch;
+		let selections = ranges;
+		const editor = {
+			getValue: () => doc,
+			listSelections: () => selections.map(([a, h]) => ({ anchor: toPos(a), head: toPos(h) })),
+			posToOffset: toOffset,
+			offsetToPos: toPos,
+			transaction({ changes }: { changes: { from: Pos; to: Pos; text: string }[] }) {
+				const list = changes.map((c) => ({ from: toOffset(c.from), to: toOffset(c.to), text: c.text })).sort((a, b) => b.from - a.from);
+				for (const c of list) doc = doc.slice(0, c.from) + c.text + doc.slice(c.to);
+			},
+			setSelections(list: { anchor: Pos; head: Pos }[]) {
+				selections = list.map(({ anchor, head }) => [toOffset(anchor), toOffset(head)]);
+			},
+		};
+		toggleChemicalInEditor(editor as AnyEditor);
+		let out = doc;
+		for (const [a, h] of [...selections].sort((x, y) => y[0] - x[0])) {
+			out = a === h ? out.slice(0, a) + '|' + out.slice(a) : out.slice(0, a) + '[' + out.slice(a, h) + ']' + out.slice(h);
+		}
+		return out;
+	}
+
+	test('wraps the selection, keeping it selected', () => {
+		assert.equal(wrap('water is [H2O].'), 'water is $\\ce{[H2O]}$.');
+	});
+
+	test('a cursor takes the word it is in, or an empty formula between words', () => {
+		assert.equal(wrap('a H2|O b'), 'a $\\ce{[H2O]}$ b');
+		assert.equal(wrap('a | b'), 'a $\\ce{|}$ b');
+	});
+
+	test('the selection is wrapped unchanged', () => {
+		assert.equal(wrap('[H_2O]'), '$\\ce{[H_2O]}$');
+	});
+
+	test('a selected $…$ or $$…$$ gets \\ce inside its marks', () => {
+		assert.equal(wrap('a [$H2O$] b'), 'a $\\ce{[H2O]}$ b');
+		assert.equal(wrap('[$$H2O$$]'), '$$\\ce{[H2O]}$$');
+		assert.equal(wrap('[$a$ and $b$]'), '$\\ce{[$a$ and $b$]}$', 'two formulas are not one');
+	});
+
+	test('in math, only \\ce is added', () => {
+		assert.equal(wrap('$[H2O]$'), '$\\ce{[H2O]}$');
+		assert.equal(wrap('$x + |$'), '$x + \\ce{|}$');
+		assert.equal(wrap('$$\n[H2O]\n$$'), '$$\n\\ce{[H2O]}\n$$');
+	});
+
+	test('in or on a \\ce, it goes; with its $…$ if that held nothing else', () => {
+		assert.equal(wrap('a $\\ce{H2|O}$ b'), 'a H2|O b');
+		assert.equal(wrap('a $\\ce{[H2O]}$ b'), 'a [H2O] b');
+		assert.equal(wrap('a [$\\ce{H2O}$] b'), 'a [H2O] b');
+		assert.equal(wrap('$x + \\ce{H2|O}$'), '$x + H2|O$');
+		assert.equal(wrap('$$\n\\ce{H2|O}\n$$'), '$$\nH2|O\n$$');
+	});
+
+	test('a cursor just outside a formula removes it', () => {
+		assert.equal(wrap('a $\\ce{C6O5H16}$| b'), 'a C6O5H16| b');
+		assert.equal(wrap('a |$$\\ce{H2O}$$ b'), 'a |H2O b');
+		assert.equal(wrap('$x$\\ce{y}$|'), '$x$\\ce{y}$$\\ce{|}$', 'not a formula: its $ closes $x$');
+	});
+
+	test('toggling twice gives the text back', () => {
+		assert.equal(wrap(wrap('a [H2O] b')), 'a [H2O] b');
+		assert.equal(wrap(wrap('$x + [H2O]$')), '$x + [H2O]$');
+	});
+
+	test('every selection, across lines', () => {
+		assert.equal(wrap('[A] and [B]\n[C]'), '$\\ce{[A]}$ and $\\ce{[B]}$\n$\\ce{[C]}$');
 	});
 });
 

@@ -1,0 +1,125 @@
+import { Text } from '@codemirror/state';
+import type { Editor } from 'obsidian';
+import { mathAt } from './math';
+
+/*
+ * Toggle chemical formula, like Obsidian's Toggle inline math: with the
+ * selection or cursor in a `\ce{…}`, the `\ce{…}` goes (and its `$…$` too,
+ * if that held nothing else); otherwise the selection, or the word at the
+ * cursor, becomes one. A selected `$…$` gets `\ce{…}` inside its marks, text
+ * already in math gets `\ce{…}` alone, other text `$\ce{…}$`.
+ */
+
+const CE = '\\ce{';
+
+interface Range {
+	from: number;
+	to: number;
+}
+
+/** One range's change: `[from, to)` becomes `insert`, with `select` (offsets in `insert`) selected after. */
+interface Change extends Range {
+	insert: string;
+	select: Range;
+}
+
+/** Where the innermost `\ce{` holding `[from, to]` starts and its `}` is, in math; or null. */
+function enclosingCe(text: string, doc: Text, { from, to }: Range): { start: number; close: number } | null {
+	const math = mathAt(doc, from);
+	if (!math) return null;
+	for (let start = text.lastIndexOf(CE, from); start >= math.from; start = text.lastIndexOf(CE, start - 1)) {
+		let depth = 0;
+		for (let i = start + CE.length - 1; i < math.to; i++) {
+			if (text[i] === '{') depth++;
+			else if (text[i] === '}' && --depth === 0) {
+				if (i >= to) return { start, close: i };
+				break;
+			}
+		}
+	}
+	return null;
+}
+
+/** The whole `$\ce{…}$` or `$$\ce{…}$$` just before or after a cursor at `pos`, or null. */
+function adjacentFormula(text: string, doc: Text, pos: number): Range | null {
+	const before = /(\$\$?)\\ce\{[^$]*\}\1$/.exec(text.slice(0, pos));
+	const after = /^(\$\$?)\\ce\{[^$]*\}\1/.exec(text.slice(pos));
+	const found = before ?? after;
+	if (!found) return null;
+	const from = before ? before.index : pos;
+	const to = from + found[0].length;
+	const marks = found[1]!.length;
+	// The marks must open and close math, not be the ends of two other formulas.
+	const math = mathAt(doc, from + marks + 1);
+	return math?.from === from + marks && math.to === to - marks ? { from, to } : null;
+}
+
+/** The `\ce{…}` holding the range removed, or null if none holds it. */
+function removal(text: string, doc: Text, range: Range): Change | null {
+	const cursor = range.from === range.to;
+	const formula = cursor ? adjacentFormula(text, doc, range.from) : range;
+	const [, , whole] = formula ? (/^(\$\$?)\\ce\{([^$]*)\}\1$/.exec(text.slice(formula.from, formula.to)) ?? []) : [];
+	if (formula && whole !== undefined) {
+		const at = formula.from === range.from ? 0 : whole.length;
+		return { ...formula, insert: whole, select: cursor ? { from: at, to: at } : { from: 0, to: whole.length } };
+	}
+	const ce = enclosingCe(text, doc, range);
+	if (!ce) return null;
+	const inner = text.slice(ce.start + CE.length, ce.close);
+	const math = mathAt(doc, ce.start);
+	const alone = math && !math.display && math.from === ce.start && math.to === ce.close + 1 && text[math.to] === '$';
+	const relative = (pos: number) => Math.min(Math.max(pos - ce.start - CE.length, 0), inner.length);
+	return {
+		from: alone ? ce.start - 1 : ce.start,
+		to: alone ? ce.close + 2 : ce.close + 1,
+		insert: inner,
+		select: { from: relative(range.from), to: relative(range.to) },
+	};
+}
+
+/** The range, or the word at its cursor, made a formula. */
+function addition(text: string, doc: Text, range: Range): Change {
+	let { from, to } = range;
+	if (from === to) {
+		while (from > 0 && /\w/.test(text.charAt(from - 1))) from--;
+		while (to < text.length && /\w/.test(text.charAt(to))) to++;
+	}
+	const selected = text.slice(from, to);
+	const [, marks, inside] = /^(\$\$?)([^$]*)\1$/.exec(selected) ?? [];
+	const [open, inner, close] =
+		marks !== undefined && inside !== undefined
+			? [`${marks}${CE}`, inside, `}${marks}`]
+			: mathAt(doc, from)
+				? [CE, selected, '}']
+				: [`$${CE}`, selected, '}$'];
+	return { from, to, insert: open + inner + close, select: { from: open.length, to: open.length + inner.length } };
+}
+
+/** Each range's change, in the old text's offsets, and what to select after, in the new text's. */
+export function toggleChemical(text: string, ranges: Range[]): { changes: (Range & { insert: string })[]; selections: Range[] } {
+	const doc = Text.of(text.split('\n'));
+	let shift = 0;
+	const changes: (Range & { insert: string })[] = [];
+	const selections: Range[] = [];
+	for (const range of [...ranges].sort((a, b) => a.from - b.from)) {
+		const { from, to, insert, select } = removal(text, doc, range) ?? addition(text, doc, range);
+		changes.push({ from, to, insert });
+		selections.push({ from: from + shift + select.from, to: from + shift + select.to });
+		shift += insert.length - (to - from);
+	}
+	return { changes, selections };
+}
+
+/** Toggle a chemical formula at each selection. */
+export function toggleChemicalInEditor(editor: Editor): void {
+	const ranges = editor.listSelections().map(({ anchor, head }) => {
+		const [a, b] = [editor.posToOffset(anchor), editor.posToOffset(head)];
+		return { from: Math.min(a, b), to: Math.max(a, b) };
+	});
+	const { changes, selections } = toggleChemical(editor.getValue(), ranges);
+	editor.transaction({
+		changes: changes.map(({ from, to, insert }) => ({ from: editor.offsetToPos(from), to: editor.offsetToPos(to), text: insert })),
+	});
+	// Set after the change, so offsetToPos reads the new text.
+	editor.setSelections(selections.map(({ from, to }) => ({ anchor: editor.offsetToPos(from), head: editor.offsetToPos(to) })));
+}
