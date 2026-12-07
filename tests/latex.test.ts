@@ -163,7 +163,7 @@ describe('math preview', () => {
 describe('toggle chemical formula', () => {
 	type Pos = { line: number; ch: number };
 	/** An editor over `text`; `[` and `]` mark each selection, `|` each cursor. Returns the text with the selections marked again. */
-	function wrap(text: string): string {
+	function wrap(text: string, strip = false): string {
 		let doc = '';
 		const ranges: [number, number][] = [];
 		for (const char of text) {
@@ -191,7 +191,7 @@ describe('toggle chemical formula', () => {
 				selections = list.map(({ anchor, head }) => [toOffset(anchor), toOffset(head)]);
 			},
 		};
-		toggleChemicalInEditor(editor as AnyEditor);
+		toggleChemicalInEditor(editor as AnyEditor, strip);
 		let out = doc;
 		for (const [a, h] of [...selections].sort((x, y) => y[0] - x[0])) {
 			out = a === h ? out.slice(0, a) + '|' + out.slice(a) : out.slice(0, a) + '[' + out.slice(a, h) + ']' + out.slice(h);
@@ -208,8 +208,20 @@ describe('toggle chemical formula', () => {
 		assert.equal(wrap('a | b'), 'a $\\ce{|}$ b');
 	});
 
+	test('a cursor takes the whole formula, subscript and superscript groups included', () => {
+		assert.equal(wrap('a C_{4|0}H_{56}O_2 b'), 'a $\\ce{[C_{40}H_{56}O_2]}$ b');
+		assert.equal(wrap('a C_{40}H_{56}O_2| b', true), 'a $\\ce{[C40H56O2]}$ b');
+		assert.equal(wrap('|SO_4^{2-}'), '$\\ce{[SO_4^{2-}]}$');
+	});
+
 	test('the selection is wrapped unchanged', () => {
 		assert.equal(wrap('[H_2O]'), '$\\ce{[H_2O]}$');
+	});
+
+	test('with Strip subscripts on, number subscripts become plain numbers', () => {
+		assert.equal(wrap('[C_{40}H_{56}O_2]', true), '$\\ce{[C40H56O2]}$');
+		assert.equal(wrap('[$SO_4^{2-}$]', true), '$\\ce{[SO4^{2-}]}$');
+		assert.equal(wrap('[C_{n}H_x]', true), '$\\ce{[C_{n}H_x]}$', 'letters stay subscripts');
 	});
 
 	test('a selected $…$ or $$…$$ gets \\ce inside its marks', () => {
@@ -230,6 +242,11 @@ describe('toggle chemical formula', () => {
 		assert.equal(wrap('a [$\\ce{H2O}$] b'), 'a [H2O] b');
 		assert.equal(wrap('$x + \\ce{H2|O}$'), '$x + H2|O$');
 		assert.equal(wrap('$$\n\\ce{H2|O}\n$$'), '$$\nH2|O\n$$');
+	});
+
+	test('a cursor just outside other math adds \\ce inside its marks', () => {
+		assert.equal(wrap('($C_{40}H_{56}O_2$|)', true), '($\\ce{[C40H56O2]}$)');
+		assert.equal(wrap('|$$H2O$$'), '$$\\ce{[H2O]}$$');
 	});
 
 	test('a cursor just outside a formula removes it', () => {
