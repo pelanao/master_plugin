@@ -1,18 +1,22 @@
 import type { Text } from '@codemirror/state';
 
 const FENCE = /^\s*(`{3,}|~{3,})/;
+const DISPLAY_END = /(?<!\\)\$\$/;
+const INLINE_END = /(?<![\s\\])\$/;
 
-/**
- * Where the math holding `pos` starts (just after its `$` or `$$`), or null
- * outside math. Read from the text, as Obsidian marks math: `$$` blocks may
- * span lines; `$` opens before a non-space, closes after one, and ends with
- * its line; `\$`, code blocks and inline code don't count. An unclosed `$`
- * counts, so math being typed is math.
- */
-export function mathStart(doc: Text, pos: number): number | null {
+/** The math holding a position: its content, between its `$` or `$$` marks. */
+export interface MathBounds {
+	from: number;
+	to: number;
+	display: boolean;
+}
+
+/** Where the math holding `pos` starts (just after its `$` or `$$`), or null outside math. */
+function mathStart(doc: Text, pos: number): MathBounds | null {
 	let fence: string | null = null;
 	let display: number | null = null;
-	for (let n = 1; n <= doc.lineAt(pos).number; n++) {
+	const last = doc.lineAt(pos).number;
+	for (let n = 1; n <= last; n++) {
 		const line = doc.line(n);
 		const text = line.text;
 		const fenceMark = display === null ? FENCE.exec(text)?.[1] : undefined;
@@ -40,7 +44,25 @@ export function mathStart(doc: Text, pos: number): number | null {
 				else if (inline !== null && /\S/.test(text[i - 1] ?? '')) inline = null;
 			}
 		}
-		if (n === doc.lineAt(pos).number) return inline ?? display;
+		if (n === last) {
+			if (inline !== null) return { from: inline, to: 0, display: false };
+			if (display !== null) return { from: display, to: 0, display: true };
+		}
 	}
 	return null;
+}
+
+/**
+ * The math holding `pos`, read from the text as Obsidian marks math: `$$`
+ * blocks may span lines; `$` opens before a non-space, closes after one,
+ * and ends with its line; `\$`, code blocks and inline code don't count.
+ * Unclosed math runs to the end of its line (`$`) or note (`$$`), so math
+ * being typed is math.
+ */
+export function mathAt(doc: Text, pos: number): MathBounds | null {
+	const math = mathStart(doc, pos);
+	if (!math) return null;
+	const rest = math.display ? doc.sliceString(pos) : doc.sliceString(pos, doc.lineAt(pos).to);
+	const close = (math.display ? DISPLAY_END : INLINE_END).exec(rest);
+	return { ...math, to: pos + (close ? close.index : rest.length) };
 }

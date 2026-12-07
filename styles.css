@@ -402,3 +402,23 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	height: 100%;
 	align-items: center;
 }
+
+/* LaTeX math preview: CodeMirror draws its popups bare; this is Latex Suite's look in Obsidian's colours. */
+.cm-editor .cm-tooltip.master-plugin-math-preview {
+	padding: var(--size-4-1) var(--size-2-3);
+	color: var(--text-normal);
+	background-color: var(--background-secondary);
+	border: var(--border-width) solid var(--background-modifier-border-hover);
+	border-radius: var(--radius-s);
+	box-shadow: var(--shadow-s);
+}
+
+.cm-editor .cm-tooltip.master-plugin-math-preview .cm-tooltip-arrow::before {
+	border-top-color: var(--background-modifier-border-hover);
+	border-bottom-color: var(--background-modifier-border-hover);
+}
+
+.cm-editor .cm-tooltip.master-plugin-math-preview .cm-tooltip-arrow::after {
+	border-top-color: var(--background-secondary);
+	border-bottom-color: var(--background-secondary);
+}

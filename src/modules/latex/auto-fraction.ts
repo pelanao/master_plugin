@@ -2,7 +2,7 @@ import { EditorSelection, EditorState, Prec, StateEffect, StateField, Transactio
 import { EditorView, keymap } from '@codemirror/view';
 import { Component } from 'obsidian';
 import type { AddExtension } from '../switches-module';
-import { mathStart } from './math';
+import { mathAt } from './math';
 
 /*
  * As in Latex Suite: in math, `/` turns what's before the cursor into the
@@ -80,7 +80,7 @@ export const tabStops = StateField.define<number[]>({
 /** `/` at each cursor: the fraction, or null to type `/` as usual. */
 export function autoFraction(state: EditorState): TransactionSpec | null {
 	const fractions = state.selection.ranges.map((range) => {
-		const start = mathStart(state.doc, range.head);
+		const start = mathAt(state.doc, range.head)?.from ?? null;
 		if (start === null) return null;
 		const lineFrom = state.doc.lineAt(range.from).from;
 		const math = state.sliceDoc(Math.max(start, lineFrom), range.from);

@@ -6,6 +6,7 @@
  * (newest first), runs every registered cleanup (newest first), then
  * onunload.
  */
+import { StateField } from '@codemirror/state';
 
 export class Component {
 	_loaded = false;
@@ -504,6 +505,14 @@ export function setTooltip(el: { tooltip?: string }, text: string): void {
 /** Like Obsidian's: the link without its #heading or #^block part. */
 /** What the code reads the editor's file from. */
 export const editorInfoField = { name: 'editorInfoField' };
+/** Whether the editor is in Live Preview; tests set `livePreview.on`. */
+export const livePreview = { on: false };
+export const editorLivePreviewField = StateField.define<boolean>({ create: () => livePreview.on, update: (on) => on });
+export async function loadMathJax(): Promise<void> {}
+export function renderMath(): HTMLElement {
+	throw new Error('No MathJax in tests');
+}
+export async function finishRenderMath(): Promise<void> {}
 export function getLinkpath(link: string): string {
 	return link.replace(/#.*$/, '');
 }

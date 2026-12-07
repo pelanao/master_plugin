@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { EditorState, Text, TransactionSpec } from '@codemirror/state';
-import { Setting } from 'obsidian';
+import { editorLivePreviewField, livePreview, Setting } from 'obsidian';
 import { autoFraction, nextStop, numeratorStart, tabStops } from '../src/modules/latex/auto-fraction';
-import { mathStart } from '../src/modules/latex/math';
+import { mathAt } from '../src/modules/latex/math';
+import { previewOf } from '../src/modules/latex/math-preview';
 import { drawDefinitions } from './support/draw-definitions';
 import { fakeApp, fakePlugin } from './support/fakes';
 
 /** `|` marks the cursor; `[` and `]` a selection. */
 function state(text: string): EditorState {
-	const extensions = [tabStops];
+	const extensions = [tabStops, editorLivePreviewField];
 	const cursor = text.indexOf('|');
 	if (cursor >= 0) return EditorState.create({ doc: text.replace('|', ''), selection: { anchor: cursor }, extensions });
 	const from = text.indexOf('[');
@@ -36,7 +37,7 @@ function slash(text: string): string | null {
 describe('math detection', () => {
 	const inMath = (text: string) => {
 		const pos = text.indexOf('|');
-		return mathStart(Text.of(text.replace('|', '').split('\n')), pos) !== null;
+		return mathAt(Text.of(text.replace('|', '').split('\n')), pos) !== null;
 	};
 
 	test('inline and display math', () => {
@@ -108,6 +109,49 @@ describe('auto fraction', () => {
 	test('moving the cursor ends the jumps', () => {
 		const s = apply(state('$x|$'), autoFraction)!;
 		assert.equal(nextStop(s.update({ selection: { anchor: 0 } }).state), null);
+	});
+});
+
+describe('math bounds', () => {
+	const bounds = (text: string) => {
+		const doc = text.replace('|', '');
+		const math = mathAt(Text.of(doc.split('\n')), text.indexOf('|'));
+		return math && doc.slice(math.from, math.to);
+	};
+
+	test('inline math ends at its closing $, or its line when unclosed', () => {
+		assert.equal(bounds('a $x+|y$ b'), 'x+y');
+		assert.equal(bounds('$x|+y\nz'), 'x+y');
+		assert.equal(bounds('$a\\$b|$ c'), 'a\\$b');
+	});
+
+	test('display math runs to its closing $$, across lines', () => {
+		assert.equal(bounds('$$\na|\nb\n$$'), '\na\nb\n');
+	});
+});
+
+describe('math preview', () => {
+	const show = (text: string) => previewOf(state(text))?.source ?? null;
+
+	test('the equation, with ▶ at the cursor', () => {
+		assert.equal(show('a $x^|2$ b'), 'x^▶2');
+		assert.deepEqual(previewOf(state('a $x|$')), { source: 'x▶', from: 3, display: false });
+	});
+
+	test('none outside math or for empty math', () => {
+		assert.equal(show('a $x$ b|'), null);
+		assert.equal(show('$ |$'), null);
+	});
+
+	test('$$ blocks: in source mode, not in Live Preview', () => {
+		assert.equal(show('$$\nx|\n$$'), '\nx▶\n');
+		livePreview.on = true;
+		try {
+			assert.equal(show('$$\nx|\n$$'), null);
+			assert.equal(show('$x|$'), 'x▶', 'inline math still shows');
+		} finally {
+			livePreview.on = false;
+		}
 	});
 });
 
