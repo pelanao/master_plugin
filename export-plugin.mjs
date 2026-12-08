@@ -1,6 +1,7 @@
 // Builds the plugin and copies the files Obsidian needs into
-// export/<version>/<plugin id>/, ready to copy into a vault's
-// .obsidian/plugins/ folder. Every version gets its own folder, so earlier
+// export/<version> (<date>)/<plugin id>/, ready to copy into a vault's
+// .obsidian/plugins/ folder. The date is the exported commit's, so the
+// folder shows when that version was made. Every version gets its own folder, so earlier
 // versions are kept. Exporting the same version again replaces its folder.
 // Its data.json has only what is on and off in this (the dev) vault: the
 // master switch, each module this version has, and the Commands and LaTeX switches.
@@ -68,9 +69,14 @@ npmRun('build');
 
 const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'));
 const commit = git('rev-parse', '--short', 'HEAD');
-const target = join('export', manifest.version, manifest.id);
-const replaced = existsSync(target);
-rmSync(target, { recursive: true, force: true });
+const date = git('log', '-1', '--format=%cs', 'HEAD');
+const target = join('export', `${manifest.version} (${date})`, manifest.id);
+// This version's earlier exports, dated or not (folders named before dates were added).
+const earlier = existsSync('export')
+	? readdirSync('export').filter((name) => name === manifest.version || name.startsWith(`${manifest.version} (`))
+	: [];
+const replaced = earlier.length > 0;
+for (const name of earlier) rmSync(join('export', name), { recursive: true, force: true });
 mkdirSync(target, { recursive: true });
 for (const file of FILES) cpSync(file, join(target, file));
 writeFileSync(join(target, 'data.json'), JSON.stringify(onOffSettings(saved, moduleIds()), null, '\t'));

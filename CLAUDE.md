@@ -58,7 +58,7 @@ project's. (`.claude/settings.local.json` denies these commands.)
 - Release = bump `manifest.json`/`versions.json` and the README's
   **Version on `main`** line, tag `main` (`x.y.z`, no
   `v`). Only tagged `main` goes to the notes vault, as exported by
-  `npm run export` (`export/<version>/`). Its `data.json` holds only the
+  `npm run export` (`export/<version> (<date>)/`). Its `data.json` holds only the
   dev vault's on/off switches, and only for modules that version has;
   never the dev vault's own `data.json`.
 - Committing, merging, tagging, renaming, deleting or pushing: only when
