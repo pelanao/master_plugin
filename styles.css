@@ -254,6 +254,12 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	z-index: 1;
 }
 
+/* Obsidian gives the closed controls the graph's own background; here the viewer's background shows instead. */
+.master-plugin-molecule-toolbar > .graph-controls.is-close,
+.workspace-split .master-plugin-molecule-toolbar > .graph-controls.is-close {
+	background-color: transparent;
+}
+
 /* PDF and Image: the viewer fills the tab, and the backlinks footer is below it, as at the end of a note. */
 .master-plugin-molecule-view.mod-pdf {
 	overflow-y: auto;
