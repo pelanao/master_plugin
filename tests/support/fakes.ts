@@ -64,7 +64,7 @@ export interface FakeApp {
 export function fakeApp(withInternals = true): FakeApp {
 	const commands = new Map<string, { id: string; name: string }>();
 	const ribbonActions = new Set<string>();
-	const app: Record<string, unknown> = { workspace: { on: () => ({}), updateOptions() {} } };
+	const app: Record<string, unknown> = { workspace: { on: () => ({}), offref() {}, getLeavesOfType: () => [], updateOptions() {} } };
 	if (withInternals) {
 		app.commands = {
 			addCommand: (c: { id: string; name: string }) => commands.set(c.id, c),

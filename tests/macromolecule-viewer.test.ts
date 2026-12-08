@@ -3,7 +3,7 @@ import { afterEach, describe, test } from 'node:test';
 import { FakeElement, FakeInput, MarkdownPreviewRenderer, Notice, Setting } from 'obsidian';
 import { RENDERERS } from '../src/modules/macromolecule-viewer/renderer';
 import { ViewerFiles } from '../src/modules/macromolecule-viewer/viewer-files';
-import { StructureFileView } from '../src/modules/macromolecule-viewer/file-view';
+import { registerStructureFileView, StructureFileView } from '../src/modules/macromolecule-viewer/file-view';
 import { StructureDrawing } from '../src/modules/macromolecule-viewer/drawing';
 import type { ViewerLook } from '../src/modules/macromolecule-viewer/looks';
 import { DEFAULT_MACROMOLECULE_VIEWER_SETTINGS as DEFAULTS } from '../src/modules/macromolecule-viewer/settings';
@@ -593,6 +593,51 @@ describe('structure tab', () => {
 
 	test("switching the module off closes the tab", async () => {
 		assert.equal(await stopWithTabOpen('module'), 1);
+	});
+});
+
+describe('ghost tabs after Reload', () => {
+	test('a structure tab left as an unknown view is rebuilt on the next layout change, until the view goes', async () => {
+		const handlers = new Map<string, () => void>();
+		const reopened: string[] = [];
+		const leaf = (name: string, view: unknown, more: Record<string, unknown> = {}) => ({
+			view,
+			isDeferred: false,
+			getViewState: () => ({ type: 'master-plugin-structure', state: { file: name }, icon: 'lucide-ghost', title: 'master-plugin-structure' }),
+			setViewState: (state: Record<string, unknown>) => {
+				reopened.push(JSON.stringify(state));
+				return Promise.resolve();
+			},
+			...more,
+		});
+		const ghost = leaf('ghost.pdb', {});
+		const leaves = [
+			ghost,
+			leaf('open.pdb', Object.create(StructureFileView.prototype)),
+			leaf('background.pdb', {}, { isDeferred: true }),
+			leaf('rebuilding.pdb', {}, { working: true }),
+		];
+		const fake = fakeApp();
+		Object.assign(fake.app.workspace as object, {
+			getLeavesOfType: (type: string) => (type === 'master-plugin-structure' ? leaves : []),
+			on: (name: string, handler: () => void) => (handlers.set(name, handler), name),
+			offref: (ref: string) => handlers.delete(ref),
+			detachLeavesOfType: () => {},
+		});
+		Object.assign(fake.app, {
+			viewRegistry: { registerView() {}, unregisterView() {}, registerExtensions() {}, unregisterExtensions() {} },
+		});
+		const undo = registerStructureFileView(fake.app as never, () => DEFAULTS, new Set(), {} as never, async () => {}, () => true);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		// Through an empty view, as the same type only updates the view; without the ghost's icon and title.
+		const rebuilt = ['{"type":"empty"}', '{"type":"master-plugin-structure","state":{"file":"ghost.pdb"}}'];
+		assert.deepEqual(reopened, rebuilt);
+		ghost.view = Object.create(StructureFileView.prototype);
+		handlers.get('layout-change')?.();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		assert.deepEqual(reopened, rebuilt, 'a rebuilt tab is left alone');
+		undo();
+		assert.equal(handlers.size, 0);
 	});
 });
 

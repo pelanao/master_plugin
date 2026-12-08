@@ -271,7 +271,30 @@ export function registerStructureFileView(
 		);
 	}
 
+	/*
+	 * On Reload, Obsidian rebuilds each structure tab when the view type goes
+	 * and again when it's back; if the first rebuild ends last, the tab is
+	 * left as an unknown-view (ghost) tab. Rebuild any such tab again, as
+	 * Obsidian does: through an empty view, since setting the same type only
+	 * updates the view's state. Icon and title are left out, or a background
+	 * tab would get them (a ghost and the view type) as a placeholder.
+	 */
+	const reopenGhosts = () => {
+		for (const leaf of app.workspace.getLeavesOfType(STRUCTURE_VIEW_TYPE)) {
+			const working = (leaf as WorkspaceLeaf & { working?: boolean }).working;
+			if (leaf.view instanceof StructureFileView || leaf.isDeferred || working) continue;
+			const { type, state } = leaf.getViewState();
+			void (async () => {
+				await leaf.setViewState({ type: 'empty' });
+				await leaf.setViewState({ type, state });
+			})();
+		}
+	};
+	const layoutChange = app.workspace.on('layout-change', reopenGhosts);
+	reopenGhosts();
+
 	return () => {
+		app.workspace.offref(layoutChange);
 		registry.unregisterExtensions(claimed);
 		if (!keepTabs()) app.workspace.detachLeavesOfType(STRUCTURE_VIEW_TYPE);
 		registry.unregisterView(STRUCTURE_VIEW_TYPE);
