@@ -780,6 +780,27 @@ describe('Hold Cmd to zoom', () => {
 		assert.ok(await reaches3Dmol(true, { ctrlKey: true }));
 	});
 
+	test('a Cmd+drag reaches 3Dmol as a Ctrl+drag, which pans', async () => {
+		const viewers: FakeElement[] = [];
+		const files = {
+			load: async () => ({
+				createRenderer: (container: FakeElement) => {
+					viewers.push(container);
+					return { load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose: () => container.remove() };
+				},
+			}),
+		} as never;
+		const drawing = new StructureDrawing(new FakeElement() as never, files, () => DEFAULTS);
+		await drawing.draw({ data: 'ATOM', format: 'pdb' }, '3dmol', 'cartoon');
+		const move = (keys: { metaKey?: boolean }) => {
+			const evt = { metaKey: false, ctrlKey: false, ...keys };
+			viewers[0]?.dispatch('mousemove', evt);
+			return evt.ctrlKey;
+		};
+		assert.equal(move({ metaKey: true }), true);
+		assert.equal(move({}), false);
+	});
+
 	test('the switch saves the setting', async () => {
 		const settings = { ...DEFAULTS };
 		Setting.drawn = [];

@@ -53,6 +53,11 @@ export class StructureDrawing implements ToolbarControls {
 			if (this.settings().holdToZoom && !zoomsWith(evt)) evt.stopPropagation();
 		};
 		viewerEl.addEventListener('wheel', guardWheel, { capture: true });
+		// 3Dmol pans on Ctrl+drag and never reads Cmd (checked against 3dmol 2.5.5); a Cmd+drag pans too.
+		const panWithCmd = (evt: MouseEvent) => {
+			if (Keymap.isModifier(evt, 'Mod') && !evt.ctrlKey) Object.defineProperty(evt, 'ctrlKey', { value: true });
+		};
+		viewerEl.addEventListener('mousemove', panWithCmd, { capture: true });
 		const created = viewer.createRenderer(viewerEl);
 		this.renderer = created;
 		// Loading fits the structure to the viewer, so wait for its final size.
