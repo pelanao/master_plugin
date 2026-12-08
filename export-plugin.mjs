@@ -3,7 +3,7 @@
 // .obsidian/plugins/ folder. Every version gets its own folder, so earlier
 // versions are kept. Exporting the same version again replaces its folder.
 // Its data.json has only what is on and off in this (the dev) vault: the
-// master switch, each module this version has, and the Commands switches.
+// master switch, each module this version has, and the Commands and LaTeX switches.
 // Every other setting is left to its default.
 //
 //   npm run export
@@ -20,7 +20,7 @@ import { join } from 'node:path';
 const FILES = ['main.js', 'manifest.json', 'styles.css'];
 
 /** Modules whose own settings are all on/off switches, copied with the module's switch. */
-const SWITCH_MODULES = ['commands'];
+const SWITCH_MODULES = ['commands', 'latex'];
 
 /** The IDs of the modules in this checkout, from each module's `readonly id = '…'`. */
 function moduleIds() {
