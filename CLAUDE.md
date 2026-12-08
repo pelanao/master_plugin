@@ -40,7 +40,8 @@ install with `--ignore-scripts`, commit `package-lock.json`.
 Never run `npx`, `npm exec`, `pnpm dlx`, `yarn dlx` or `bunx`: they download
 and run any package not installed. Run tools with `npm run …` or
 `./node_modules/.bin/…`; a worktree without `node_modules` links the
-project's. (`.claude/settings.local.json` denies these commands.)
+project's. (`.claude/settings.json` denies these commands, and `npm init`
+and `npm create`, which do the same.)
 
 ## Branching: `dev` and `main`, tagged releases
 

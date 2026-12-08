@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(npx *)",
+      "Bash(npm exec *)",
+      "Bash(npm x *)",
+      "Bash(npm init *)",
+      "Bash(npm create *)",
+      "Bash(pnpm dlx *)",
+      "Bash(yarn dlx *)",
+      "Bash(bunx *)"
+    ]
+  }
+}
