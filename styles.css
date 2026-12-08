@@ -142,7 +142,8 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 
 /*
  * The open-in-tab button's own bar, where Obsidian has none (reading view,
- * embeds): Obsidian's Live Preview embed actions rules, for the viewer.
+ * embeds): Obsidian's Live Preview embed actions rules, with those it adds
+ * for an embedded PDF (checked against 1.15.1): on the toolbar, always shown.
  */
 .master-plugin-molecule {
 	position: relative;
@@ -150,29 +151,31 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 
 .master-plugin-molecule > .embed-actions {
 	position: absolute;
-	top: var(--size-2-2);
 	inset-inline-end: var(--size-2-2);
-	z-index: 1;
 	display: flex;
 	gap: var(--size-2-1);
-	opacity: 0;
-	transition: opacity 0.07s ease-out;
 }
 
-.master-plugin-molecule:hover > .embed-actions {
+/* Also in Live Preview, where Obsidian's rule for other embeds hides the bar until hovered. */
+.master-plugin-molecule > .embed-actions,
+.markdown-source-view.mod-cm6 .master-plugin-molecule > .embed-actions {
 	opacity: 1;
+	top: 6px;
+	z-index: 1;
 }
 
 .master-plugin-molecule > .embed-actions > .embed-action {
 	display: flex;
 	padding: var(--size-2-2) var(--size-2-3);
 	color: var(--embed-action-color);
+	background-color: var(--background-primary);
 	border-radius: var(--embed-action-radius);
 	cursor: var(--cursor);
 }
 
 @media (hover: hover) {
 	.master-plugin-molecule > .embed-actions > .embed-action:hover {
+		color: var(--icon-color-hover);
 		background-color: var(--background-modifier-hover);
 	}
 }
