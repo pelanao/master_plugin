@@ -1,5 +1,4 @@
-import type { Command, SettingDefinitionItem } from 'obsidian';
-import { settingRow } from '../../ui/setting-definitions';
+import { Component, type Command, type SettingDefinitionItem } from 'obsidian';
 import { Feature, SwitchesModule } from '../switches-module';
 import { AutoFraction } from './auto-fraction';
 import { toggleChemicalInEditor } from './chemical';
@@ -8,10 +7,13 @@ import { MathPreview } from './math-preview';
 export interface LatexSettings {
 	autoFraction: boolean;
 	mathPreview: boolean;
+	chemicalFormula: boolean;
 	stripSubscripts: boolean;
 }
 
-const FEATURES: Feature<keyof LatexSettings>[] = [
+type Key = keyof LatexSettings;
+
+const MATH: Feature<Key>[] = [
 	{
 		key: 'autoFraction',
 		name: 'Auto fraction',
@@ -26,14 +28,31 @@ const FEATURES: Feature<keyof LatexSettings>[] = [
 	},
 ];
 
+const CHEMISTRY: Feature<Key>[] = [
+	{
+		key: 'chemicalFormula',
+		name: 'Toggle chemical formula',
+		desc: 'A command that wraps the selection, or the formula at the cursor, in $\\ce{…}$, or removes the \\ce{…} it is in.',
+		// The command is always registered; it checks this switch.
+		start: () => new Component(),
+		options: [
+			{
+				key: 'stripSubscripts',
+				name: 'Strip subscripts in chemical formulas',
+				desc: 'Turn number subscripts into plain numbers, which \\ce shows as subscripts anyway: C_{40}H_{56}O_2 becomes \\ce{C40H56O2}.',
+			},
+		],
+	},
+];
+
 /** Faster LaTeX math typing, after Latex Suite; each feature switched on below. */
 export class LatexModule extends SwitchesModule<LatexSettings> {
 	readonly id = 'latex';
 	readonly name = 'LaTeX';
 	readonly icon = 'sigma';
 	readonly description = 'Faster LaTeX math typing, each feature switched on below.';
-	readonly defaultSettings: LatexSettings = { autoFraction: false, mathPreview: false, stripSubscripts: false };
-	protected readonly features = FEATURES;
+	readonly defaultSettings: LatexSettings = { autoFraction: false, mathPreview: false, chemicalFormula: false, stripSubscripts: false };
+	protected readonly features = [...MATH, ...CHEMISTRY];
 
 	protected defineCommands(): Command[] {
 		return [
@@ -41,25 +60,19 @@ export class LatexModule extends SwitchesModule<LatexSettings> {
 				id: 'toggle-chemical',
 				name: 'Toggle chemical formula',
 				hotkeys: [{ modifiers: ['Mod'], key: '\\' }],
-				editorCallback: (editor) => toggleChemicalInEditor(editor, this.settings.stripSubscripts),
+				editorCheckCallback: (checking, editor) => {
+					if (!this.settings.chemicalFormula) return false;
+					if (!checking) toggleChemicalInEditor(editor, this.settings.stripSubscripts);
+					return true;
+				},
 			},
 		];
 	}
 
 	settingDefinitions(refresh?: () => void): SettingDefinitionItem[] {
 		return [
-			...super.settingDefinitions(refresh),
-			settingRow(
-				'Strip subscripts in chemical formulas',
-				'Toggle chemical formula turns number subscripts into plain numbers, which \\ce shows as subscripts anyway: C_{40}H_{56}O_2 becomes \\ce{C40H56O2}.',
-				(row) =>
-					row.addToggle((toggle) =>
-						toggle.setValue(this.settings.stripSubscripts).onChange(async (on) => {
-							this.settings.stripSubscripts = on;
-							await this.saveSettings();
-						}),
-					),
-			),
+			{ type: 'group', heading: 'Math', items: this.switchRows(MATH, refresh) },
+			{ type: 'group', heading: 'Chemistry', items: this.switchRows(CHEMISTRY, refresh) },
 		];
 	}
 }

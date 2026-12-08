@@ -1,5 +1,5 @@
 import type { Extension } from '@codemirror/state';
-import type { App, Component, SettingDefinitionItem } from 'obsidian';
+import type { App, Component, SettingDefinition, SettingDefinitionItem } from 'obsidian';
 import { settingRow } from '../ui/setting-definitions';
 import { FeatureModule } from './feature-module';
 import { addEditorExtension } from './plugin-parts';
@@ -59,12 +59,17 @@ export abstract class SwitchesModule<S extends Switches<S>> extends FeatureModul
 	}
 
 	settingDefinitions(refresh?: () => void): SettingDefinitionItem[] {
+		return this.switchRows(this.features, refresh);
+	}
+
+	/** A row for each of `features`' switches, and its options' under it. */
+	protected switchRows(features: Feature<keyof S & string>[], refresh?: () => void): SettingDefinition[] {
 		const toggleRow = (name: string, desc: string, key: string, onChange: (on: boolean) => Promise<void>, cls?: string) =>
 			settingRow(name, desc, (row) => {
 				if (cls) row.settingEl.addClass(cls);
 				row.addToggle((toggle) => toggle.setValue(this.switches[key] ?? false).onChange(onChange));
 			});
-		return this.features.flatMap((feature) => [
+		return features.flatMap((feature) => [
 			toggleRow(feature.name, feature.desc, feature.key, async (on) => {
 				await this.setFeature(feature, on);
 				refresh?.();

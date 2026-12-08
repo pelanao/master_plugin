@@ -289,4 +289,23 @@ describe('LaTeX module', () => {
 		await toggle()?.changed?.(false);
 		assert.equal(added[0]?.length, 0);
 	});
+
+	test('Toggle chemical formula works only while its switch is on; Strip subscripts shows under it', async () => {
+		const p = fakePlugin({ enabled: true, modules: { latex: { enabled: true, settings: {} } } }, fakeApp());
+		const mod = p.modules.all.find((m: { id: string }) => m.id === 'latex');
+		const command = mod.defineCommands()[0];
+		const draw = (name: string) => {
+			Setting.drawn.length = 0;
+			const shown: { name?: string }[] = [];
+			for (const group of mod.settingDefinitions())
+				for (const item of group.items) if (item.visible?.() ?? true) shown.push(item);
+			drawDefinitions(mod.settingDefinitions());
+			return { toggle: Setting.drawn.find((s) => s.name === name)?.toggles[0], shown: shown.map((item) => item.name) };
+		};
+		assert.equal(command.editorCheckCallback(true, {}), false);
+		assert.ok(!draw('Toggle chemical formula').shown.includes('Strip subscripts in chemical formulas'));
+		await draw('Toggle chemical formula').toggle?.changed?.(true);
+		assert.equal(command.editorCheckCallback(true, {}), true);
+		assert.ok(draw('Toggle chemical formula').shown.includes('Strip subscripts in chemical formulas'));
+	});
 });
