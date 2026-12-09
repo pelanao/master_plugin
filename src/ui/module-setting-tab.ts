@@ -42,6 +42,8 @@ export class ModuleSettingTab extends PluginSettingTab {
 	) {
 		super(app, plugin);
 		this.hotkeys = new HotkeyList(app, this.containerEl);
+		// Give back the keyboard if the plugin unloads while a hotkey is recorded or filtered.
+		plugin.register(() => this.hotkeys.stop());
 		const tab = this as unknown as TabInternals;
 		tab.id = moduleTabId(plugin, module);
 		// Obsidian sorts plugin tabs by name, so this full name places the

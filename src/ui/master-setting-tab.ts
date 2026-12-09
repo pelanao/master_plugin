@@ -25,6 +25,8 @@ export class MasterSettingTab extends PluginSettingTab {
 	) {
 		super(app, plugin);
 		this.hotkeys = new HotkeyList(app, this.containerEl);
+		// Give back the keyboard if the plugin unloads while a hotkey is recorded or filtered.
+		plugin.register(() => this.hotkeys.stop());
 		// Shown beside the plugin's name in the settings sidebar (Obsidian 1.11+).
 		this.icon = PLUGIN_ICON;
 	}

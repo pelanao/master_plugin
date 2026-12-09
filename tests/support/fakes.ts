@@ -120,6 +120,10 @@ export function fakePlugin(saved: SavedSettings, fake = fakeApp()): any {
 		registerEditorExtension(extension: unknown) {
 			plugin.editorExtensions.push(extension);
 		},
+		cleanups: [] as (() => void)[],
+		register(cleanup: () => void) {
+			plugin.cleanups.push(cleanup);
+		},
 		// Like Obsidian: builds the sidebar item when the tab is added.
 		addSettingTab(tab: { navEl?: FakeNavEl }) {
 			tab.navEl = fakeNavEl();
@@ -138,6 +142,7 @@ export function fakePlugin(saved: SavedSettings, fake = fakeApp()): any {
 				children.delete(c);
 				c.unload();
 			}
+			for (const cleanup of plugin.cleanups.splice(0)) cleanup();
 			tabs.length = 0;
 		},
 	};
