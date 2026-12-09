@@ -52,11 +52,11 @@ describe('Embed structure', () => {
 		assert.equal(suggests.suggests.length, 1, 'once, after turning it back on');
 	});
 
-	test('types ![[ ]] as Insert embed does, lists only structure files, and embeds the one chosen', () => {
+	test('types ![[ as Insert embed does, lists only structure files, and embeds the one chosen', () => {
 		const suggest = new StructureEmbedSuggest(app as never);
 		const editor = fakeEditor('see  here', 4);
 		suggest.begin(editor as never);
-		assert.equal(editor.text, 'see ![[]] here');
+		assert.equal(editor.text, 'see ![[ here', 'no ]] yet: ![[lutein]] would embed the note while typing');
 		assert.equal(editor.origin, 'input.autocomplete', 'the origin that opens suggestions');
 		const context = suggest.onTrigger(editor.cursor, editor as never, null);
 		assert.deepEqual(context, { start: { line: 0, ch: 7 }, end: { line: 0, ch: 7 }, query: '' });
@@ -66,6 +66,11 @@ describe('Embed structure', () => {
 		suggest.selectSuggestion({ file: files[1] as TFile, matches: null });
 		assert.equal(editor.text, 'see ![[Lutein.sdf|from n.md]] here');
 		assert.equal(editor.cursor.ch, 'see ![[Lutein.sdf|from n.md]]'.length);
+		const closed = fakeEditor('![[]]', 3);
+		suggest.begin(fakeEditor('', 0) as never);
+		suggest.context = { start: { line: 0, ch: 3 }, end: { line: 0, ch: 3 }, query: '', editor: closed, file: { path: 'n.md' } } as never;
+		suggest.selectSuggestion({ file: files[1] as TFile, matches: null });
+		assert.equal(closed.text, '![[Lutein.sdf|from n.md]]', 'a ]] typed meanwhile is replaced too');
 		assert.equal(suggest.onTrigger(editor.cursor, editor as never, null), null, 'done: a later [[ is Obsidian\'s');
 	});
 
@@ -73,7 +78,7 @@ describe('Embed structure', () => {
 		const suggest = new StructureEmbedSuggest(app as never);
 		const editor = fakeEditor('lut', 0, 3);
 		suggest.begin(editor as never);
-		assert.equal(editor.text, '![[lut]]');
+		assert.equal(editor.text, '![[lut');
 		assert.equal(suggest.onTrigger(editor.cursor, editor as never, null)?.query, 'lut');
 	});
 

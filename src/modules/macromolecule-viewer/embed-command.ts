@@ -54,13 +54,17 @@ export class StructureEmbedSuggest extends EditorSuggest<StructureSuggestion> {
 	/** Where the query of the `![[` the command typed starts, until the cursor leaves it. */
 	private start: EditorPosition | null = null;
 
-	/** Type `![[`, around the selection, and list structure files. */
+	/**
+	 * Type `![[` before the selection and list structure files. Unlike
+	 * Insert embed, no `]]` until a file is picked: `![[lutein]]` is already
+	 * an embed of the note lutein.md, which Obsidian would start loading.
+	 */
 	begin(editor: Editor): void {
 		const from = editor.getCursor('from');
 		const selected = editor.getSelection();
 		const cursor = { line: from.line, ch: from.ch + 3 + selected.length };
 		editor.transaction(
-			{ changes: [{ from, to: editor.getCursor('to'), text: `![[${selected}]]` }], selection: { from: cursor } },
+			{ changes: [{ from, to: editor.getCursor('to'), text: `![[${selected}` }], selection: { from: cursor } },
 			'input.autocomplete',
 		);
 		this.start = { line: from.line, ch: from.ch + 3 };
