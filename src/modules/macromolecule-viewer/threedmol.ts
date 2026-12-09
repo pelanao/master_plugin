@@ -1,6 +1,6 @@
 import { createViewer, GLModel, GLViewer } from '3dmol';
 import type { StructureCentre, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
-import { STYLE_RULES } from './threedmol-styles';
+import { STYLE_RULES, TRACED_CARTOON } from './threedmol-styles';
 
 /*
  * Entry point of viewer-3dmol.js (see esbuild.config.mjs), which
@@ -29,12 +29,27 @@ interface ViewerWatchers {
 	intwatcher?: IntersectionObserver;
 }
 
+/** What 3Dmol builds to draw: objects holding geometry, nested. */
+interface DrawnObject {
+	children: DrawnObject[];
+	geometry?: { vertices: number };
+}
+
+function vertexCount(object: DrawnObject): number {
+	return (object.geometry?.vertices ?? 0) + object.children.reduce((sum, child) => sum + vertexCount(child), 0);
+}
+
 class ThreeDmolRenderer implements StructureRenderer {
 	private readonly viewer: GLViewer;
 	private loadedView: number[] = [];
 	/** Pixels hidden at the container's top and bottom each (see StructureRenderer.load). */
 	private covered = 0;
 	private centre: StructureCentre = 'atoms';
+	private style: StructureStyle = 'cartoon';
+	/** Whether each style draws anything, as found by `draws`. */
+	private readonly drawn = new Map<StructureStyle, boolean>();
+	/** Whether Cartoon is drawn as a tube, as found by `tracesCartoon`. */
+	private traced?: boolean;
 
 	constructor(private readonly container: HTMLElement) {
 		this.viewer = createViewer(container, { backgroundAlpha: 0 });
@@ -103,14 +118,48 @@ class ThreeDmolRenderer implements StructureRenderer {
 		this.fit();
 	}
 
-	/** A chain's backbone atoms, as 3Dmol's cartoon traces them: alpha carbons, or phosphates. */
-	hasChain(): boolean {
-		return this.viewer.selectedAtoms({ hetflag: false }).some((atom) => atom.atom === 'CA' || atom.atom === 'P');
+	/*
+	 * Asks 3Dmol rather than guessing what each style needs: builds what the
+	 * style alone would draw for every atom, as each render does
+	 * (createMolObj, not public; checked against 3dmol 2.5.5), and counts its
+	 * vertices. Found once per style, then the drawn style is put back.
+	 */
+	draws(style: StructureStyle): boolean {
+		let draws = this.drawn.get(style);
+		if (draws === undefined) {
+			draws = style === 'cartoon' ? this.drawsLook({ cartoon: {} }) || this.tracesCartoon() : this.drawsLook({ [style]: {} });
+			this.applyStyle(this.style);
+			this.drawn.set(style, draws);
+		}
+		return draws;
+	}
+
+	/** Whether Cartoon falls back to a tube: its usual look draws nothing, a tube does. Found once; leaves the styles changed. */
+	private tracesCartoon(): boolean {
+		this.traced ??= !this.drawsLook({ cartoon: {} }) && this.drawsLook({ cartoon: { style: 'trace' } });
+		return this.traced;
+	}
+
+	/** Leaves every atom in `look`. */
+	private drawsLook(look: object): boolean {
+		this.viewer.setStyle({}, look);
+		const model = this.viewer.getModel() as unknown as { createMolObj(atoms: unknown[], options: object): DrawnObject };
+		try {
+			return vertexCount(model.createMolObj(this.viewer.selectedAtoms({}), { supportsImposters: true })) > 0;
+		} catch {
+			return false;
+		}
 	}
 
 	setStyle(style: StructureStyle): void {
-		for (const [selection, look] of STYLE_RULES[style]) this.viewer.setStyle(selection, look);
+		this.style = style;
+		this.applyStyle(style);
 		this.viewer.render();
+	}
+
+	private applyStyle(style: StructureStyle): void {
+		const rules = style === 'cartoon' && this.tracesCartoon() ? TRACED_CARTOON : STYLE_RULES[style];
+		for (const [selection, look] of rules) this.viewer.setStyle(selection, look);
 	}
 
 	setBackground(color: string | null, opacity: number): void {

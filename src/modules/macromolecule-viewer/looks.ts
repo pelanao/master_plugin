@@ -18,7 +18,7 @@ export interface ToolbarControls {
 	/** The style this viewer draws in, and changing it for this viewer only. */
 	readonly style: StructureStyle;
 	setStyle(style: StructureStyle): void;
-	/** False for Cartoon without a chain to draw: it would look just like Sticks. */
+	/** False for a style that draws nothing for this structure (Cartoon in a small molecule would look just like Sticks). */
 	canDraw(style: StructureStyle): boolean;
 }
 

@@ -116,7 +116,7 @@ export class StructureDrawing implements ToolbarControls {
 	}
 
 	canDraw(style: StructureStyle): boolean {
-		return style !== 'cartoon' || (this.renderer?.hasChain() ?? false);
+		return this.renderer?.draws(style) ?? true;
 	}
 
 	/** Settings every viewer shares, applied in place. */

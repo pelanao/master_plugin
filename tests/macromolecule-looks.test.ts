@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Component, FakeElement, Menu } from 'obsidian';
+import { StructureDrawing } from '../src/modules/macromolecule-viewer/drawing';
 import { addNoteLayout, addPdfToolbar } from '../src/modules/macromolecule-viewer/looks';
 
 const classesOf = (el: FakeElement) => el.children.map((c) => [...c.classes].join(' '));
@@ -73,4 +74,10 @@ describe('viewer looks', () => {
 		await Promise.resolve();
 		assert.deepEqual(sizerEl.children[2]!.children, [], "no list while Backlinks is off");
 	});
+});
+
+test('styles that draw nothing for the structure are greyed out, as the renderer finds', () => {
+	const drawing = new StructureDrawing({} as never, {} as never, () => ({}) as never);
+	(drawing as unknown as { renderer: object }).renderer = { draws: (style: string) => style === 'sphere' };
+	assert.deepEqual((['cartoon', 'stick', 'sphere', 'line'] as const).map((style) => drawing.canDraw(style)), [false, false, true, false], 'alpha carbons only (1QO1)');
 });
