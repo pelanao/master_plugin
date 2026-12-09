@@ -84,29 +84,37 @@ describe('dater', () => {
 		assert.equal(isOwnEdit([state.update({ selection: { anchor: 1 }, userEvent: 'select' })]), false, 'no text change');
 	});
 
-	test('modified: set to today once a day, not again while typing', async () => {
+	test('modified: set to today once a day, after Obsidian saves your edit', async () => {
 		const app = fakeVault();
 		const modified = new ModifiedDate(app as AnyApp, () => () => {});
 		const file = note('a.md');
 		app.frontmatter['a.md'] = { modified: '[[2020-01-01]]' };
 		modified.edited(file);
 		modified.edited(file);
+		assert.equal(app.writes, 0, 'not before Obsidian saves the note');
+		modified.saved(file);
 		await Promise.resolve();
 		assert.deepEqual(app.frontmatter['a.md'], { modified: dateLink(Date.now()) });
 		assert.equal(app.writes, 1);
+		modified.edited(file);
+		modified.saved(file);
+		assert.equal(app.writes, 1, 'once a day');
+		modified.saved(note('b.md'));
+		assert.equal(app.writes, 1, 'not for notes you did not edit');
 		modified.edited(note('b.md'));
+		modified.saved(note('b.md'));
 		assert.equal(app.writes, 2, 'each note');
 	});
 
-	test('fill command adds only missing dates, from the file', async () => {
+	test('fill command keeps created and overwrites modified, from the file', async () => {
 		const file = note('a.md', DAY, new Date(2026, 1, 1).getTime());
 		const app = fakeVault(file);
-		app.frontmatter['a.md'] = { created: '[[2020-01-01]]' };
+		app.frontmatter['a.md'] = { created: '[[2020-01-01]]', modified: '[[1999-01-01]]' };
 		assert.equal(fillActiveNote(app as AnyApp, true), true);
 		fillActiveNote(app as AnyApp, false);
 		await new Promise((r) => setTimeout(r));
 		assert.deepEqual(app.frontmatter['a.md'], { created: '[[2020-01-01]]', modified: '[[2026-02-01]]' });
-		assert.equal(Notice.shown.at(-1), 'Added modified.');
+		assert.equal(Notice.shown.at(-1), 'Set modified to [[2026-02-01]].');
 		assert.equal(fillActiveNote(fakeVault(null) as AnyApp, true), false, 'no note open');
 	});
 });

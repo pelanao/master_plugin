@@ -56,6 +56,7 @@ export class PropertiesModule extends SwitchesModule<PropertiesSettings> {
 			{
 				id: 'fill-dates',
 				name: 'Add created and modified dates to current note',
+				// Name kept as released; it now also overwrites a wrong modified date.
 				checkCallback: (checking) => fillActiveNote(this.app, checking),
 			},
 		];
