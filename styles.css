@@ -462,3 +462,14 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	border-top-color: var(--background-secondary);
 	border-bottom-color: var(--background-secondary);
 }
+
+/*
+ * Properties button module: show a note's properties while "Properties in
+ * document" is hidden. Mirrors Obsidian's own .show-properties rules.
+ */
+.master-plugin-show-properties .markdown-source-view.is-live-preview .metadata-container:not(.mod-error) {
+	display: var(--metadata-display-editing);
+}
+.master-plugin-show-properties .markdown-preview-view .metadata-container {
+	display: var(--metadata-display-reading);
+}

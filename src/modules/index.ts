@@ -1,3 +1,4 @@
+import { PropertiesButtonModule } from './properties-button';
 import { CommandsModule } from './commands';
 import type { FeatureModuleClass } from './feature-module';
 import { FetchLinkTitleModule } from './fetch-link-title';
@@ -15,4 +16,5 @@ export const MODULES: FeatureModuleClass[] = [
 	MacromoleculeViewerModule,
 	CommandsModule,
 	LatexModule,
+	PropertiesButtonModule,
 ];
