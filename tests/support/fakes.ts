@@ -64,7 +64,18 @@ export interface FakeApp {
 export function fakeApp(withInternals = true): FakeApp {
 	const commands = new Map<string, { id: string; name: string }>();
 	const ribbonActions = new Set<string>();
-	const app: Record<string, unknown> = { workspace: { on: () => ({}), offref() {}, getLeavesOfType: () => [], updateOptions() {} } };
+	const app: Record<string, unknown> = { workspace: {
+			on: () => ({}),
+			offref() {},
+			getLeavesOfType: () => [],
+			updateOptions() {},
+			editorSuggest: {
+				suggests: [] as unknown[],
+				removeSuggest(suggest: unknown) {
+					this.suggests = this.suggests.filter((s) => s !== suggest);
+				},
+			},
+		} };
 	if (withInternals) {
 		app.commands = {
 			addCommand: (c: { id: string; name: string }) => commands.set(c.id, c),

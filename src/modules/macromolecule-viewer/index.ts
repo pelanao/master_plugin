@@ -1,9 +1,10 @@
-import type { SettingDefinitionItem } from 'obsidian';
+import type { App, Command, EditorSuggest, SettingDefinitionItem } from 'obsidian';
 import { FeatureModule } from '../feature-module';
 import { addEditorExtension } from '../plugin-parts';
 import { BlockOptions, StructureBlock } from './block';
 import type { LiveViewer } from './drawing';
 import { registerEmbeds } from './embed';
+import { StructureEmbedSuggest } from './embed-command';
 import { registerStructureFileView, StructureFileView } from './file-view';
 import type { ViewerLook } from './looks';
 import {
@@ -37,6 +38,8 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 	/** Settings as the viewers on screen last saw them. */
 	private shown!: MacromoleculeViewerSettings;
 	private running = false;
+	/** Embed structure's list of files, while the module runs. */
+	private embedSuggest: StructureEmbedSuggest | null = null;
 	/** While unloading: structure tabs stay open for Obsidian to reopen (see onunload). */
 	private keepTabs = false;
 	/** The file view and the embeds, each registered while the module runs with its switch on. */
@@ -63,6 +66,7 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 	);
 
 	onload(): void {
+		this.embedSuggest = addFirstEditorSuggest(this.app, new StructureEmbedSuggest(this.app));
 		this.shown = { ...this.settings };
 		this.running = true;
 		this.syncSwitches();
@@ -75,6 +79,8 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 	 * registered again. Switching the module off closes them.
 	 */
 	onunload(): void {
+		if (this.embedSuggest) removeEditorSuggest(this.app, this.embedSuggest);
+		this.embedSuggest = null;
 		const userDisabled = (this.plugin as { _userDisabled?: boolean })._userDisabled === true;
 		this.keepTabs = this.plugin.modules.isRunning(this) && !userDisabled;
 		this.running = false;
@@ -99,6 +105,17 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 		// The Standard and Image looks were removed: they fall back to the default.
 		if (kept.look === 'standard' || kept.look === 'image') delete kept.look;
 		return kept;
+	}
+
+	protected defineCommands(): Command[] {
+		return [
+			{
+				id: 'embed-structure',
+				name: 'Embed structure',
+				hotkeys: [{ modifiers: ['Alt'], key: 'L' }],
+				editorCallback: (editor) => this.embedSuggest?.begin(editor),
+			},
+		];
 	}
 
 	settingDefinitions(): SettingDefinitionItem[] {
@@ -163,4 +180,24 @@ class WhileWanted {
 			this.undo = null;
 		}
 	}
+}
+
+/** Obsidian's list of editor suggests (checked against 1.15.1); the first whose trigger matches is shown. */
+interface EditorSuggests {
+	suggests: EditorSuggest<unknown>[];
+	removeSuggest(suggest: EditorSuggest<unknown>): void;
+}
+
+function editorSuggests(app: App): EditorSuggests {
+	return (app.workspace as unknown as { editorSuggest: EditorSuggests }).editorSuggest;
+}
+
+/** Ahead of Obsidian's own: `registerEditorSuggest` adds it last, where Obsidian's link suggestions answer `![[` first. */
+function addFirstEditorSuggest<T extends EditorSuggest<unknown>>(app: App, suggest: T): T {
+	editorSuggests(app).suggests.unshift(suggest);
+	return suggest;
+}
+
+function removeEditorSuggest(app: App, suggest: EditorSuggest<unknown>): void {
+	editorSuggests(app).removeSuggest(suggest);
 }
