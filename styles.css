@@ -199,6 +199,43 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	color: var(--text-error);
 }
 
+/* The file name, in the middle of the toolbar, cut short before it reaches the buttons. */
+.master-plugin-molecule-toolbar {
+	position: relative;
+}
+
+.master-plugin-molecule-toolbar-title {
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	transform: translate(-50%, -50%);
+	max-width: 40%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text-muted);
+	font-size: var(--font-ui-small);
+	font-weight: var(--font-bold);
+	pointer-events: none;
+}
+
+/* Obsidian's loading spinner, or why the structure won't load, in the middle of the viewer. */
+.master-plugin-molecule-viewer > .loader-spinner {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+}
+
+.master-plugin-molecule-viewer > .master-plugin-molecule-error {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--size-4-4);
+	text-align: center;
+}
+
 /* A structure file's tab: the viewer fills it, like a PDF in Obsidian's PDF view. */
 .master-plugin-molecule-view {
 	padding: 0;

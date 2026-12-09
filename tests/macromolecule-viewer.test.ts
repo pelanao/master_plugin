@@ -188,6 +188,7 @@ describe('settings changes reach viewers already on screen', () => {
 		setCssProps(props: Record<string, string>): void;
 		empty(): void;
 		createDiv(opts?: unknown): FakeEl;
+		setText(text: string): void;
 		remove(): void;
 	}
 	/** The pane the blocks are in. */
@@ -216,6 +217,9 @@ describe('settings changes reach viewers already on screen', () => {
 				child.text = (opts as { text?: string } | undefined)?.text ?? '';
 				el.children.push(child);
 				return child;
+			},
+			setText: (text) => {
+				el.text = text;
 			},
 			remove: () => {
 				if (parent) parent.children = parent.children.filter((c) => c !== el);
@@ -291,18 +295,21 @@ describe('settings changes reach viewers already on screen', () => {
 		return { mod, plain, second, row, off };
 	}
 
-	test('an empty viewer shows until the file is read; a failed read says so', async () => {
+	test('a loading viewer shows until the file is read; a failed read says so in it', async () => {
 		const { mod, off } = await setUp();
 		let fail = (_: Error) => {};
 		mod.app.vault.cachedRead = () => new Promise((_, reject) => (fail = reject));
 		const el = fakeEl();
 		mod.newViewer(el, { file: 'c.pdb' }, 'note.md').load();
 		await settle();
-		assert.equal(el.children.length, 1, 'the empty frame');
+		const texts = (e: FakeEl): string[] => [e.text, ...e.children.flatMap(texts)].filter(Boolean);
+		assert.equal(el.children.length, 1, 'the empty frame, with the spinner');
+		assert.deepEqual(texts(el), ['c.pdb'], "the file's name, in the toolbar");
 		assert.equal(drawn.length, 2, 'nothing drawn in it yet');
 		fail(new Error('gone'));
 		await settle();
-		assert.deepEqual(el.children.map((c) => c.text), ['Couldn\'t read "c.pdb": Error: gone']);
+		assert.equal(el.children.length, 1, 'the frame stays');
+		assert.deepEqual(texts(el), ['c.pdb', 'Couldn\'t read "c.pdb": Error: gone']);
 		await off();
 	});
 
@@ -914,10 +921,22 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		assert.equal(headerTitle.text, '', 'Obsidian sets it, not the view');
 	});
 
+	test("Obsidian's loading spinner shows until the structure is drawn", async () => {
+		const { el, view } = await open();
+		const all = (e: FakeElement): FakeElement[] => [e, ...e.children.flatMap(all)];
+		assert.ok(all(el).some((e) => e.hasClass('master-plugin-molecule-viewer')));
+		assert.equal(all(el).some((e) => e.hasClass('loader-spinner')), false, 'gone once drawn');
+		assert.deepEqual(all(el).filter((e) => e.hasClass('master-plugin-molecule-toolbar-title')).map((e) => e.text), [view.file!.name], 'the file name in the toolbar, as in an embed');
+	});
+
 	test('says why a structure couldn\'t be shown', async () => {
 		const { el } = await open(async () => {
 			throw new Error('broken');
 		});
-		assert.deepEqual(el.children[0]!.children.map((c) => c.text), ["Couldn't show the structure: Error: broken"], 'in the page, above the footer');
+		const page = el.children[0]!;
+		const frame = page.children[0]!;
+		assert.ok(frame.hasClass('master-plugin-molecule-frame'), 'in the page, above the footer: the viewer stays, with the toolbar');
+		const viewer = frame.children.find((c) => c.hasClass('master-plugin-molecule-viewer'));
+		assert.deepEqual(viewer?.children.map((c) => [[...c.classes].join(' '), c.text]), [['master-plugin-molecule-error', "Couldn't show the structure: Error: broken"]], 'the message in place of the spinner');
 	});
 });

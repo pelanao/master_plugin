@@ -28,9 +28,9 @@ export interface ToolbarControls {
  * the PDF view's sidebar options. If `collapsible`, it lies over the viewer (see
  * styles.css) and a chevron at its end collapses it, leaving, like the
  * graph view's closed controls, only a chevron in that same place to open
- * it again. It starts open.
+ * it again. It starts open. Returns it and the element in its middle for the file name.
  */
-export function addPdfToolbar(el: HTMLElement, controls: ToolbarControls, collapsible: boolean): HTMLElement {
+export function addPdfToolbar(el: HTMLElement, controls: ToolbarControls, collapsible: boolean): { toolbarEl: HTMLElement; titleEl: HTMLElement } {
 	const toolbarEl = el.createDiv(collapsible ? 'master-plugin-molecule-toolbar mod-collapsible' : 'master-plugin-molecule-toolbar');
 	const barEl = toolbarEl.createDiv('pdf-toolbar');
 	const leftEl = barEl.createDiv('pdf-toolbar-left');
@@ -63,7 +63,8 @@ export function addPdfToolbar(el: HTMLElement, controls: ToolbarControls, collap
 		const { x, bottom, width } = buttonEl.getBoundingClientRect();
 		menu.setParentElement(buttonEl).showAtPosition({ x, y: bottom, width, overlap: true });
 	});
-	if (!collapsible) return toolbarEl;
+	const titleEl = barEl.createDiv('master-plugin-molecule-toolbar-title');
+	if (!collapsible) return { toolbarEl, titleEl };
 
 	const cornerEl = toolbarEl.createDiv('graph-controls is-close');
 	cornerEl.toggle(false);
@@ -73,7 +74,7 @@ export function addPdfToolbar(el: HTMLElement, controls: ToolbarControls, collap
 	};
 	button(barEl.createDiv('pdf-toolbar-right'), 'clickable-icon', 'lucide-chevron-up', 'Collapse toolbar', () => open(false));
 	button(cornerEl, 'clickable-icon graph-controls-button mod-open', 'lucide-chevron-down', 'Expand toolbar', () => open(true));
-	return toolbarEl;
+	return { toolbarEl, titleEl };
 }
 
 /** Obsidian's backlinks footer (not public): what the core Backlinks pane and notes show. */

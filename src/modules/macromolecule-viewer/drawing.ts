@@ -1,4 +1,4 @@
-import { Keymap } from 'obsidian';
+import { Keymap, setIcon } from 'obsidian';
 import { addPdfToolbar, ToolbarControls } from './looks';
 import { RENDERERS, RendererId, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
 import type { ViewerFiles } from './viewer-files';
@@ -24,6 +24,7 @@ export class StructureDrawing implements ToolbarControls {
 	style: StructureStyle = 'cartoon';
 	/** Holds the viewer and its toolbar. */
 	private frameEl: HTMLElement | null = null;
+	private titleEl: HTMLElement | null = null;
 	/** Bumped on each draw and dispose, so a draw that finishes late is dropped. */
 	private draws = 0;
 
@@ -34,12 +35,28 @@ export class StructureDrawing implements ToolbarControls {
 		private readonly settings: () => MacromoleculeViewerSettings,
 		/** A structure file's tab, rather than a note: only there the toolbar collapses. */
 		private readonly inTab = false,
+		/** The file name, shown in the middle of the toolbar. */
+		private title?: string,
 	) {}
 
-	/** An empty viewer with its toolbar, so the space shows while the structure loads. */
-	showEmpty(): void {
+	/** Rename the file shown in the toolbar, now and on later draws. */
+	setTitle(title: string): void {
+		this.title = title;
+		this.titleEl?.setText(title);
+	}
+
+	/** An empty viewer with its toolbar and Obsidian's loading spinner, while the structure loads. */
+	showLoading(): void {
 		this.dispose();
 		this.addFrame();
+	}
+
+	/** The viewer with `message` in place of the structure, which won't load. */
+	showError(message: string): void {
+		this.dispose();
+		const { viewerEl, spinnerEl } = this.addFrame();
+		spinnerEl.remove();
+		viewerEl.createDiv({ cls: 'master-plugin-molecule-error', text: message });
 	}
 
 	/** Draw `structure`, replacing what was drawn. Rejects if the backend fails. */
@@ -47,7 +64,7 @@ export class StructureDrawing implements ToolbarControls {
 		this.dispose();
 		const draw = this.draws;
 		this.style = style;
-		const { frameEl, toolbarEl, viewerEl } = this.addFrame();
+		const { frameEl, toolbarEl, viewerEl, spinnerEl } = this.addFrame();
 		const viewer = await this.files.load(RENDERERS[renderer].file);
 		if (draw !== this.draws) return;
 		const created = viewer.createRenderer(viewerEl);
@@ -66,13 +83,16 @@ export class StructureDrawing implements ToolbarControls {
 		await created.load(structure.data, structure.format, covered, this.settings().centre);
 		created.setStyle(style);
 		created.setBackground(...backgroundOf(this.settings()));
+		spinnerEl.remove();
 	}
 
-	/** The frame, holding the toolbar and the element the viewer draws in. */
-	private addFrame(): { frameEl: HTMLElement; toolbarEl: HTMLElement; viewerEl: HTMLElement } {
+	/** The frame, holding the toolbar and the element the viewer draws in, which shows a loading spinner. */
+	private addFrame(): { frameEl: HTMLElement; toolbarEl: HTMLElement; viewerEl: HTMLElement; spinnerEl: HTMLElement } {
 		// Every look frames it like a PDF, with the toolbar.
 		const frameEl = (this.frameEl = this.el.createDiv('master-plugin-molecule-frame mod-pdf'));
-		const toolbarEl = addPdfToolbar(frameEl, this, this.inTab);
+		const { toolbarEl, titleEl } = addPdfToolbar(frameEl, this, this.inTab);
+		this.titleEl = titleEl;
+		if (this.title) titleEl.setText(this.title);
 		const viewerEl = frameEl.createDiv('master-plugin-molecule-viewer');
 		// Removed with viewerEl on dispose. Caught on the way down to 3Dmol's
 		// canvas, whose wheel listener zooms and stops the page scrolling.
@@ -85,7 +105,9 @@ export class StructureDrawing implements ToolbarControls {
 			if (Keymap.isModifier(evt, 'Mod') && !evt.ctrlKey) Object.defineProperty(evt, 'ctrlKey', { value: true });
 		};
 		viewerEl.addEventListener('mousemove', panWithCmd, { capture: true });
-		return { frameEl, toolbarEl, viewerEl };
+		const spinnerEl = viewerEl.createDiv('loader-spinner');
+		setIcon(spinnerEl, 'loader-2');
+		return { frameEl, toolbarEl, viewerEl, spinnerEl };
 	}
 
 	setStyle(style: StructureStyle): void {

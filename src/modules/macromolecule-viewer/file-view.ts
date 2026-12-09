@@ -117,6 +117,7 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 	async onRename(file: TFile): Promise<void> {
 		await super.onRename(file);
 		this.inlineTitleEl?.setText(file.basename);
+		this.drawing.setTitle(file.name);
 	}
 
 	/** FileView.onClose unloads the file, which frees the viewer. */
@@ -150,6 +151,7 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 	private async redraw(): Promise<void> {
 		if (!this.structure || !this.file) return;
 		const { renderer, style, look } = this.settings();
+		this.drawing.setTitle(this.file.name);
 		this.drawing.dispose();
 		this.clear();
 		// Image is the PDF layout with mod-image on top, which drops the frame's box.
@@ -177,12 +179,7 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 		try {
 			await this.drawing.draw(this.structure, renderer, style);
 		} catch (error) {
-			this.drawing.dispose();
-			this.drawing.el.empty();
-			this.drawing.el.createDiv({
-				cls: 'master-plugin-molecule-error',
-				text: `Couldn't show the structure: ${String(error)}`,
-			});
+			this.drawing.showError(`Couldn't show the structure: ${String(error)}`);
 		}
 	}
 

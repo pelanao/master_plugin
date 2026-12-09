@@ -44,6 +44,11 @@ class ThreeDmolRenderer implements StructureRenderer {
 		this.covered = covered;
 		this.centre = centre;
 		this.viewer.addModel(data, FORMATS[format]);
+		const atoms = this.viewer.selectedAtoms({});
+		const first = atoms[0];
+		if (!first) throw new Error('no atoms found in the file');
+		if (atoms.length > 1 && atoms.every((atom) => atom.x === first.x && atom.y === first.y && atom.z === first.z))
+			throw new Error('the file has no coordinates: every atom is at the same point');
 		this.fit();
 		this.loadedView = this.viewer.getView() as number[];
 	}

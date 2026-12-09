@@ -47,7 +47,7 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 		files: ViewerFiles,
 	) {
 		super(containerEl);
-		this.drawing = new StructureDrawing(containerEl, files, settings);
+		this.drawing = new StructureDrawing(containerEl, files, settings, false, options.file.split('/').pop());
 	}
 
 	onload(): void {
@@ -55,7 +55,7 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 		this.setWidth();
 		this.findPane();
 		this.setHeight();
-		this.drawing.showEmpty();
+		this.drawing.showLoading();
 		void this.show();
 	}
 
@@ -159,9 +159,8 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 	}
 
 	private showError(message: string): void {
-		this.drawing.dispose();
 		this.clear();
-		this.containerEl.createDiv({ cls: 'master-plugin-molecule-error', text: message });
+		this.drawing.showError(message);
 	}
 
 	private clear(): void {

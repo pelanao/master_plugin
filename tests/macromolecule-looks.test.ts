@@ -40,17 +40,17 @@ describe('viewer looks', () => {
 		const el = new FakeElement();
 		addPdfToolbar(el as never, noZoom, false);
 		assert.deepEqual(classesOf(el.children[0]!), ['pdf-toolbar']);
-		assert.deepEqual(classesOf(el.children[0]!.children[0]!), ['pdf-toolbar-left']);
+		assert.deepEqual(classesOf(el.children[0]!.children[0]!), ['pdf-toolbar-left', 'master-plugin-molecule-toolbar-title']);
 	});
 
 	test('in a tab the chevron collapses the bar to a chevron in the same place, which brings it back', () => {
 		const el = new FakeElement();
-		const toolbarEl = addPdfToolbar(el as never, noZoom, true);
+		const { toolbarEl } = addPdfToolbar(el as never, noZoom, true);
 		assert.ok((toolbarEl as unknown as FakeElement).hasClass('mod-collapsible'), 'lies over the viewer');
 		const [barEl, cornerEl] = el.children[0]!.children;
 		assert.equal([...cornerEl!.classes].join(' '), 'graph-controls is-close');
 		assert.ok(cornerEl!.hidden && !barEl!.hidden, 'starts open');
-		const collapseEl = barEl!.children[1]!.children[0]!;
+		const collapseEl = barEl!.children[2]!.children[0]!;
 		assert.equal(collapseEl.tooltip, 'Collapse toolbar');
 		collapseEl.click({ stopPropagation() {} });
 		assert.ok(barEl!.hidden && !cornerEl!.hidden);
