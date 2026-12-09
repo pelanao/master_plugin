@@ -458,6 +458,7 @@ describe('enter on selected text', () => {
 	test('in a list item: a new item at the same level, even above sub-items', () => {
 		assert.equal(edit('- a [bc]\n\t- child', newItemAtSameLevel), '- a \n- |\n\t- child');
 		assert.equal(edit('\t- a[b]c', newItemAtSameLevel), '\t- a\n\t- |c', 'text after the selection moves along');
+		assert.equal(edit('- used [by] extends', newItemAtSameLevel), '- used \n- |extends', 'the new item starts on the text, not its leading space');
 		assert.equal(edit('1. a[b]', newItemAtSameLevel), '1. a\n2. |');
 		assert.equal(edit('1. a[b]\n\t1. sub\n2. c\n3. d\n\ntext', newItemAtSameLevel), '1. a\n2. |\n\t1. sub\n3. c\n4. d\n\ntext', 'later items renumbered, sub-items kept');
 		assert.equal(edit('* a[b]', newItemAtSameLevel), '* a\n* |');

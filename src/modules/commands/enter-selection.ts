@@ -43,7 +43,8 @@ export function renumberAfter(doc: Text, lineNumber: number, indent: string, num
 
 /**
  * Text selected within list items: each replaced by a line break and a new
- * item at the item's level, carrying the text after the selection. Null
+ * item at the item's level, carrying the text after the selection without
+ * its leading spaces, so the new item starts on the text. Null
  * unless every selection is inside a list item with text left in it.
  */
 export function newItemAtSameLevel(state: EditorState): TransactionSpec | null {
@@ -52,13 +53,15 @@ export function newItemAtSameLevel(state: EditorState): TransactionSpec | null {
 		if (range.empty || range.to > line.to) return null;
 		const before = line.text.slice(0, range.from - line.from);
 		const match = LIST_ITEM.exec(before);
-		const rest = before.slice(match?.[0].length ?? 0) + line.text.slice(range.to - line.from);
+		const after = line.text.slice(range.to - line.from);
+		const to = range.to + (/^[ \t]*/.exec(after)?.[0].length ?? 0);
+		const rest = before.slice(match?.[0].length ?? 0) + after;
 		if (!match || rest.trim() === '') return null; // An emptied item: Obsidian's Enter ends the list.
 		const [, indent = '', bullet, number, delimiter, task] = match;
 		const next = Number(number) + 1;
 		const renumber = bullet ? [] : renumberAfter(state.doc, line.number, indent, next);
 		const insert = `\n${indent}${bullet ?? `${next}${delimiter}`}${task ? ' [ ]' : ''} `;
-		return { range, insert, renumber };
+		return { range, to, insert, renumber };
 	});
 	if (items.some((item) => item === null)) return null;
 	// Renumbering for several cursors at once could change the same lines twice.
@@ -68,7 +71,7 @@ export function newItemAtSameLevel(state: EditorState): TransactionSpec | null {
 			const item = items.find((i) => i?.range === range);
 			const insert = item?.insert ?? '';
 			return {
-				changes: [{ from: range.from, to: range.to, insert }, ...(item?.renumber ?? [])],
+				changes: [{ from: range.from, to: item?.to ?? range.to, insert }, ...(item?.renumber ?? [])],
 				range: EditorSelection.cursor(range.from + insert.length),
 			};
 		}),
