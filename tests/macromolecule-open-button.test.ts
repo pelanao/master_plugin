@@ -5,11 +5,11 @@ import { embedLinkAt, OpenInTabButton } from '../src/modules/macromolecule-viewe
 
 const file = { path: 'proteins/sh2.pdb' };
 function fakeApp() {
-	const opened: [string, unknown][] = [];
+	const opened: [string, unknown, unknown][] = [];
 	const menus: { menu: Menu; linktext: string; sourcePath: string }[] = [];
 	const app = {
 		workspace: {
-			getLeaf: (where: unknown) => ({ openFile: async (f: { path: string }) => void opened.push([f.path, where]) }),
+			getLeaf: (where: unknown) => ({ openFile: async (f: { path: string }, state: unknown) => void opened.push([f.path, where, state]) }),
 			handleLinkContextMenu: (menu: Menu, linktext: string, sourcePath: string) => (menus.push({ menu, linktext, sourcePath }), true),
 		},
 	};
@@ -21,11 +21,11 @@ describe('the open-in-tab button', () => {
 	test('in a bar of its own that survives a redraw', () => {
 		const { app, opened } = fakeApp();
 		const viewerEl = new FakeElement('master-plugin-molecule');
-		const button = new OpenInTabButton(app as never, viewerEl as never, file as never, 'notes/a.md');
+		const button = new OpenInTabButton(app as never, viewerEl as never, file as never, 'notes/a.md', () => 'sphere');
 		assert.deepEqual(viewerEl.children.map(classesOf), ['embed-actions']);
 		let bubbled = true;
 		(button.el as unknown as FakeElement).click({ stopPropagation: () => (bubbled = false) });
-		assert.deepEqual(opened, [['proteins/sh2.pdb', 'tab']]);
+		assert.deepEqual(opened, [['proteins/sh2.pdb', 'tab', { state: { style: 'sphere' } }]], 'the tab opens in the embed\'s style');
 		assert.equal(bubbled, false);
 		const tooltips = viewerEl.children[0].children.map((el) => (el as unknown as { tooltip: string }).tooltip);
 		assert.deepEqual(tooltips, ['More options', 'Open in new tab'], 'no edit button outside Live Preview');
@@ -40,7 +40,7 @@ describe('the open-in-tab button', () => {
 	test("More options shows Obsidian's menu for the file, as on an embedded PDF", () => {
 		const { app, menus } = fakeApp();
 		const viewerEl = new FakeElement('master-plugin-molecule');
-		new OpenInTabButton(app as never, viewerEl as never, file as never, 'notes/a.md');
+		new OpenInTabButton(app as never, viewerEl as never, file as never, 'notes/a.md', () => 'sphere');
 		const moreEl = viewerEl.children[0].children[0];
 		moreEl.click({ stopPropagation() {} });
 		assert.equal(menus.length, 1);
@@ -54,7 +54,7 @@ describe('the open-in-tab button', () => {
 		const { app } = fakeApp();
 		const embedEl = new FakeElement('cm-content').createDiv('internal-embed');
 		const viewerEl = embedEl.createDiv('master-plugin-molecule');
-		const button = new OpenInTabButton(app as never, viewerEl as never, file as never, 'notes/a.md');
+		const button = new OpenInTabButton(app as never, viewerEl as never, file as never, 'notes/a.md', () => 'sphere');
 		const tooltips = viewerEl.children[0].children.map((el) => (el as unknown as { tooltip: string }).tooltip);
 		assert.deepEqual(tooltips, ['More options', 'Edit this block', 'Open in new tab']);
 		button.remove();

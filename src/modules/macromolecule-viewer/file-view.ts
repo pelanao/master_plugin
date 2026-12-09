@@ -7,11 +7,13 @@ import {
 	Notice,
 	TFile,
 	View,
+	ViewStateResult,
 	WorkspaceLeaf,
 } from 'obsidian';
 import { formatOf, readStructure, STRUCTURE_EXTENSIONS } from './block';
 import { LiveViewer, Structure, StructureDrawing } from './drawing';
 import { addNoteFooter, addNoteLayout, LOOK_NAMES, ViewerLook } from './looks';
+import { STYLE_NAMES, StructureStyle } from './renderer';
 import {
 	BLOCK_HEIGHT,
 	MacromoleculeViewerSettings,
@@ -42,6 +44,8 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 	private inlineTitleEl: HTMLElement | null = null;
 	private bodyEl: HTMLElement | null = null;
 	private structure: Structure | null = null;
+	/** The style this tab was opened with from an embed, in place of the default style until that changes. */
+	private style: StructureStyle | null = null;
 	/** Bumped on each file change, so a file read that finishes late is dropped. */
 	private loads = 0;
 
@@ -92,6 +96,16 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 		}
 	}
 
+	async setState(state: unknown, result: ViewStateResult): Promise<void> {
+		const style = (state as { style?: unknown } | null)?.style;
+		if (typeof style === 'string' && style in STYLE_NAMES) this.style = style as StructureStyle;
+		await super.setState(state, result);
+	}
+
+	getState(): Record<string, unknown> {
+		return this.style ? { ...super.getState(), style: this.style } : super.getState();
+	}
+
 	async onOpen(): Promise<void> {
 		await super.onOpen(); // makes the header's title rename the file
 		this.viewers.add(this);
@@ -137,7 +151,10 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 		this.drawing.settingsChanged(before);
 		if (now.renderer !== before.renderer || now.look !== before.look)
 			return void this.redraw();
-		if (now.style !== before.style) this.drawing.setStyle(now.style);
+		if (now.style !== before.style) {
+			this.style = null;
+			this.drawing.setStyle(now.style);
+		}
 		if (sizeChanged(now, before, BLOCK_HEIGHT)) {
 			this.setNoteHeight();
 			this.drawing.refit();
@@ -150,7 +167,8 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 
 	private async redraw(): Promise<void> {
 		if (!this.structure || !this.file) return;
-		const { renderer, style, look } = this.settings();
+		const { renderer, look } = this.settings();
+		const style = this.style ?? this.settings().style;
 		this.drawing.setTitle(this.file.name);
 		this.drawing.dispose();
 		this.clear();

@@ -1,5 +1,6 @@
 import { EditorView } from '@codemirror/view';
 import { App, Menu, setIcon, setTooltip, TFile } from 'obsidian';
+import type { StructureStyle } from './renderer';
 
 /** A button in `barEl`, built like Obsidian's embed actions. */
 function addAction(barEl: HTMLElement, icon: string, tooltip: string, onClick: (el: HTMLElement) => void): HTMLElement {
@@ -47,7 +48,8 @@ export class OpenInTabButton {
 	readonly el: HTMLElement;
 	private readonly barEl: HTMLElement;
 
-	constructor(app: App, viewerEl: HTMLElement, file: TFile, sourcePath: string) {
+	/** `style` is the embed's current one, which the tab opens with. */
+	constructor(app: App, viewerEl: HTMLElement, file: TFile, sourcePath: string, style: () => StructureStyle) {
 		this.barEl = viewerEl.createDiv('embed-actions');
 		addAction(this.barEl, 'lucide-more-horizontal', 'More options', (el) => {
 			const menu = new Menu().setParentElement(el);
@@ -60,7 +62,7 @@ export class OpenInTabButton {
 			addAction(this.barEl, 'lucide-code-2', 'Edit this block', () => selectEmbedText(embedEl));
 		}
 		this.el = addAction(this.barEl, 'lucide-maximize-2', 'Open in new tab', () => {
-			void app.workspace.getLeaf('tab').openFile(file);
+			void app.workspace.getLeaf('tab').openFile(file, { state: { style: style() } });
 		});
 		this.el.addClass('master-plugin-molecule-open');
 	}

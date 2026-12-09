@@ -148,7 +148,7 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 			return this.showError(`Couldn't read "${file.name}": ${String(error)}`);
 		}
 		if (this.gone) return;
-		this.openButton = new OpenInTabButton(this.app, this.containerEl, file, this.sourcePath);
+		this.openButton = new OpenInTabButton(this.app, this.containerEl, file, this.sourcePath, () => this.drawing.style);
 		this.openButton.el.toggle(this.settings().openFiles);
 		this.structure = { data, format };
 		await this.redraw();
