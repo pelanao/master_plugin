@@ -29,6 +29,12 @@ behaviour; `npm test` passes before and after.
 everything `onload` registers: views, extensions, listeners, DOM) before
 the feature itself, and test that **Reload** with the feature on and its
 views open leaves no errors or duplicates.
+Use the `register*` helpers ([anatomy](https://docs.obsidian.md/plugins/anatomy));
+anything they don't cover needs its own `register(() => …)`: listeners on
+`window`/`document` (also those a library adds and never removes, such
+as 3Dmol's), observers, timers, keymap scopes, waits that may never end
+(a hidden viewer never gets a size), and what outlives the plugin
+(Electron windows and sessions).
 
 ## Dependencies: check before installing
 
