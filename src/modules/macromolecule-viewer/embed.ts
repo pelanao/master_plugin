@@ -37,7 +37,7 @@ function viewerHost(embedEl: HTMLElement): HTMLElement {
 }
 
 /**
- * `![[file.pdb]]` embeds (and .ent, .cif, .mmcif) draw a viewer, in
+ * `![[file.pdb]]` embeds (and .ent, .cif, .mmcif, .bcif, .sdf) draw a viewer, in
  * reading view and Live Preview, with public API only, and dropping such a
  * file into a note embeds it. Returns how to undo it, which puts
  * Obsidian's own embeds back.

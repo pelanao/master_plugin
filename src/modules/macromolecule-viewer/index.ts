@@ -14,7 +14,7 @@ import {
 import { ViewerFiles } from './viewer-files';
 
 /**
- * Draws 3D protein structures from PDB and mmCIF files in the vault, with
+ * Draws 3D protein structures and molecules from PDB, mmCIF, BinaryCIF and SDF files in the vault, with
  * their switches on, in `![[1crn.pdb]]` embeds and in a tab. Embeds, not
  * code blocks, so Obsidian updates the link when the file is renamed.
  *
@@ -25,7 +25,7 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 	readonly name = 'Macromolecule viewer';
 	readonly icon = 'dna';
 	readonly description =
-		'Show 3D structures of proteins from PDB and mmCIF files in the vault, in embeds and in a tab.';
+		'Show 3D structures of proteins and molecules from PDB, mmCIF, BinaryCIF and SDF files in the vault, in embeds and in a tab.';
 	readonly defaultSettings = DEFAULT_MACROMOLECULE_VIEWER_SETTINGS;
 
 	/** Viewers on screen (embeds and tabs): updated on settings changes, closed when the module turns off. */

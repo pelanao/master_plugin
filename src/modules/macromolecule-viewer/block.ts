@@ -1,7 +1,7 @@
 import { App, MarkdownRenderChild, MarkdownView, TFile } from 'obsidian';
 import { LiveViewer, Structure, StructureDrawing } from './drawing';
 import { OpenInTabButton } from './open-button';
-import type { StructureFormat } from './renderer';
+import type { StructureData, StructureFormat } from './renderer';
 import {
 	BLOCK_HEIGHT,
 	BLOCK_WIDTH,
@@ -17,6 +17,8 @@ const FORMATS_BY_EXTENSION: Record<string, StructureFormat> = {
 	ent: 'pdb',
 	cif: 'mmcif',
 	mmcif: 'mmcif',
+	bcif: 'bcif',
+	sdf: 'sdf',
 };
 
 export interface BlockOptions {
@@ -25,6 +27,11 @@ export interface BlockOptions {
 }
 
 export const STRUCTURE_EXTENSIONS = Object.keys(FORMATS_BY_EXTENSION);
+
+/** A structure file's contents, as bytes for BinaryCIF. */
+export async function readStructure(app: App, file: TFile, format: StructureFormat): Promise<StructureData> {
+	return format === 'bcif' ? new Uint8Array(await app.vault.readBinary(file)) : app.vault.cachedRead(file);
+}
 
 export function formatOf(file: TFile): StructureFormat | undefined {
 	return FORMATS_BY_EXTENSION[file.extension.toLowerCase()];
@@ -133,10 +140,10 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 		const file = this.app.metadataCache.getFirstLinkpathDest(this.options.file, this.sourcePath);
 		if (!file) return this.showError(`Couldn't find "${this.options.file}" in the vault.`);
 		const format = formatOf(file);
-		if (!format) return this.showError(`"${file.name}" isn't a PDB or mmCIF file.`);
-		let data: string;
+		if (!format) return this.showError(`"${file.name}" isn't a PDB, mmCIF, BinaryCIF or SDF file.`);
+		let data: StructureData;
 		try {
-			data = await this.app.vault.cachedRead(file);
+			data = await readStructure(this.app, file, format);
 		} catch (error) {
 			return this.showError(`Couldn't read "${file.name}": ${String(error)}`);
 		}

@@ -5,7 +5,10 @@
  * structure is first drawn with it; see viewer-files.ts.
  */
 
-export type StructureFormat = 'pdb' | 'mmcif';
+export type StructureFormat = 'pdb' | 'mmcif' | 'bcif' | 'sdf';
+
+/** A structure file's contents: text, or bytes for BinaryCIF. */
+export type StructureData = string | Uint8Array;
 export type StructureStyle = 'cartoon' | 'stick' | 'sphere' | 'line';
 
 export const STYLE_NAMES: Record<StructureStyle, string> = {
@@ -25,7 +28,7 @@ export const CENTRE_NAMES: Record<StructureCentre, string> = {
 
 export interface StructureRenderer {
 	/** Fitted to the container, but for `covered` pixels at its top and bottom each, centred as `centre` says. */
-	load(data: string, format: StructureFormat, covered?: number, centre?: StructureCentre): Promise<void>;
+	load(data: StructureData, format: StructureFormat, covered?: number, centre?: StructureCentre): Promise<void>;
 	/** Centre it again as `centre` says, fitted, keeping the rotation. */
 	setCentre(centre: StructureCentre): void;
 	/** Fit the structure to the container's current size again, keeping the rotation. */

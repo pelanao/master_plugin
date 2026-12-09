@@ -161,7 +161,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Show embedded structure files',
-			'Embeds like ![[file.pdb]] of .pdb, .ent, .cif or .mmcif files in notes show a viewer instead of the file name, drawn with the viewer, default style and viewer size set here.',
+			'Embeds like ![[file.pdb]] of .pdb, .ent, .cif, .mmcif, .bcif or .sdf files in notes show a viewer instead of the file name, drawn with the viewer, default style and viewer size set here.',
 			(row) =>
 				row.addToggle((toggle) =>
 					toggle.setValue(settings.embeds).onChange(async (value) => {
@@ -172,7 +172,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Enable structure tab',
-			'Open .pdb, .ent, .cif and .mmcif files from the file list in a 3D viewer tab. File types another plugin already opens are left to it.',
+			'Open .pdb, .ent, .cif, .mmcif, .bcif and .sdf files from the file list in a 3D viewer tab. File types another plugin already opens are left to it.',
 			(row) =>
 				row.addToggle((toggle) =>
 					toggle.setValue(settings.openFiles).onChange(async (value) => {

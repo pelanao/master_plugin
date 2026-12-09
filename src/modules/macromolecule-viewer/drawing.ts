@@ -1,6 +1,6 @@
 import { Keymap, setIcon } from 'obsidian';
 import { addPdfToolbar, ToolbarControls } from './looks';
-import { RENDERERS, RendererId, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
+import { RENDERERS, RendererId, StructureData, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
 import type { ViewerFiles } from './viewer-files';
 import type { MacromoleculeViewerSettings } from './settings';
 
@@ -14,7 +14,7 @@ export interface LiveViewer {
 
 /** A structure file's contents, ready to draw. */
 export interface Structure {
-	data: string;
+	data: StructureData;
 	format: StructureFormat;
 }
 

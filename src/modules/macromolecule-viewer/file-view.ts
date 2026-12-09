@@ -9,7 +9,7 @@ import {
 	View,
 	WorkspaceLeaf,
 } from 'obsidian';
-import { formatOf, STRUCTURE_EXTENSIONS } from './block';
+import { formatOf, readStructure, STRUCTURE_EXTENSIONS } from './block';
 import { LiveViewer, Structure, StructureDrawing } from './drawing';
 import { addNoteFooter, addNoteLayout, LOOK_NAMES, ViewerLook } from './looks';
 import {
@@ -101,7 +101,7 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 		const load = ++this.loads;
 		const format = formatOf(file);
 		if (!format) return;
-		const data = await this.app.vault.cachedRead(file);
+		const data = await readStructure(this.app, file, format);
 		if (load !== this.loads) return; // file changed or tab closed meanwhile
 		this.structure = { data, format };
 		await this.redraw();

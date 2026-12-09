@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 import { FakeElement, FakeInput, MarkdownPreviewRenderer, Notice, Setting } from 'obsidian';
 import { RENDERERS } from '../src/modules/macromolecule-viewer/renderer';
+import { formatOf, readStructure } from '../src/modules/macromolecule-viewer/block';
 import { ViewerFiles } from '../src/modules/macromolecule-viewer/viewer-files';
 import { registerStructureFileView, StructureFileView } from '../src/modules/macromolecule-viewer/file-view';
 import { StructureDrawing } from '../src/modules/macromolecule-viewer/drawing';
@@ -113,7 +114,7 @@ describe('opening structure files in a tab', () => {
 	test('claims the structure file types while on, and closes its tabs when the module turns off', async () => {
 		const { p, mod, views, extensions, detached } = plugin(true);
 		assert.ok(views.has(VIEW));
-		assert.deepEqual(extensions, { pdb: VIEW, ent: VIEW, cif: VIEW, mmcif: VIEW });
+		assert.deepEqual(extensions, { pdb: VIEW, ent: VIEW, cif: VIEW, mmcif: VIEW, bcif: VIEW, sdf: VIEW });
 		await p.modules.setEnabled(mod, false);
 		assert.equal(views.size, 0);
 		assert.deepEqual(extensions, {});
@@ -136,7 +137,7 @@ describe('opening structure files in a tab', () => {
 	test('leaves a file type another plugin opens to it, and says so', async () => {
 		Notice.shown = [];
 		const { p, mod, extensions } = plugin(true, { cif: 'other-plugin' });
-		assert.deepEqual(extensions, { cif: 'other-plugin', pdb: VIEW, ent: VIEW, mmcif: VIEW });
+		assert.deepEqual(extensions, { cif: 'other-plugin', pdb: VIEW, ent: VIEW, mmcif: VIEW, bcif: VIEW, sdf: VIEW });
 		assert.match(Notice.shown.join('\n'), /\.cif files already open in another view/);
 		await p.modules.setEnabled(mod, false);
 		assert.deepEqual(extensions, { cif: 'other-plugin' }, "the other plugin's is kept");
@@ -938,5 +939,15 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		assert.ok(frame.hasClass('master-plugin-molecule-frame'), 'in the page, above the footer: the viewer stays, with the toolbar');
 		const viewer = frame.children.find((c) => c.hasClass('master-plugin-molecule-viewer'));
 		assert.deepEqual(viewer?.children.map((c) => [[...c.classes].join(' '), c.text]), [['master-plugin-molecule-error', "Couldn't show the structure: Error: broken"]], 'the message in place of the spinner');
+	});
+});
+
+describe('BinaryCIF', () => {
+	test('a .bcif file is read as bytes, other structure files as text', async () => {
+		const app = { vault: { readBinary: async () => new Uint8Array([1, 2]).buffer, cachedRead: async () => 'ATOM' } };
+		const bcif = { extension: 'bcif' } as never;
+		assert.equal(formatOf(bcif), 'bcif');
+		assert.deepEqual(await readStructure(app as never, bcif, 'bcif'), new Uint8Array([1, 2]));
+		assert.equal(await readStructure(app as never, { extension: 'cif' } as never, 'mmcif'), 'ATOM');
 	});
 });

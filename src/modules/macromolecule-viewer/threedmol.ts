@@ -1,5 +1,5 @@
 import { createViewer, GLModel, GLViewer } from '3dmol';
-import type { StructureCentre, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
+import type { StructureCentre, StructureData, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
 import { STYLE_RULES, TRACED_CARTOON } from './threedmol-styles';
 
 /*
@@ -21,7 +21,7 @@ type Point = [x: number, y: number, z: number];
 const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const distance = (a: Point, b: Point) => Math.hypot(...minus(a, b));
 
-const FORMATS: Record<StructureFormat, string> = { pdb: 'pdb', mmcif: 'cif' };
+const FORMATS: Record<StructureFormat, string> = { pdb: 'pdb', mmcif: 'cif', bcif: 'bcif', sdf: 'sdf' };
 
 /** Watchers 3Dmol keeps but never stops (checked against 3dmol 2.5.5). */
 interface ViewerWatchers {
@@ -55,7 +55,7 @@ class ThreeDmolRenderer implements StructureRenderer {
 		this.viewer = createViewer(container, { backgroundAlpha: 0 });
 	}
 
-	async load(data: string, format: StructureFormat, covered = 0, centre: StructureCentre = 'atoms'): Promise<void> {
+	async load(data: StructureData, format: StructureFormat, covered = 0, centre: StructureCentre = 'atoms'): Promise<void> {
 		this.covered = covered;
 		this.centre = centre;
 		this.viewer.addModel(data, FORMATS[format]);
