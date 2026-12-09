@@ -94,13 +94,17 @@ typing; leaving the box sets a value past a limit to that limit. Use `setUpNumbe
 (`src/ui/number-input.ts`); `tests/settings-rule.test.ts` checks every
 number setting on the settings pages against this rule.
 
-## No overlapping settings
+## No overlapping settings or features
 
 Before adding or changing a setting, check every settings page for one
 it overlaps or contradicts (two switches for one choice, a value that
-only matters while another switch is on). Merge them into one row, such
+only matters while another switch is on, a feature switch in a module
+whose **Enabled** switch already does the same). Merge them into one row, such
 as a box beside the switch (**Trim trailing lines**), and report any
 remaining overlap to the user.
+Likewise, before adding a feature, check that no module, Obsidian
+itself or another of its settings already does it; reuse or extend that
+instead of building a second one.
 
 ## UI: native elements only
 
