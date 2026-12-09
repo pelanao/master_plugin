@@ -115,7 +115,24 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 				hotkeys: [{ modifiers: ['Alt'], key: 'L' }],
 				editorCallback: (editor) => this.structureEmbeds?.begin(editor),
 			},
+			{
+				id: 'reset-view',
+				name: 'Reset view',
+				hotkeys: [{ modifiers: ['Mod'], key: 'R' }],
+				checkCallback: (checking) => {
+					const viewer = this.viewerToReset();
+					if (viewer && !checking) viewer.resetView();
+					return viewer !== null;
+				},
+			},
 		];
+	}
+
+	/** The structure tab in front, or else the viewer in a note under the pointer. */
+	private viewerToReset(): LiveViewer | null {
+		const tab = this.app.workspace.getActiveViewOfType(StructureFileView);
+		if (tab && this.viewers.has(tab)) return tab;
+		return [...this.viewers].find((viewer) => viewer instanceof StructureBlock && viewer.containerEl.matches(':hover')) ?? null;
 	}
 
 	settingDefinitions(): SettingDefinitionItem[] {

@@ -10,6 +10,9 @@ export interface LiveViewer {
 	settingsChanged(before: MacromoleculeViewerSettings): void;
 	/** Not `close`: that would override Obsidian's View.close, which detaching a tab calls. */
 	shutDown(): void;
+	/** As the toolbar's Reset view button. */
+	resetView(): void;
+	readonly containerEl: HTMLElement;
 }
 
 /** A structure file's contents, ready to draw. */

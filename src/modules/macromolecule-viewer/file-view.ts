@@ -176,6 +176,10 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 		}
 	}
 
+	resetView(): void {
+		this.drawing.resetView();
+	}
+
 	shutDown(): void {
 		this.leaf.detach();
 	}
