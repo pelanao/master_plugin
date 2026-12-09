@@ -2,11 +2,10 @@ import { App, Component, Menu, setIcon, setTooltip, TFile } from 'obsidian';
 import { STYLE_NAMES, StructureStyle } from './renderer';
 
 /** Prototype looks for the viewers, imitating Obsidian's own file views. */
-export type ViewerLook = 'pdf' | 'image' | 'note';
+export type ViewerLook = 'pdf' | 'note';
 
 export const LOOK_NAMES: Record<ViewerLook, string> = {
 	pdf: 'PDF',
-	image: 'Image',
 	note: 'Note',
 };
 

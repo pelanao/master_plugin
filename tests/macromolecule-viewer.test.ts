@@ -715,14 +715,14 @@ describe('older saved settings', () => {
 		);
 	});
 
-	test('a saved Standard look, removed, loads as PDF; Image and Note are kept', () => {
+	test('saved Standard and Image looks, removed, load as PDF; Note is kept', () => {
 		const fake = fakeApp();
 		(fake.app.workspace as Record<string, unknown>).trigger = () => {};
 		const lookAfterLoad = (look: string) => {
 			const p = fakePlugin({ enabled: true, modules: { [ID]: { enabled: false, settings: { look } } } }, fake);
 			return p.modules.all.find((m: { id: string }) => m.id === ID).settings.look;
 		};
-		assert.deepEqual(['standard', 'image', 'note'].map(lookAfterLoad), ['pdf', 'image', 'note']);
+		assert.deepEqual(['standard', 'image', 'note'].map(lookAfterLoad), ['pdf', 'pdf', 'note']);
 	});
 
 	test('drop the Structure tab height, which the tab no longer has', () => {
@@ -791,7 +791,7 @@ describe('viewer looks', () => {
 
 	test('every look frames the viewer like a PDF, with the toolbar', async () => {
 		const framed = [['master-plugin-molecule-frame mod-pdf'], ['master-plugin-molecule-toolbar', 'master-plugin-molecule-viewer']];
-		for (const look of ['pdf', 'image', 'note'] as const) assert.deepEqual(await drawn(look), framed, look);
+		for (const look of ['pdf', 'note'] as const) assert.deepEqual(await drawn(look), framed, look);
 	});
 
 });
@@ -883,12 +883,6 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		assert.deepEqual(classes(), ['master-plugin-molecule-page', footer], 'not doubled');
 	});
 
-	test('the Image look is the PDF layout, marked to drop the box', async () => {
-		const { el } = await open(undefined, 'image');
-		assert.deepEqual(el.children.map((c) => [...c.classes].join(' ')), ['master-plugin-molecule-page', 'markdown-source-view cm-s-obsidian mod-cm6 is-live-preview']);
-		assert.ok(el.hasClass('mod-pdf') && el.hasClass('mod-image'));
-	});
-
 	test("the looks get their own group in the tab's menu, above the view options", async () => {
 		const { view } = await open();
 		const items: { section?: string; title?: string }[] = [];
@@ -904,7 +898,7 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 			addItem(make: (i: typeof item) => void) { items.push({}); make(item); return menu; },
 		};
 		view.onPaneMenu(menu as never, 'more-options');
-		assert.deepEqual(items.map((i) => i.title), ['PDF look', 'Image look', 'Note look']);
+		assert.deepEqual(items.map((i) => i.title), ['PDF look', 'Note look']);
 		const section = items[0]!.section!;
 		assert.ok(items.every((i) => i.section === section) && section !== 'view');
 		assert.equal(menu.sections.indexOf(section), menu.sections.indexOf('view') - 1);

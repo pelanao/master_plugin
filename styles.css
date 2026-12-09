@@ -253,12 +253,6 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	overflow: hidden;
 }
 
-/* Image: the PDF look without the box, in the tab. */
-.master-plugin-molecule-view.mod-image .master-plugin-molecule-frame {
-	border: none;
-	border-radius: 0;
-}
-
 /*
  * A collapsible toolbar (in a tab) lies over the top of the viewer, which
  * reaches as far below the frame as the bar is high (hidden), so the
@@ -297,7 +291,7 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	background-color: transparent;
 }
 
-/* PDF and Image: the viewer fills the tab, and the backlinks footer is below it, as at the end of a note. */
+/* PDF: the viewer fills the tab, and the backlinks footer is below it, as at the end of a note. */
 .master-plugin-molecule-view.mod-pdf {
 	overflow-y: auto;
 }
@@ -356,7 +350,7 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 /*
  * Unlike a short note, whose content stretches to put the footer at the
  * bottom of the tab: the footer follows the viewer at a fixed gap,
- * whatever Viewer size's height: the same as in the PDF and Image looks.
+ * whatever Viewer size's height: the same as in the PDF look.
  */
 .master-plugin-molecule-view.mod-note .cm-contentContainer {
 	flex: none;

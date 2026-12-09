@@ -223,7 +223,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Viewer look (prototype)',
-			'PDF: like a PDF, framed, with a toolbar to zoom and reset the view; the tab has the backlinks below it, like a note. Image: the same as PDF, but in the tab the viewer has no box around it. Note: the tab shows the file name, the viewer at the Viewer size height and the backlinks, like a note in Live Preview, the viewer framed like a PDF; viewers in notes look PDF.',
+			'PDF: like a PDF, framed, with a toolbar to zoom and reset the view; the tab has the backlinks below it, like a note. Note: the tab shows the file name, the viewer at the Viewer size height and the backlinks, like a note in Live Preview, the viewer framed like a PDF; viewers in notes look PDF.',
 			(row) =>
 				row.addDropdown((dropdown) =>
 					dropdown
