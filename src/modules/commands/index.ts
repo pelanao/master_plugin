@@ -2,7 +2,6 @@ import { Command } from 'obsidian';
 import { Feature, SwitchesModule } from '../switches-module';
 import { bracesEnter, CodeBlockKey, codeBlockTab } from './code-block-keys';
 import { CodeComments } from './code-comments';
-import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
 import { EnterOnSelection } from './enter-selection';
 import { TableBullets } from './table-bullets';
 import { MAX_PAGES, onlyInSettings, SettingsNav } from './settings-nav';
@@ -11,8 +10,6 @@ import { ReopenInPlace } from './tabs';
 import { WordDelete } from './word-delete';
 
 export interface CommandsSettings {
-	createdDate: boolean;
-	modifiedDate: boolean;
 	codeBlockTab: boolean;
 	bracesAutoIndent: boolean;
 	codeComments: boolean;
@@ -41,18 +38,6 @@ const WORD_DELETE_BRACKETS: [Key, string][] = [
 ];
 
 const FEATURES: Feature<Key>[] = [
-	{
-		key: 'createdDate',
-		name: 'Created date',
-		desc: 'Add a created property, [[yyyy-mm-dd]], to new notes. Synced notes get their arrival date.',
-		start: ({ app }) => new CreatedDate(app),
-	},
-	{
-		key: 'modifiedDate',
-		name: 'Modified date',
-		desc: 'Set the modified property, [[yyyy-mm-dd]], to today when you edit a note.',
-		start: ({ app, addExtension }) => new ModifiedDate(app, addExtension),
-	},
 	{
 		key: 'codeBlockTab',
 		name: 'Tab in code blocks',
@@ -140,8 +125,6 @@ export class CommandsModule extends SwitchesModule<CommandsSettings> {
 	readonly icon = 'keyboard';
 	readonly description = 'Small editing and tab improvements, each switched on below.';
 	readonly defaultSettings: CommandsSettings = {
-		createdDate: false,
-		modifiedDate: false,
 		codeBlockTab: false,
 		bracesAutoIndent: false,
 		codeComments: false,
@@ -168,11 +151,6 @@ export class CommandsModule extends SwitchesModule<CommandsSettings> {
 
 	protected defineCommands(): Command[] {
 		return [
-			{
-				id: 'fill-dates',
-				name: 'Add created and modified dates to current note',
-				checkCallback: (checking) => fillActiveNote(this.app, checking),
-			},
 			{
 				id: 'settings-back',
 				name: 'Go back in settings',

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PropertiesToggle } from '../src/modules/properties-button';
-import { redirectAddAlias } from '../src/modules/properties-button/add-alias';
+import { PropertiesToggle } from '../src/modules/properties/button';
+import { redirectAddAlias } from '../src/modules/properties/add-alias';
 
 // The fakes only have the members the code uses.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -41,6 +41,11 @@ test('properties start hidden for each note and the button shows them', () => {
 	assert.equal(shown(), false);
 	click();
 	assert.equal(shown(), true);
+	toggle.hide(); // the hide command
+	assert.equal(shown(), false);
+	toggle.hide();
+	assert.equal(shown(), false, 'hide never shows');
+	click();
 	toggle.sync(); // same note: leave it shown
 	assert.equal(shown(), true);
 	view.file = { path: 'b.md' };

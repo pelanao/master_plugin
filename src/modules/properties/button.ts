@@ -1,5 +1,4 @@
-import { MarkdownView, setTooltip, TFile } from 'obsidian';
-import { FeatureModule } from '../feature-module';
+import { App, Component, MarkdownView, setTooltip, TFile } from 'obsidian';
 import { redirectAddAlias } from './add-alias';
 
 /** On a view's container while its properties are shown; styles.css shows them. */
@@ -41,6 +40,14 @@ export class PropertiesToggle {
 		this.setShown(true);
 	}
 
+	hide(): void {
+		this.setShown(false);
+	}
+
+	get isShown(): boolean {
+		return this.shown;
+	}
+
 	remove(): void {
 		this.button.remove();
 		this.view.containerEl.removeClass(SHOWN_CLASS);
@@ -54,16 +61,25 @@ export class PropertiesToggle {
 	}
 }
 
-export class PropertiesButtonModule extends FeatureModule {
-	readonly id = 'properties-button';
-	readonly name = 'Properties button';
-	readonly description =
-		'Adds a button beside the reading view button that shows the note\'s properties while "Properties in document" is set to hidden.';
-	readonly icon = 'info';
-	readonly defaultSettings = {};
+/** An info button in each note's header that shows its hidden properties. */
+export class PropertiesButton extends Component {
+	private readonly toggles = new Map<MarkdownView, PropertiesToggle>();
+
+	constructor(private readonly app: App) {
+		super();
+	}
+
+	/** Hide the active note's properties while shown; for a command's checkCallback. */
+	hideActive(checking: boolean): boolean {
+		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+		const toggle = view && this.toggles.get(view);
+		if (!toggle?.isShown) return false;
+		if (!checking) toggle.hide();
+		return true;
+	}
 
 	onload(): void {
-		const toggles = new Map<MarkdownView, PropertiesToggle>();
+		const { toggles } = this;
 		this.register(() => {
 			for (const toggle of toggles.values()) toggle.remove();
 		});
@@ -87,6 +103,7 @@ export class PropertiesButtonModule extends FeatureModule {
 				if (!toggle || !metadataEditor || !hidden || (view.getMode() === 'source' && editMode?.sourceMode)) return false;
 				if (!checking) {
 					toggle.show();
+					view.currentMode.applyScroll(0); // the properties sit at the top of the note
 					metadataEditor.addProperty('aliases');
 				}
 				return true;

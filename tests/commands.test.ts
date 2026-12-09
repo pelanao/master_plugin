@@ -4,7 +4,7 @@ import { ChangeSpec, EditorState, Text, TransactionSpec } from '@codemirror/stat
 import { FakeElement, Hotkey, Notice, Scope, Setting, TFile } from 'obsidian';
 import { bracesEnter, codeBlockTab, inCodeBlock } from '../src/modules/commands/code-block-keys';
 import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/commands/code-comments';
-import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/commands/dater';
+import { CreatedDate, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/properties/dater';
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
 import { cellLineStart, continueCellList, groupLines, listDecorations, listLines, renumberCellLists, toggleCellList, toggleRowList } from '../src/modules/commands/table-bullets';
 import { stopSidebarMomentum } from '../src/ui/open-settings';
@@ -112,12 +112,12 @@ describe('dater', () => {
 });
 
 describe('feature switches', () => {
-	function load(settings: Record<string, unknown>) {
+	function load(settings: Record<string, unknown>, id = 'commands') {
 		const fake = fakeApp();
 		const vault = fakeVault();
 		Object.assign(fake.app, { vault: vault.vault, workspace: { ...(fake.app.workspace as object), ...vault.workspace } });
-		const p = fakePlugin({ enabled: true, modules: { commands: { enabled: true, settings } } }, fake);
-		const mod = p.modules.all.find((m: { id: string }) => m.id === 'commands');
+		const p = fakePlugin({ enabled: true, modules: { [id]: { enabled: true, settings } } }, fake);
+		const mod = p.modules.all.find((m: { id: string }) => m.id === id);
 		const toggle = (name: string) => {
 			Setting.drawn.length = 0;
 			drawDefinitions(mod.settingDefinitions());
@@ -138,7 +138,7 @@ describe('feature switches', () => {
 	});
 
 	test('off by default', () => {
-		const { mod, vault, toggle } = load({});
+		const { mod, vault, toggle } = load({}, 'properties');
 		assert.equal(vault.handlers.length, 0);
 		assert.equal(toggle('Created date')?.value, false);
 		assert.equal(toggle('Modified date')?.value, false);
@@ -146,7 +146,7 @@ describe('feature switches', () => {
 	});
 
 	test('a switch starts and stops its feature; turning the module off stops it too', async () => {
-		const { p, mod, vault, toggle } = load({});
+		const { p, mod, vault, toggle } = load({}, 'properties');
 		await toggle('Created date')?.changed?.(true);
 		assert.equal(vault.handlers.length, 1);
 		assert.equal(mod.settings.createdDate, true);
@@ -168,7 +168,7 @@ describe('feature switches', () => {
 	});
 
 	test('a switch changed while the module is off only saves', async () => {
-		const { p, mod, vault, toggle } = load({});
+		const { p, mod, vault, toggle } = load({}, 'properties');
 		await p.modules.setEnabled(mod, false);
 		await toggle('Created date')?.changed?.(true);
 		assert.equal(vault.handlers.length, 0);

@@ -68,10 +68,12 @@ export function fakeApp(withInternals = true): FakeApp {
 			on: () => ({}),
 			offref() {},
 			getLeavesOfType: () => [],
+			onLayoutReady() {},
 			updateOptions() {},
 		} };
 	if (withInternals) {
 		app.commands = {
+			commands: {},
 			addCommand: (c: { id: string; name: string }) => commands.set(c.id, c),
 			removeCommand: (id: string) => commands.delete(id),
 		};
