@@ -73,7 +73,7 @@ export function registerEmbeds(
 /**
  * In Live Preview, Obsidian draws an embed it can't show as a file name
  * box. Once one for a structure file is on the page, this puts a viewer in
- * its place; the viewer goes when Obsidian drops the embed (an edit, or
+ * its place; the viewer goes when the embed leaves the page (an edit, or
  * scrolled far away) or this goes, which puts the box back.
  */
 export class LivePreviewEmbeds implements PluginValue {
@@ -92,19 +92,23 @@ export class LivePreviewEmbeds implements PluginValue {
 
 	destroy(): void {
 		this.observer.disconnect();
-		for (const [embedEl, { hostEl, viewer }] of this.viewers) {
-			viewer.unload();
-			hostEl.remove();
-			embedEl.addClass(...GENERIC_EMBED);
-		}
-		this.viewers.clear();
+		for (const embedEl of [...this.viewers.keys()]) this.giveBack(embedEl);
+	}
+
+	/** Back to Obsidian's file name box, which is taken over again if it's on the page again. */
+	private giveBack(embedEl: HTMLElement): void {
+		const taken = this.viewers.get(embedEl);
+		if (!taken) return;
+		taken.viewer.unload();
+		taken.hostEl.remove();
+		embedEl.addClass(...GENERIC_EMBED);
+		this.viewers.delete(embedEl);
 	}
 
 	private refresh(): void {
-		for (const [embedEl, { viewer }] of this.viewers) {
-			if (embedEl.isConnected) continue;
-			viewer.unload();
-			this.viewers.delete(embedEl);
+		// The editor can take an embed off the page and put it back (when lines above it change).
+		for (const embedEl of [...this.viewers.keys()]) {
+			if (!embedEl.isConnected) this.giveBack(embedEl);
 		}
 		const sourcePath = this.view.state.field(editorInfoField, false)?.file?.path ?? '';
 		for (const embedEl of this.view.contentDOM.findAll('.internal-embed')) {

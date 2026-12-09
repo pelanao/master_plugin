@@ -121,6 +121,19 @@ describe('structure embeds in Live Preview', () => {
 		embeds.destroy();
 		assert.deepEqual(made.map((m) => m.viewer._loaded), [false, false]);
 	});
+	test('an embed the editor takes off the page and puts back gets a viewer again', () => {
+		const { made, create } = recorder();
+		const { contentDOM, view } = editor();
+		const pdb = embed(contentDOM, 'sh2.pdb', true);
+		const embeds = new LivePreviewEmbeds(app as never, view as never, create as never);
+		pdb.remove();
+		pageChanged();
+		contentDOM.prepend(pdb);
+		pageChanged();
+		assert.deepEqual(made.map((m) => m.viewer._loaded), [false, true]);
+		assert.deepEqual(pdb.children.map((c) => [...c.classes].join(' ')), ['file-embed-title', 'master-plugin-molecule-embed interactive-child'], 'one viewer, the old one gone');
+		embeds.destroy();
+	});
 });
 
 describe('the Show embedded structure files switch', () => {
