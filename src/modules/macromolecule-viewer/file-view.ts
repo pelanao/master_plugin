@@ -6,6 +6,7 @@ import {
 	Menu,
 	Notice,
 	TFile,
+	View,
 	WorkspaceLeaf,
 } from 'obsidian';
 import { formatOf, STRUCTURE_EXTENSIONS } from './block';
@@ -20,6 +21,9 @@ import {
 import type { ViewerFiles } from './viewer-files';
 
 export const STRUCTURE_VIEW_TYPE = 'master-plugin-structure';
+const STRUCTURE_ICON = 'dna';
+/** What Obsidian's unknown-view tab shows (checked against 1.15.1). */
+const GHOST_ICON = 'lucide-ghost';
 
 /** The tab menu's section for the looks. */
 const LOOK_SECTION = 'master-plugin-look';
@@ -58,7 +62,7 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 	}
 
 	getIcon(): string {
-		return 'dna';
+		return STRUCTURE_ICON;
 	}
 
 	canAcceptExtension(extension: string): boolean {
@@ -249,6 +253,21 @@ export function registerStructureFileView(
 		return () => {};
 	}
 	const registry = found as ViewRegistry;
+	/*
+	 * Registering rebuilds each loaded structure tab from what it shows now,
+	 * an unknown-view (ghost) tab after Reload; a hidden one becomes an
+	 * unloaded placeholder copying that icon and title. So ghosts show the
+	 * file first, and are left to that rebuild rather than reopened below.
+	 */
+	const rebuiltByObsidian = new WeakSet<View>();
+	for (const leaf of app.workspace.getLeavesOfType(STRUCTURE_VIEW_TYPE)) {
+		const ghost = leaf.view;
+		const file = app.vault.getFileByPath(String(leaf.getViewState().state?.file));
+		if (leaf.isDeferred || ghost.getIcon() !== GHOST_ICON || !file) continue;
+		ghost.getIcon = () => STRUCTURE_ICON;
+		ghost.getDisplayText = () => file.basename;
+		rebuiltByObsidian.add(ghost);
+	}
 	registry.registerView(
 		STRUCTURE_VIEW_TYPE,
 		(leaf) =>
@@ -282,7 +301,8 @@ export function registerStructureFileView(
 	const reopenGhosts = () => {
 		for (const leaf of app.workspace.getLeavesOfType(STRUCTURE_VIEW_TYPE)) {
 			const working = (leaf as WorkspaceLeaf & { working?: boolean }).working;
-			if (leaf.view instanceof StructureFileView || leaf.isDeferred || working) continue;
+			const { view } = leaf;
+			if (view instanceof StructureFileView || leaf.isDeferred || working || rebuiltByObsidian.has(view)) continue;
 			const { type, state } = leaf.getViewState();
 			void (async () => {
 				await leaf.setViewState({ type: 'empty' });

@@ -597,26 +597,26 @@ describe('structure tab', () => {
 });
 
 describe('ghost tabs after Reload', () => {
-	test('a structure tab left as an unknown view is rebuilt on the next layout change, until the view goes', async () => {
+	test("ghost tabs show the file's icon and name when the view is back, and are left to Obsidian; a later ghost is reopened", async () => {
 		const handlers = new Map<string, () => void>();
 		const reopened: string[] = [];
-		const leaf = (name: string, view: unknown, more: Record<string, unknown> = {}) => ({
+		const ghostView = () => ({ getIcon: () => 'lucide-ghost', getDisplayText: () => 'master-plugin-structure' });
+		const leaf = (name: string, view: { getIcon(): string; getDisplayText(): string }, more: Record<string, unknown> = {}) => ({
 			view,
 			isDeferred: false,
-			getViewState: () => ({ type: 'master-plugin-structure', state: { file: name }, icon: 'lucide-ghost', title: 'master-plugin-structure' }),
-			setViewState: (state: Record<string, unknown>) => {
-				reopened.push(JSON.stringify(state));
-				return Promise.resolve();
-			},
+			getViewState: () => ({ type: 'master-plugin-structure', state: { file: name } }),
+			setViewState: (state: unknown) => (reopened.push(JSON.stringify(state)), Promise.resolve()),
 			...more,
 		});
-		const ghost = leaf('ghost.pdb', {});
+		const ghost = leaf('ghost.pdb', ghostView());
+		const late = leaf('late.pdb', Object.create(StructureFileView.prototype));
 		const leaves = [
 			ghost,
-			leaf('open.pdb', Object.create(StructureFileView.prototype)),
-			leaf('background.pdb', {}, { isDeferred: true }),
-			leaf('rebuilding.pdb', {}, { working: true }),
+			late,
+			leaf('background.pdb', ghostView(), { isDeferred: true }),
+			leaf('rebuilding.pdb', ghostView(), { working: true }),
 		];
+		let shownWhenRegistered = '';
 		const fake = fakeApp();
 		Object.assign(fake.app.workspace as object, {
 			getLeavesOfType: (type: string) => (type === 'master-plugin-structure' ? leaves : []),
@@ -625,17 +625,25 @@ describe('ghost tabs after Reload', () => {
 			detachLeavesOfType: () => {},
 		});
 		Object.assign(fake.app, {
-			viewRegistry: { registerView() {}, unregisterView() {}, registerExtensions() {}, unregisterExtensions() {} },
+			vault: { getFileByPath: (path: string) => ({ path, basename: path.replace(/\.pdb$/, '') }) },
+			viewRegistry: {
+				registerView() {
+					shownWhenRegistered = `${ghost.view.getIcon()} ${ghost.view.getDisplayText()}`;
+				},
+				unregisterView() {},
+				registerExtensions() {},
+				unregisterExtensions() {},
+			},
 		});
 		const undo = registerStructureFileView(fake.app as never, () => DEFAULTS, new Set(), {} as never, async () => {}, () => true);
 		await new Promise((resolve) => setTimeout(resolve, 0));
-		// Through an empty view, as the same type only updates the view; without the ghost's icon and title.
-		const rebuilt = ['{"type":"empty"}', '{"type":"master-plugin-structure","state":{"file":"ghost.pdb"}}'];
-		assert.deepEqual(reopened, rebuilt);
-		ghost.view = Object.create(StructureFileView.prototype);
+		assert.equal(shownWhenRegistered, 'dna ghost');
+		assert.deepEqual(reopened, [], "Obsidian's own rebuild reopens the ghost");
+		// Obsidian's rebuild of the tab ended before its earlier one: through an empty view, as the same type only updates the view.
+		late.view = ghostView();
 		handlers.get('layout-change')?.();
 		await new Promise((resolve) => setTimeout(resolve, 0));
-		assert.deepEqual(reopened, rebuilt, 'a rebuilt tab is left alone');
+		assert.deepEqual(reopened, ['{"type":"empty"}', '{"type":"master-plugin-structure","state":{"file":"late.pdb"}}']);
 		undo();
 		assert.equal(handlers.size, 0);
 	});
