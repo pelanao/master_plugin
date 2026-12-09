@@ -23,7 +23,7 @@ import { ViewerFiles } from './viewer-files';
  */
 export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewerSettings> {
 	readonly id = 'macromolecule-viewer';
-	readonly name = 'Macromolecule viewer';
+	readonly name = 'MViewer';
 	readonly icon = 'dna';
 	readonly description =
 		'Show 3D structures from PDB, mmCIF, BinaryCIF and SDF files, in embeds and in a tab.';
