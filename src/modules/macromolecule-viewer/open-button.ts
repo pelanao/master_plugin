@@ -13,15 +13,28 @@ function addAction(barEl: HTMLElement, icon: string, tooltip: string, onClick: (
 	return el;
 }
 
-/** In Live Preview, select an embed's `![[…]]` text, as Obsidian's "Edit this block" does. */
+/**
+ * In Live Preview, select an embed's `![[…]]` text, as Obsidian's "Edit this
+ * block" does. The embed sits at the link's start, or at its end while the
+ * link's text is shown.
+ */
 function selectEmbedText(embedEl: HTMLElement): void {
 	const view = EditorView.findFromDOM(embedEl);
 	if (!view) return;
-	const from = view.posAtDOM(embedEl);
-	const line = view.state.doc.lineAt(from);
-	const link = /^!\[\[[^\]]*\]\]/.exec(line.text.slice(from - line.from));
-	view.dispatch({ selection: { anchor: from, head: from + (link?.[0].length ?? 0) } });
+	const pos = view.posAtDOM(embedEl);
+	const range = embedLinkAt(view.state.doc.lineAt(pos), pos) ?? { from: pos, to: pos };
 	view.focus();
+	view.dispatch({ selection: { head: range.from, anchor: range.to }, scrollIntoView: true });
+}
+
+/** The `![[…]]` on `line` that starts or ends at `pos`. */
+export function embedLinkAt(line: { from: number; text: string }, pos: number): { from: number; to: number } | null {
+	for (const match of line.text.matchAll(/!\[\[[^\]]*\]\]/g)) {
+		const from = line.from + match.index;
+		const to = from + match[0].length;
+		if (pos === from || pos === to) return { from, to };
+	}
+	return null;
 }
 
 /**

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { FakeElement, Menu } from 'obsidian';
-import { OpenInTabButton } from '../src/modules/macromolecule-viewer/open-button';
+import { embedLinkAt, OpenInTabButton } from '../src/modules/macromolecule-viewer/open-button';
 
 const file = { path: 'proteins/sh2.pdb' };
 function fakeApp() {
@@ -59,5 +59,18 @@ describe('the open-in-tab button', () => {
 		assert.deepEqual(tooltips, ['More options', 'Edit this block', 'Open in new tab']);
 		button.remove();
 		assert.deepEqual(viewerEl.children, []);
+	});
+});
+
+describe('Edit this block finds the embed link', () => {
+	const line = { from: 100, text: 'see ![[a.pdb]] and ![[b.pdb]]' };
+	test('from its start, where the embed sits while the link is hidden', () => {
+		assert.deepEqual(embedLinkAt(line, 104), { from: 104, to: 114 });
+	});
+	test('from its end, where the embed sits while the link is shown', () => {
+		assert.deepEqual(embedLinkAt(line, 129), { from: 119, to: 129 });
+	});
+	test('nothing elsewhere', () => {
+		assert.equal(embedLinkAt(line, 110), null);
 	});
 });
