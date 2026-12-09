@@ -10,6 +10,7 @@ import {
 	TFile,
 } from 'obsidian';
 import { BlockOptions, formatOf } from './block';
+import { embedDroppedStructures } from './drop-embed';
 
 /** An unloaded viewer drawing `options.file` in `el`; the caller loads and unloads it. */
 export type CreateEmbedViewer = (el: HTMLElement, options: BlockOptions, sourcePath: string) => MarkdownRenderChild;
@@ -37,8 +38,9 @@ function viewerHost(embedEl: HTMLElement): HTMLElement {
 
 /**
  * `![[file.pdb]]` embeds (and .ent, .cif, .mmcif) draw a viewer, in
- * reading view and Live Preview, with public API only. Returns how to
- * undo it, which puts Obsidian's own embeds back.
+ * reading view and Live Preview, with public API only, and dropping such a
+ * file into a note embeds it. Returns how to undo it, which puts
+ * Obsidian's own embeds back.
  */
 export function registerEmbeds(
 	app: App,
@@ -56,7 +58,10 @@ export function registerEmbeds(
 		}
 	};
 	MarkdownPreviewRenderer.registerPostProcessor(postProcessor);
-	const removeExtension = addEditorExtension(ViewPlugin.define((view) => new LivePreviewEmbeds(app, view, create)));
+	const removeExtension = addEditorExtension([
+		ViewPlugin.define((view) => new LivePreviewEmbeds(app, view, create)),
+		embedDroppedStructures(),
+	]);
 	app.workspace.trigger('post-processor-change');
 	return () => {
 		removeExtension();
