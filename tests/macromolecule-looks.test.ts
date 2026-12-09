@@ -81,3 +81,13 @@ test('styles that draw nothing for the structure are greyed out, as the renderer
 	(drawing as unknown as { renderer: object }).renderer = { draws: (style: string) => style === 'sphere' };
 	assert.deepEqual((['cartoon', 'stick', 'sphere', 'line'] as const).map((style) => drawing.canDraw(style)), [false, false, true, false], 'alpha carbons only (1QO1)');
 });
+
+test('a style that draws nothing shows the first one that does, and that one is checked', () => {
+	const drawing = new StructureDrawing({} as never, {} as never, () => ({}) as never);
+	const set: string[] = [];
+	(drawing as unknown as { renderer: object }).renderer = { draws: (style: string) => style !== 'cartoon', setStyle: (style: string) => set.push(style) };
+	drawing.setStyle('cartoon');
+	assert.equal(drawing.style, 'stick', 'a small molecule (Lutein.sdf)');
+	drawing.setStyle('line');
+	assert.deepEqual(set, ['stick', 'line']);
+});

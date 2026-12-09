@@ -1,6 +1,6 @@
 import { Keymap, setIcon } from 'obsidian';
 import { addPdfToolbar, ToolbarControls } from './looks';
-import { RENDERERS, RendererId, StructureData, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
+import { RENDERERS, RendererId, STYLE_NAMES, StructureData, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
 import type { ViewerFiles } from './viewer-files';
 import type { MacromoleculeViewerSettings } from './settings';
 
@@ -81,7 +81,7 @@ export class StructureDrawing implements ToolbarControls {
 			created.resize();
 		}
 		await created.load(structure.data, structure.format, covered, this.settings().centre);
-		created.setStyle(style);
+		this.setStyle(style);
 		created.setBackground(...backgroundOf(this.settings()));
 		spinnerEl.remove();
 	}
@@ -110,9 +110,12 @@ export class StructureDrawing implements ToolbarControls {
 		return { frameEl, toolbarEl, viewerEl, spinnerEl };
 	}
 
+	/** A style that draws nothing for this structure shows the first one that does instead, which the menu then checks. */
 	setStyle(style: StructureStyle): void {
-		this.style = style;
-		this.renderer?.setStyle(style);
+		const { renderer } = this;
+		const styles = Object.keys(STYLE_NAMES) as StructureStyle[];
+		this.style = !renderer || renderer.draws(style) ? style : (styles.find((other) => renderer.draws(other)) ?? style);
+		renderer?.setStyle(this.style);
 	}
 
 	canDraw(style: StructureStyle): boolean {

@@ -248,6 +248,7 @@ describe('settings changes reach viewers already on screen', () => {
 			return {
 				load: async () => {},
 				setStyle: (style: string) => d.styles.push(style),
+				draws: () => true,
 				setBackground: (color: string | null, opacity: number) => {
 					d.backgrounds.push(color);
 					d.opacities?.push(opacity);
@@ -749,6 +750,7 @@ describe('the viewer fits the structure once it has its size', () => {
 					return {
 						load: async () => void calls.push(`fit at ${container.offsetWidth}x${container.offsetHeight}`),
 						setStyle: () => {},
+						draws: () => true,
 						setBackground: () => {},
 						resize: () => void calls.push('resize'),
 						dispose: () => container.remove(),
@@ -782,7 +784,7 @@ describe('viewer looks', () => {
 	const classesOf = (el: FakeElement) => el.children.map((c) => [...c.classes].join(' '));
 	/** The classes of what a drawing in `look` puts in its element and, if framed, in the frame. */
 	async function drawn(look: ViewerLook) {
-		const renderer = { load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose() {} };
+		const renderer = { load: async () => {}, setStyle() {}, draws: () => true, setBackground() {}, resize() {}, dispose() {} };
 		const files = { load: async () => ({ createRenderer: () => renderer }) } as never;
 		const el = new FakeElement();
 		await new StructureDrawing(el as never, files, () => ({ ...DEFAULTS, look })).draw({ data: 'ATOM', format: 'pdb' }, '3dmol', 'cartoon');
@@ -804,7 +806,7 @@ describe('Hold Cmd to zoom', () => {
 			load: async () => ({
 				createRenderer: (container: FakeElement) => {
 					viewers.push(container);
-					return { load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose: () => container.remove() };
+					return { load: async () => {}, setStyle() {}, draws: () => true, setBackground() {}, resize() {}, dispose: () => container.remove() };
 				},
 			}),
 		} as never;
@@ -832,7 +834,7 @@ describe('Hold Cmd to zoom', () => {
 			load: async () => ({
 				createRenderer: (container: FakeElement) => {
 					viewers.push(container);
-					return { load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose: () => container.remove() };
+					return { load: async () => {}, setStyle() {}, draws: () => true, setBackground() {}, resize() {}, dispose: () => container.remove() };
 				},
 			}),
 		} as never;
@@ -861,7 +863,7 @@ describe('Hold Cmd to zoom', () => {
 describe("the structure tab is laid out like Obsidian's PDF view", () => {
 	const pdb = { path: 'proteins/sh2.pdb', name: 'sh2.pdb', basename: 'sh2', extension: 'pdb' };
 	async function open(
-		load: () => Promise<unknown> = async () => ({ createRenderer: () => ({ load: async () => {}, setStyle() {}, setBackground() {}, resize() {}, dispose() {} }) }),
+		load: () => Promise<unknown> = async () => ({ createRenderer: () => ({ load: async () => {}, setStyle() {}, draws: () => true, setBackground() {}, resize() {}, dispose() {} }) }),
 		look: ViewerLook = 'pdf',
 	) {
 		const app = { vault: { cachedRead: async () => 'ATOM' }, workspace: { getLeavesOfType: () => [] } };
