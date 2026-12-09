@@ -4,8 +4,8 @@
 // folder shows when that version was made. Every version gets its own folder, so earlier
 // versions are kept. Exporting the same version again replaces its folder.
 // Its data.json has only what is on and off in this (the dev) vault: the
-// master switch, each module this version has, and the Commands and LaTeX switches.
-// Every other setting is left to its default.
+// master switch, and each module this version has with its own on/off
+// settings. Every other setting (numbers, text, choices) is left to its default.
 //
 //   npm run export
 //
@@ -20,9 +20,6 @@ import { join } from 'node:path';
 /** What Obsidian needs. data.json is written from this vault's, not copied. */
 const FILES = ['main.js', 'manifest.json', 'styles.css'];
 
-/** Modules whose own settings are all on/off switches, copied with the module's switch. */
-const SWITCH_MODULES = ['commands', 'latex'];
-
 /** The IDs of the modules in this checkout, from each module's `readonly id = '…'`. */
 function moduleIds() {
 	return readdirSync('src/modules', { withFileTypes: true })
@@ -36,7 +33,8 @@ function onOffSettings(saved, ids) {
 	const modules = {};
 	for (const [id, state] of Object.entries(saved.modules ?? {})) {
 		if (!ids.includes(id)) continue;
-		modules[id] = { enabled: state.enabled, settings: SWITCH_MODULES.includes(id) ? state.settings : {} };
+		const switches = Object.entries(state.settings ?? {}).filter(([, value]) => typeof value === 'boolean');
+		modules[id] = { enabled: state.enabled, settings: Object.fromEntries(switches) };
 	}
 	return { enabled: saved.enabled, modules };
 }

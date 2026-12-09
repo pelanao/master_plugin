@@ -60,8 +60,9 @@ and `npm create`, which do the same.)
   **Version on `main`** line, tag `main` (`x.y.z`, no
   `v`). Only tagged `main` goes to the notes vault, as exported by
   `npm run export` (`export/<version> (<date>)/`). Its `data.json` holds only the
-  dev vault's on/off switches, and only for modules that version has;
-  never the dev vault's own `data.json`.
+  dev vault's on/off switches (each module's and those in its settings),
+  and only for modules that version has; never the dev vault's own
+  `data.json`.
 - Committing, merging, tagging, renaming, deleting or pushing: only when
   the user explicitly asks. The user writes most commit messages; say which
   files belong together and draft a message only if asked.
