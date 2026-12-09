@@ -22,7 +22,7 @@ export const STYLE_NAMES: Record<StructureStyle, string> = {
 export type StructureCentre = 'atoms' | 'outline' | 'sphere';
 
 export const CENTRE_NAMES: Record<StructureCentre, string> = {
-	atoms: 'Average atom position',
+	atoms: 'Avg atom position (default)',
 	outline: 'Middle of the outline',
 	sphere: 'Middle of the enclosing sphere',
 };
