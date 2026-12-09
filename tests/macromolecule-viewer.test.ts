@@ -368,6 +368,21 @@ describe('settings changes reach viewers already on screen', () => {
 		await off();
 	});
 
+	test("in %, a block keeps its height while its pane is hidden, and has one before it's on the page", async () => {
+		const { mod, plain, off } = await setUp({ heightUnit: '%', heightPercent: 50 });
+		assert.equal(heightOf(plain), '400px');
+		pane.clientHeight = 0; // the other mode's pane, or a background tab
+		paneResized();
+		assert.equal(heightOf(plain), '400px', 'kept, so switching modes scrolls to the right place');
+
+		mod.app.workspace.getActiveViewOfType = () => ({ contentEl: { clientHeight: 600 } });
+		const offPage = fakeEl();
+		offPage.closest = () => null;
+		mod.newViewer(offPage, { file: 'c.pdb' }, 'note.md').load();
+		assert.equal(heightOf(offPage), '300px', "50% of the active note's pane");
+		await off();
+	});
+
 	test('Viewer size: Width then Height, named by tooltips, then one unit for both', () => {
 		const settings = { ...DEFAULTS };
 		Setting.drawn = [];

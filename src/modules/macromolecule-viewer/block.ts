@@ -1,4 +1,4 @@
-import { App, MarkdownRenderChild, TFile } from 'obsidian';
+import { App, MarkdownRenderChild, MarkdownView, TFile } from 'obsidian';
 import { LiveViewer, Structure, StructureDrawing } from './drawing';
 import { OpenInTabButton } from './open-button';
 import type { StructureFormat } from './renderer';
@@ -88,11 +88,19 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 		embedEl.setCssProps({ '--master-plugin-molecule-width': cssWidth(this.settings(), BLOCK_WIDTH) });
 	}
 
-	/** In %, waits for the pane: a block is drawn before it's put on the page. */
+	/**
+	 * In %, of the pane's height. Obsidian measures a note's parts to keep the
+	 * scroll position when switching modes, so a block has its height before
+	 * it's on the page (the active note's, where the switch happens) and keeps
+	 * it while its pane is hidden (the other mode's, or a background tab).
+	 */
 	private setHeight(): void {
 		const settings = this.settings();
-		if (settings.heightUnit === '%' && !this.pane) return;
-		const px = viewerHeight(settings, BLOCK_HEIGHT, this.pane?.clientHeight ?? 0);
+		const paneHeight = this.pane
+			? this.pane.clientHeight
+			: (this.app.workspace.getActiveViewOfType(MarkdownView)?.contentEl.clientHeight ?? 0);
+		if (settings.heightUnit === '%' && !paneHeight) return;
+		const px = viewerHeight(settings, BLOCK_HEIGHT, paneHeight);
 		this.containerEl.setCssProps({ '--master-plugin-molecule-height': `${px}px` });
 	}
 
