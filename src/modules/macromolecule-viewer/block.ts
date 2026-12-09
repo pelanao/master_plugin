@@ -53,7 +53,9 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 	onload(): void {
 		this.containerEl.addClass('master-plugin-molecule');
 		this.setWidth();
+		this.findPane();
 		this.setHeight();
+		this.drawing.showEmpty();
 		void this.show();
 	}
 
@@ -124,12 +126,15 @@ export class StructureBlock extends MarkdownRenderChild implements LiveViewer {
 		if (!file) return this.showError(`Couldn't find "${this.options.file}" in the vault.`);
 		const format = formatOf(file);
 		if (!format) return this.showError(`"${file.name}" isn't a PDB or mmCIF file.`);
-		const data = await this.app.vault.cachedRead(file);
+		let data: string;
+		try {
+			data = await this.app.vault.cachedRead(file);
+		} catch (error) {
+			return this.showError(`Couldn't read "${file.name}": ${String(error)}`);
+		}
 		if (this.gone) return;
 		this.openButton = new OpenInTabButton(this.app, this.containerEl, file, this.sourcePath);
 		this.openButton.el.toggle(this.settings().openFiles);
-		this.findPane();
-		this.setHeight();
 		this.structure = { data, format };
 		await this.redraw();
 	}

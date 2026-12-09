@@ -36,28 +36,20 @@ export class StructureDrawing implements ToolbarControls {
 		private readonly inTab = false,
 	) {}
 
+	/** An empty viewer with its toolbar, so the space shows while the structure loads. */
+	showEmpty(): void {
+		this.dispose();
+		this.addFrame();
+	}
+
 	/** Draw `structure`, replacing what was drawn. Rejects if the backend fails. */
 	async draw(structure: Structure, renderer: RendererId, style: StructureStyle): Promise<void> {
 		this.dispose();
 		const draw = this.draws;
+		this.style = style;
+		const { frameEl, toolbarEl, viewerEl } = this.addFrame();
 		const viewer = await this.files.load(RENDERERS[renderer].file);
 		if (draw !== this.draws) return;
-		this.style = style;
-		// Every look frames it like a PDF, with the toolbar.
-		const frameEl = (this.frameEl = this.el.createDiv('master-plugin-molecule-frame mod-pdf'));
-		const toolbarEl = addPdfToolbar(frameEl, this, this.inTab);
-		const viewerEl = frameEl.createDiv('master-plugin-molecule-viewer');
-		// Removed with viewerEl on dispose. Caught on the way down to 3Dmol's
-		// canvas, whose wheel listener zooms and stops the page scrolling.
-		const guardWheel = (evt: WheelEvent) => {
-			if (this.settings().holdToZoom && !zoomsWith(evt)) evt.stopPropagation();
-		};
-		viewerEl.addEventListener('wheel', guardWheel, { capture: true });
-		// 3Dmol pans on Ctrl+drag and never reads Cmd (checked against 3dmol 2.5.5); a Cmd+drag pans too.
-		const panWithCmd = (evt: MouseEvent) => {
-			if (Keymap.isModifier(evt, 'Mod') && !evt.ctrlKey) Object.defineProperty(evt, 'ctrlKey', { value: true });
-		};
-		viewerEl.addEventListener('mousemove', panWithCmd, { capture: true });
 		const created = viewer.createRenderer(viewerEl);
 		this.renderer = created;
 		// Loading fits the structure to the viewer, so wait for its final size.
@@ -74,6 +66,26 @@ export class StructureDrawing implements ToolbarControls {
 		await created.load(structure.data, structure.format, covered, this.settings().centre);
 		created.setStyle(style);
 		created.setBackground(...backgroundOf(this.settings()));
+	}
+
+	/** The frame, holding the toolbar and the element the viewer draws in. */
+	private addFrame(): { frameEl: HTMLElement; toolbarEl: HTMLElement; viewerEl: HTMLElement } {
+		// Every look frames it like a PDF, with the toolbar.
+		const frameEl = (this.frameEl = this.el.createDiv('master-plugin-molecule-frame mod-pdf'));
+		const toolbarEl = addPdfToolbar(frameEl, this, this.inTab);
+		const viewerEl = frameEl.createDiv('master-plugin-molecule-viewer');
+		// Removed with viewerEl on dispose. Caught on the way down to 3Dmol's
+		// canvas, whose wheel listener zooms and stops the page scrolling.
+		const guardWheel = (evt: WheelEvent) => {
+			if (this.settings().holdToZoom && !zoomsWith(evt)) evt.stopPropagation();
+		};
+		viewerEl.addEventListener('wheel', guardWheel, { capture: true });
+		// 3Dmol pans on Ctrl+drag and never reads Cmd (checked against 3dmol 2.5.5); a Cmd+drag pans too.
+		const panWithCmd = (evt: MouseEvent) => {
+			if (Keymap.isModifier(evt, 'Mod') && !evt.ctrlKey) Object.defineProperty(evt, 'ctrlKey', { value: true });
+		};
+		viewerEl.addEventListener('mousemove', panWithCmd, { capture: true });
+		return { frameEl, toolbarEl, viewerEl };
 	}
 
 	setStyle(style: StructureStyle): void {

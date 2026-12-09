@@ -291,6 +291,21 @@ describe('settings changes reach viewers already on screen', () => {
 		return { mod, plain, second, row, off };
 	}
 
+	test('an empty viewer shows until the file is read; a failed read says so', async () => {
+		const { mod, off } = await setUp();
+		let fail = (_: Error) => {};
+		mod.app.vault.cachedRead = () => new Promise((_, reject) => (fail = reject));
+		const el = fakeEl();
+		mod.newViewer(el, { file: 'c.pdb' }, 'note.md').load();
+		await settle();
+		assert.equal(el.children.length, 1, 'the empty frame');
+		assert.equal(drawn.length, 2, 'nothing drawn in it yet');
+		fail(new Error('gone'));
+		await settle();
+		assert.deepEqual(el.children.map((c) => c.text), ['Couldn\'t read "c.pdb": Error: gone']);
+		await off();
+	});
+
 	test('Centre: 3Dmol\'s own by default, changed in place on every viewer', async () => {
 		const { mod, row, off } = await setUp();
 		assert.equal(mod.settings.centre, 'atoms');
