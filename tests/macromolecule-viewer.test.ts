@@ -971,3 +971,24 @@ describe('BinaryCIF', () => {
 		assert.equal(await readStructure(app as never, { extension: 'cif' } as never, 'mmcif'), 'ATOM');
 	});
 });
+
+test('a viewer closed before it gets a size stops waiting for one', async () => {
+	let loaded = false;
+	const renderer = { load: async () => void (loaded = true), setStyle() {}, draws: () => true, setBackground() {}, resize() {}, dispose() {} };
+	// In a tab or note not shown yet: nothing in it has a size.
+	const hidden = (el: FakeElement): FakeElement => {
+		const createDiv = el.createDiv.bind(el);
+		el.createDiv = (opts) => hidden(createDiv(opts));
+		return Object.assign(el, { offsetWidth: 0, offsetHeight: 0 });
+	};
+	const hiddenEl = hidden(new FakeElement());
+	const drawing = new StructureDrawing(hiddenEl as never, { load: async () => ({ createRenderer: () => renderer }) } as never, () => DEFAULTS);
+	const drawing$ = drawing.draw({ data: 'ATOM', format: 'pdb' }, '3dmol', 'cartoon');
+	await settle();
+	const waiting = observers.at(-1)!;
+	assert.ok(waiting.on, 'waiting: a hidden viewer has no size');
+	drawing.dispose();
+	assert.equal(waiting.on, false, 'stopped');
+	await drawing$;
+	assert.equal(loaded, false);
+});

@@ -27,6 +27,8 @@ export class StructureDrawing implements ToolbarControls {
 	private titleEl: HTMLElement | null = null;
 	/** Bumped on each draw and dispose, so a draw that finishes late is dropped. */
 	private draws = 0;
+	/** Stops waiting for the viewer to get a size, which a viewer closed while hidden never does. */
+	private stopWaiting = () => {};
 
 	constructor(
 		/** Where the next draw goes. */
@@ -70,7 +72,9 @@ export class StructureDrawing implements ToolbarControls {
 		const created = viewer.createRenderer(viewerEl);
 		this.renderer = created;
 		// Loading fits the structure to the viewer, so wait for its final size.
-		await laidOut(viewerEl);
+		const waiting = laidOut(viewerEl);
+		this.stopWaiting = waiting.stop;
+		await waiting.done;
 		if (draw !== this.draws) return;
 		// In a tab the toolbar lies over the viewer, which reaches as far below
 		// the frame (see styles.css), so collapsing it doesn't move the view:
@@ -149,6 +153,7 @@ export class StructureDrawing implements ToolbarControls {
 
 	dispose(): void {
 		this.draws++;
+		this.stopWaiting();
 		this.renderer?.dispose();
 		this.renderer = null;
 		this.frameEl?.remove();
@@ -167,16 +172,23 @@ function zoomsWith(evt: WheelEvent): boolean {
 }
 
 /**
- * Resolves once `el` has a size and the layout around it has settled (the
- * frame after). A tab or block can be drawn before it's shown or sized.
+ * `done` resolves once `el` has a size and the layout around it has
+ * settled (the frame after), or once stopped. A tab or block can be drawn
+ * before it's shown or sized.
  */
-function laidOut(el: HTMLElement): Promise<void> {
-	return new Promise((resolve) => {
+function laidOut(el: HTMLElement): { done: Promise<void>; stop: () => void } {
+	let stop = () => {};
+	const done = new Promise<void>((resolve) => {
 		const observer = new ResizeObserver(() => {
 			if (!el.offsetWidth || !el.offsetHeight) return;
 			observer.disconnect();
 			window.requestAnimationFrame(() => resolve());
 		});
 		observer.observe(el);
+		stop = () => {
+			observer.disconnect();
+			resolve();
+		};
 	});
+	return { done, stop };
 }

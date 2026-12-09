@@ -27,6 +27,31 @@ interface ViewerWatchers {
 	intwatcher?: IntersectionObserver;
 }
 
+type Listener = [target: EventTarget, type: string, listener: EventListenerOrEventListenerObject];
+
+/**
+ * A 3Dmol viewer, and the listeners it adds to the window and the page
+ * while being created (resize, mouseup, touchend; checked against 3dmol
+ * 2.5.5). 3Dmol never removes them, and each keeps its viewer alive.
+ */
+function createViewerNotingListeners(container: HTMLElement): { viewer: GLViewer; listeners: Listener[] } {
+	const listeners: Listener[] = [];
+	const targets: EventTarget[] = [window, document.body];
+	for (const target of targets) {
+		const add = target.addEventListener.bind(target);
+		target.addEventListener = (type: string, listener: EventListenerOrEventListenerObject | null, options?: boolean | AddEventListenerOptions) => {
+			if (listener) listeners.push([target, type, listener]);
+			add(type, listener, options);
+		};
+	}
+	try {
+		return { viewer: createViewer(container, { backgroundAlpha: 0 }), listeners };
+	} finally {
+		// The noting wrappers were own properties; removing them leaves the browser's own.
+		for (const target of targets) delete (target as Partial<EventTarget>).addEventListener;
+	}
+}
+
 /** What 3Dmol builds to draw: objects holding geometry, nested. */
 interface DrawnObject {
 	children: DrawnObject[];
@@ -39,6 +64,7 @@ function vertexCount(object: DrawnObject): number {
 
 class ThreeDmolRenderer implements StructureRenderer {
 	private readonly viewer: GLViewer;
+	private readonly listeners: Listener[];
 	private loadedView: number[] = [];
 	/** Pixels hidden at the container's top and bottom each (see StructureRenderer.load). */
 	private covered = 0;
@@ -50,7 +76,7 @@ class ThreeDmolRenderer implements StructureRenderer {
 	private traced?: boolean;
 
 	constructor(private readonly container: HTMLElement) {
-		this.viewer = createViewer(container, { backgroundAlpha: 0 });
+		({ viewer: this.viewer, listeners: this.listeners } = createViewerNotingListeners(container));
 	}
 
 	async load(data: StructureData, format: StructureFormat, covered = 0, centre: StructureCentre = 'atoms'): Promise<void> {
@@ -169,12 +195,9 @@ class ThreeDmolRenderer implements StructureRenderer {
 		this.viewer.resize();
 	}
 
-	/*
-	 * 3Dmol has no dispose. Its window resize and body mouseup listeners
-	 * can't be removed (bound without a reference); with the container
-	 * detached and the context lost they find a zero size and do nothing.
-	 */
+	/** 3Dmol has no dispose: this undoes what it adds and frees the WebGL context. */
 	dispose(): void {
+		for (const [target, type, listener] of this.listeners) target.removeEventListener(type, listener);
 		const watchers = this.viewer as unknown as ViewerWatchers;
 		watchers.divwatcher?.disconnect();
 		watchers.intwatcher?.disconnect();
