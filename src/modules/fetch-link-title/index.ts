@@ -1,5 +1,6 @@
 import { Command, Editor, Notice, SettingDefinitionItem } from 'obsidian';
 import { FeatureModule } from '../feature-module';
+import { closeBrowser } from './browser-title';
 import { LinkInserter } from './link-inserter';
 import {
 	DEFAULT_FETCH_LINK_TITLE_SETTINGS,
@@ -26,6 +27,7 @@ export class FetchLinkTitleModule extends FeatureModule<FetchLinkTitleSettings> 
 	private readonly inserter = new LinkInserter(() => this.settings);
 
 	onload(): void {
+		this.register(closeBrowser);
 		this.registerEvent(
 			this.app.workspace.on('editor-paste', (evt, editor) =>
 				this.onPaste(evt, editor),

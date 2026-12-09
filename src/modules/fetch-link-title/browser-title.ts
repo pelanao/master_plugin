@@ -23,10 +23,13 @@ import { isChallengeTitle } from './url';
  * `window.electron` (checked against Obsidian 1.15.1). Only the parts
  * used here are described.
  */
+type DownloadListener = (event: { preventDefault(): void }) => void;
+
 interface Session {
-	on(event: 'will-download', listener: (event: { preventDefault(): void }) => void): void;
+	on(event: 'will-download', listener: DownloadListener): void;
+	removeListener(event: 'will-download', listener: DownloadListener): void;
 	setPermissionRequestHandler(
-		handler: (contents: unknown, permission: string, callback: (granted: boolean) => void) => void,
+		handler: ((contents: unknown, permission: string, callback: (granted: boolean) => void) => void) | null,
 	): void;
 }
 
@@ -65,8 +68,24 @@ const NO_TITLE_GRACE_MS = 2_000;
 /** Chromium's code for a load cancelled by a redirect; not a failure. */
 const ERR_ABORTED = -3;
 
-/** Sessions already locked down (the session is shared between windows). */
-const lockedSessions = new WeakSet<Session>();
+/** Sessions already locked down (the session is shared between windows), and the listener each got. */
+const lockedSessions = new Map<Session, DownloadListener>();
+/** How to end each title still loading: its window is destroyed and it answers ''. */
+const loading = new Set<() => void>();
+
+/**
+ * Close the hidden windows still loading and undo the lockdown, for when
+ * the module turns off: the session outlives the plugin, so its listener
+ * would otherwise pile up with each reload.
+ */
+export function closeBrowser(): void {
+	for (const end of loading) end();
+	for (const [session, listener] of lockedSessions) {
+		session.removeListener('will-download', listener);
+		session.setPermissionRequestHandler(null);
+	}
+	lockedSessions.clear();
+}
 
 /** Whether a hidden browser window can be used here (desktop app only). */
 export function canUseBrowser(): boolean {
@@ -109,9 +128,11 @@ export function browserPageTitle(url: string): Promise<string> {
 		let finished = false;
 		let idleSince: number | null = null;
 
+		const end = () => finish('');
 		const finish = (title: string) => {
 			if (finished) return;
 			finished = true;
+			loading.delete(end);
 			window.clearInterval(poll);
 			window.clearTimeout(timer);
 			if (!win.isDestroyed()) win.destroy();
@@ -135,6 +156,7 @@ export function browserPageTitle(url: string): Promise<string> {
 			// A bot-check page: keep waiting for it to move on.
 		};
 
+		loading.add(end);
 		const poll = window.setInterval(check, POLL_MS);
 		const timer = window.setTimeout(() => finish(''), TIMEOUT_MS);
 
@@ -151,8 +173,9 @@ function lockDown(contents: WebContents): void {
 	contents.setWindowOpenHandler(() => ({ action: 'deny' }));
 	const session = contents.session;
 	if (lockedSessions.has(session)) return;
-	lockedSessions.add(session);
-	session.on('will-download', (event) => event.preventDefault());
+	const refuseDownload: DownloadListener = (event) => event.preventDefault();
+	lockedSessions.set(session, refuseDownload);
+	session.on('will-download', refuseDownload);
 	session.setPermissionRequestHandler((_contents, _permission, callback) =>
 		callback(false),
 	);
