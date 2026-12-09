@@ -46,6 +46,9 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 	private structure: Structure | null = null;
 	/** The style this tab was opened with from an embed, in place of the default style until that changes. */
 	private style: StructureStyle | null = null;
+	/** Scroll to put back once the structure is drawn: from before a redraw, or before Reload (see setEphemeralState). */
+	private pendingScroll: number | null = null;
+	private redrawing = false;
 	/** Bumped on each file change, so a file read that finishes late is dropped. */
 	private loads = 0;
 
@@ -104,6 +107,18 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 
 	getState(): Record<string, unknown> {
 		return this.style ? { ...super.getState(), style: this.style } : super.getState();
+	}
+
+	getEphemeralState(): Record<string, unknown> {
+		return { ...super.getEphemeralState(), scroll: this.scrollEl().scrollTop };
+	}
+
+	setEphemeralState(state: unknown): void {
+		super.setEphemeralState(state);
+		const scroll = (state as { scroll?: unknown } | null)?.scroll;
+		if (typeof scroll !== 'number') return;
+		this.pendingScroll = scroll;
+		if (!this.redrawing) this.applyPendingScroll();
 	}
 
 	async onOpen(): Promise<void> {
@@ -170,6 +185,9 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 		const { renderer, look } = this.settings();
 		const style = this.style ?? this.settings().style;
 		this.drawing.setTitle(this.file.name);
+		// Emptying the tab resets its scroll; put it back once drawn.
+		this.pendingScroll ??= this.scrollEl().scrollTop;
+		this.redrawing = true;
 		this.drawing.dispose();
 		this.clear();
 		this.contentEl.toggleClass('mod-pdf', look === 'pdf');
@@ -197,6 +215,19 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 		} catch (error) {
 			this.drawing.showError(`Couldn't show the structure: ${String(error)}`);
 		}
+		this.redrawing = false;
+		this.applyPendingScroll();
+	}
+
+	/** The Note look scrolls like a note, the PDF look the whole tab. */
+	private scrollEl(): HTMLElement {
+		return this.bodyEl?.closest<HTMLElement>('.cm-scroller') ?? this.contentEl;
+	}
+
+	private applyPendingScroll(): void {
+		if (this.pendingScroll === null) return;
+		this.scrollEl().scrollTop = this.pendingScroll;
+		this.pendingScroll = null;
 	}
 
 	/**

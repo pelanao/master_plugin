@@ -885,6 +885,30 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		assert.deepEqual(classes(), ['master-plugin-molecule-page', footer], 'not doubled');
 	});
 
+	test('the tab reports its scroll, and a scroll given back while drawing is applied once drawn (Reload)', async () => {
+		const { view, el } = await open();
+		(el as unknown as { scrollTop: number }).scrollTop = 250;
+		assert.equal(view.getEphemeralState().scroll, 250);
+
+		let finishDrawing = () => {};
+		let started = () => {};
+		const loadStarted = new Promise<void>((resolve) => (started = resolve));
+		const renderer = { load: () => new Promise<void>((resolve) => ((finishDrawing = resolve), started())), setStyle() {}, draws: () => true, setBackground() {}, resize() {}, dispose() {} };
+		const app = { vault: { cachedRead: async () => 'ATOM' }, workspace: { getLeavesOfType: () => [] } };
+		const rebuilt = new StructureFileView({ app } as never, () => ({ ...DEFAULTS, look: 'pdf' }), new Set(), { load: async () => ({ createRenderer: () => renderer }) } as never, async () => {});
+		rebuilt.file = pdb as never;
+		rebuilt.load();
+		await rebuilt.onOpen();
+		const loading = rebuilt.onLoadFile(pdb as never);
+		await loadStarted;
+		rebuilt.setEphemeralState({ scroll: 250 });
+		const rebuiltEl = rebuilt.contentEl as unknown as { scrollTop?: number };
+		assert.notEqual(rebuiltEl.scrollTop, 250, 'not yet: nothing to scroll while drawing');
+		finishDrawing();
+		await loading;
+		assert.equal(rebuiltEl.scrollTop, 250);
+	});
+
 	test("the looks get their own group in the tab's menu, above the view options", async () => {
 		const { view } = await open();
 		const items: { section?: string; title?: string }[] = [];

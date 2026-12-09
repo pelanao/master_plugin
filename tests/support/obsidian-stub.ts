@@ -423,6 +423,10 @@ export class FileView extends Component {
 	}
 	async onClose(): Promise<void> {}
 	async onRename(): Promise<void> {}
+	getEphemeralState(): Record<string, unknown> {
+		return {};
+	}
+	setEphemeralState(_state: unknown): void {}
 }
 export class EditableFileView extends FileView {
 	async onOpen(): Promise<void> {}

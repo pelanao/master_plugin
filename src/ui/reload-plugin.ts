@@ -1,4 +1,4 @@
-import { App, Command, Notice, Plugin } from 'obsidian';
+import { App, Command, Notice, Plugin, WorkspaceLeaf } from 'obsidian';
 import { addSettingsHotkey, settingsScope } from './settings-hotkey';
 
 /*
@@ -47,7 +47,9 @@ const SIDEBAR_SCROLL_AREA = '.vertical-tab-header-group-container';
  *
  * Reloading replaces the plugin's settings pages with new ones, so the
  * open page and the sidebar would jump back to the top. The page that
- * was open is reopened, and both scroll positions are put back.
+ * was open is reopened, and both scroll positions are put back. So are
+ * the tabs': notes lose their structure viewers while the plugin is off,
+ * which moves their scroll, and structure tabs are rebuilt.
  */
 export async function reloadPlugin(plugin: Plugin): Promise<void> {
 	// Keep what's needed afterwards: `plugin` is the old copy once unloaded.
@@ -64,6 +66,7 @@ export async function reloadPlugin(plugin: Plugin): Promise<void> {
 	}
 
 	const before = rememberSettingsView(setting, id);
+	const tabs = rememberTabScrolls(app);
 
 	await manager.disablePlugin(id);
 	if (dir && manager.loadManifest) await manager.loadManifest(dir);
@@ -77,6 +80,24 @@ export async function reloadPlugin(plugin: Plugin): Promise<void> {
 	}
 	new Notice('Master plugin reloaded.');
 	if (setting && before) restoreSettingsView(setting, before);
+	restoreTabScrolls(tabs);
+}
+
+/** How far each open tab is scrolled, as the tab itself reports it (for a note, the line at its top). */
+function rememberTabScrolls(app: App): Map<WorkspaceLeaf, number> {
+	const scrolls = new Map<WorkspaceLeaf, number>();
+	app.workspace.iterateAllLeaves((leaf) => {
+		const scroll = (leaf.getEphemeralState() as { scroll?: unknown } | null)?.scroll;
+		if (!leaf.isDeferred && typeof scroll === 'number') scrolls.set(leaf, scroll);
+	});
+	return scrolls;
+}
+
+function restoreTabScrolls(scrolls: Map<WorkspaceLeaf, number>): void {
+	const apply = () => scrolls.forEach((scroll, leaf) => leaf.setEphemeralState({ scroll }));
+	apply();
+	// Again once the viewers are back in the notes, in case they weren't yet.
+	window.requestAnimationFrame(apply);
 }
 
 interface SettingsView {

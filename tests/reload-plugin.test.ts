@@ -32,11 +32,16 @@ function setup(activeTabId: string) {
 			return tab;
 		},
 	};
+	/** A note scrolled to line 120, which loses its scroll while the plugin is off, and a tab not loaded yet. */
+	const note = { isDeferred: false, scroll: 120, getEphemeralState: () => ({ scroll: note.scroll }), setEphemeralState: (state: { scroll: number }) => void (note.scroll = state.scroll) };
+	const deferred = { isDeferred: true, getEphemeralState: () => ({}), setEphemeralState: () => calls.push('deferred restored') };
 	const app = {
 		setting,
+		workspace: { iterateAllLeaves: (each: (leaf: unknown) => void) => [note, deferred].forEach(each) },
 		plugins: {
 			disablePlugin: async (id: string) => {
 				calls.push(`disable ${id}`);
+				note.scroll = 0;
 			},
 			loadManifest: async (dir: string) => {
 				calls.push(`manifest ${dir}`);
@@ -51,7 +56,7 @@ function setup(activeTabId: string) {
 	(globalThis as Record<string, unknown>).window = {
 		requestAnimationFrame: (cb: () => void) => cb(),
 	};
-	return { plugin, setting, sidebar, calls };
+	return { plugin, setting, sidebar, calls, note };
 }
 
 afterEach(() => {
@@ -127,4 +132,11 @@ test('the Reload plugin hotkey (Cmd+Shift+R) also works in settings, and goes on
 	assert.equal(press('Meta', 'R'), undefined, 'other keys are left alone');
 	for (const undo of unloads) undo();
 	assert.equal(scope.handlers.length, 0);
+});
+
+test('open tabs get their scroll back: notes lose their viewers while the plugin is off', async () => {
+	const { plugin, calls, note } = setup('other-plugin');
+	await reloadPlugin(plugin as never);
+	assert.equal(note.scroll, 120);
+	assert.ok(!calls.includes('deferred restored'), 'a tab not loaded yet keeps its own');
 });
