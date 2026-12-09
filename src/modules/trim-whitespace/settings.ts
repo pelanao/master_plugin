@@ -80,7 +80,7 @@ export function trimWhitespaceSettingDefinitions(
 	return [
 		settingRow(
 			'Trim while typing',
-			'Also trim the note this many seconds after you stop typing, not only when you save. 0 trims right after each change. Whitespace at the cursor and anything selected are left alone.',
+			'Also trim this many seconds after you stop typing. 0 trims after each change. Whitespace at the cursor and selections is kept.',
 			(row) =>
 				row
 					.addText(numberInput(row, DELAY_RANGE, 'autoTrimDelay'))
@@ -88,14 +88,14 @@ export function trimWhitespaceSettingDefinitions(
 		),
 		toggle(
 			'Preserve code blocks',
-			'Leave lines inside fenced code blocks untouched. Properties (frontmatter) and fence lines only lose trailing whitespace.',
+			'Leave fenced code blocks untouched. Properties and fence lines only lose trailing whitespace.',
 			'preserveCodeBlocks',
 		),
 
 		group('End of lines', [
 			toggle(
 				'Trim trailing spaces',
-				'Remove spaces at the end of each line. This also removes two-space line breaks.',
+				'Remove spaces at the end of each line, including two-space line breaks.',
 				'trailingSpaces',
 			),
 			toggle('Trim trailing tabs', 'Remove tabs at the end of each line.', 'trailingTabs'),
@@ -112,12 +112,12 @@ export function trimWhitespaceSettingDefinitions(
 		group('Start of lines', [
 			toggle(
 				'Trim leading spaces',
-				'Remove spaces from the indentation of each line, also when they come after a tab. Tabs are kept. Text indented only with spaces, such as indented code blocks or lists, loses its indentation.',
+				'Remove spaces from indentation, also after tabs. Tabs are kept. Space-indented code blocks and lists lose their indentation.',
 				'leadingSpaces',
 			),
 			settingRow(
 				'Turn leading spaces into tabs',
-				'Turn each run of this many spaces in the indentation of a line into a tab. With trim leading spaces on, the spaces left over are then removed.',
+				'Turn each run of this many indentation spaces into a tab. Trim leading spaces then removes any left over.',
 				(row) =>
 					row
 						.addText(numberInput(row, SPACES_PER_TAB_RANGE, 'spacesPerTab'))
@@ -128,7 +128,7 @@ export function trimWhitespaceSettingDefinitions(
 		group('Repeated whitespace', [
 			toggle(
 				'Collapse multiple spaces',
-				'Turn runs of spaces between words into one space. Table padding and inline code are kept.',
+				'Turn runs of spaces between words into one. Table padding and inline code are kept.',
 				'multipleSpaces',
 			),
 			toggle(
@@ -143,7 +143,7 @@ export function trimWhitespaceSettingDefinitions(
 			),
 			toggle(
 				'Remove blank lines in lists',
-				'Remove blank lines between two list items, also between items of different levels.',
+				'Remove blank lines between list items, at any level.',
 				'listGaps',
 			),
 		]),

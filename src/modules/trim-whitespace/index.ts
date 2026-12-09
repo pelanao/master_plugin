@@ -21,7 +21,7 @@ export class TrimWhitespaceModule extends FeatureModule<TrimWhitespaceSettings> 
 	readonly name = 'Trim whitespace';
 	readonly icon = 'eraser';
 	readonly description =
-		'Remove extra spaces, tabs and blank lines from a note when you save it with Cmd/Ctrl+S, or while you type.';
+		'Remove extra spaces, tabs and blank lines on save (Cmd/Ctrl+S) or while typing.';
 	readonly defaultSettings = DEFAULT_TRIM_WHITESPACE_SETTINGS;
 	/** Obsidian's "Save current file", which trims before saving. */
 	readonly relatedCommandIds = ['editor:save-file'];

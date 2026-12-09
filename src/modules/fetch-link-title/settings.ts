@@ -74,7 +74,7 @@ export function fetchLinkTitleSettingDefinitions(
 		),
 		settingRow(
 			'Use selection as title',
-			'When text is selected, paste the link with that text as its title instead.',
+			'When text is selected, use it as the link title.',
 			(row) =>
 				row.addToggle((toggle) =>
 					toggle
@@ -87,7 +87,7 @@ export function fetchLinkTitleSettingDefinitions(
 		),
 		settingRow(
 			'Maximum title length',
-			'When on, longer titles are cut to this many characters, followed by "...".',
+			'When on, cut longer titles to this many characters, followed by "...".',
 			(row) =>
 				row
 					.addText((text) =>
@@ -105,7 +105,7 @@ export function fetchLinkTitleSettingDefinitions(
 		),
 		settingRow(
 			'Load protected pages in a hidden window',
-			'When a site answers with a "checking your browser" page or no title, open the page in a hidden, private browser window to get its real title. Runs the page\'s scripts and takes a few seconds. Desktop only.',
+			'When a site returns a "checking your browser" page or no title, load it in a hidden private window. Runs the page\'s scripts and takes a few seconds. Desktop only.',
 			(row) =>
 				row.addToggle((toggle) =>
 					toggle.setValue(settings.useBrowser).onChange(async (value) => {

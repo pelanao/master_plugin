@@ -21,7 +21,7 @@ export class FetchLinkTitleModule extends FeatureModule<FetchLinkTitleSettings> 
 	readonly name = 'Fetch link title';
 	readonly icon = 'search';
 	readonly description =
-		'Turn pasted web addresses into links titled with the page name. Downloads each linked page to read its title.';
+		'Turn pasted web addresses into links titled with the page name. Downloads each page to read its title.';
 	readonly defaultSettings = DEFAULT_FETCH_LINK_TITLE_SETTINGS;
 
 	private readonly inserter = new LinkInserter(() => this.settings);

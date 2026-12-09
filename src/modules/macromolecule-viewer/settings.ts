@@ -133,7 +133,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Default style',
-			'How structures are drawn. Cartoon draws chains as cartoon and everything else, like ligands and small molecules, as sticks, without water.',
+			'How structures are drawn. Cartoon: chains as cartoon, ligands and small molecules as sticks, no water.',
 			(row) =>
 				row.addDropdown((dropdown) =>
 					dropdown
@@ -147,7 +147,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Centre',
-			'Average atom position: 3Dmol\'s own; a lopsided structure can look off-centre. Middle of the outline: looks centred, and rotates around that middle, which may have few atoms near it. Middle of the enclosing sphere: like the outline, and drawn as large as it can be while never cut off when rotated (Ritter\'s sphere, a few percent larger than the smallest).',
+			'The point structures are centred on and rotate around.',
 			(row) =>
 				row.addDropdown((dropdown) =>
 					dropdown
@@ -161,7 +161,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Show embedded structure files',
-			'Embeds like ![[file.pdb]] of .pdb, .ent, .cif, .mmcif, .bcif or .sdf files in notes show a viewer instead of the file name, drawn with the viewer, default style and viewer size set here.',
+			'Show embeds like ![[file.pdb]] of .pdb, .ent, .cif, .mmcif, .bcif and .sdf files as viewers, using the settings here.',
 			(row) =>
 				row.addToggle((toggle) =>
 					toggle.setValue(settings.embeds).onChange(async (value) => {
@@ -172,7 +172,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Enable structure tab',
-			'Open .pdb, .ent, .cif, .mmcif, .bcif and .sdf files from the file list in a 3D viewer tab. File types another plugin already opens are left to it.',
+			'Open .pdb, .ent, .cif, .mmcif, .bcif and .sdf files in a 3D viewer tab. Types another plugin opens are left to it.',
 			(row) =>
 				row.addToggle((toggle) =>
 					toggle.setValue(settings.openFiles).onChange(async (value) => {
@@ -183,12 +183,12 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Viewer size',
-			'Width and height of each viewer in a note, in pixels or in % (of the note\'s text width / the pane\'s visible height; in the Note look\'s tab, the height below the file name).',
+			'Width and height of viewers in notes, in px or %. % is of the note\'s text width and the pane\'s visible height (below the file name in the Note look\'s tab).',
 			(row) => addSizeControls(row, [BLOCK_WIDTH, BLOCK_HEIGHT], settings, save),
 		),
 		settingRow(
 			'Background',
-			'Behind every viewer. Off: transparent, the note shows through. On: the colour picked here, at the opacity (%) beside it.',
+			'Off: transparent. On: the colour and opacity (%) set here.',
 			(row) => {
 				row.addColorPicker((picker) =>
 					picker.setValue(settings.backgroundColor).onChange(async (value) => {
@@ -222,8 +222,8 @@ export function macromoleculeViewerSettingDefinitions(
 			},
 		),
 		settingRow(
-			'Viewer look (prototype)',
-			'PDF: like a PDF, framed, with a toolbar to zoom and reset the view; the tab has the backlinks below it, like a note. Note: the tab shows the file name, the viewer at the Viewer size height and the backlinks, like a note in Live Preview, the viewer framed like a PDF; viewers in notes look PDF.',
+			'Viewer look',
+			'How the structure tab looks. Viewers in notes always look like PDF.',
 			(row) =>
 				row.addDropdown((dropdown) =>
 					dropdown
@@ -237,7 +237,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			`Hold ${Platform.isMacOS ? 'Cmd' : 'Ctrl'} to zoom`,
-			`Over a viewer, the scroll wheel scrolls the page and zooms only while ${Platform.isMacOS ? 'Cmd or Ctrl' : 'Ctrl'} is held. A trackpad pinch still zooms.`,
+			`The scroll wheel scrolls the page and zooms only while ${Platform.isMacOS ? 'Cmd or Ctrl' : 'Ctrl'} is held. Trackpad pinch still zooms.`,
 			(row) =>
 				row.addToggle((toggle) =>
 					toggle.setValue(settings.holdToZoom).onChange(async (value) => {

@@ -44,7 +44,7 @@ const FEATURES: Feature<Key>[] = [
 	{
 		key: 'createdDate',
 		name: 'Created date',
-		desc: 'Add a created property, [[yyyy-mm-dd]], to new notes. Synced notes get the day they arrive.',
+		desc: 'Add a created property, [[yyyy-mm-dd]], to new notes. Synced notes get their arrival date.',
 		start: ({ app }) => new CreatedDate(app),
 	},
 	{
@@ -56,7 +56,7 @@ const FEATURES: Feature<Key>[] = [
 	{
 		key: 'codeBlockTab',
 		name: 'Tab in code blocks',
-		desc: 'In code blocks, Tab indents at the cursor, not the whole line. Selected lines still indent as before.',
+		desc: 'In code blocks, Tab indents at the cursor, not the whole line. Selected lines indent as usual.',
 		start: ({ app, addExtension }) => new CodeBlockKey(app, addExtension, 'Tab', codeBlockTab),
 	},
 	{
@@ -74,7 +74,7 @@ const FEATURES: Feature<Key>[] = [
 	{
 		key: 'wordDelete',
 		name: 'Brackets break delete word',
-		desc: 'Opt+Delete and Opt+Fn+Delete stop at brackets, deleting each bracket type apart from other punctuation and other types.',
+		desc: 'Opt+Delete and Opt+Fn+Delete stop at brackets. Each bracket type is deleted on its own.',
 		start: ({ addExtension, settings }) =>
 			new WordDelete(addExtension, () => WORD_DELETE_BRACKETS.filter(([key]) => settings[key]).map(([, chars]) => chars).join('')),
 		options: WORD_DELETE_BRACKETS.map(([key, chars]) => ({
@@ -86,31 +86,31 @@ const FEATURES: Feature<Key>[] = [
 	{
 		key: 'newlineOnSelection',
 		name: 'Replacing text with newline continues lists',
-		desc: 'Replacing selected text with a newline in a list item does not break the list.',
+		desc: 'Enter on selected text in a list item starts a new item.',
 		start: ({ addExtension }) => new EnterOnSelection(addExtension),
 	},
 	{
 		key: 'tableBullets',
 		name: 'Bullets in tables',
-		desc: 'In table cells, the bullet and numbered list commands work, and Shift+Enter continues lists, renumbering them.',
+		desc: 'In table cells, the list commands work and Shift+Enter continues the list.',
 		start: ({ app, addExtension }) => new TableBullets(app, addExtension),
 	},
 	{
 		key: 'reopenInPlace',
 		name: 'Reopen tab in place',
-		desc: 'Reopen Closed Tab (Cmd+Shift+T) puts it back where it was, rather than at the end.',
+		desc: 'Reopen closed tab (Cmd+Shift+T) puts it back where it was, not at the end.',
 		start: ({ app }) => new ReopenInPlace(app),
 	},
 	{
 		key: 'closeToOpener',
 		name: 'Close tab returns to opener',
-		desc: 'Closing a tab opened from another one (a link opened in a new tab, or a viewer opened in a new tab) goes back to that tab, rather than the one beside it, unless you switched tabs since, as in Chrome.',
+		desc: 'Closing a tab opened from another goes back to that tab, as in Chrome. Not if you switched tabs since.',
 		start: ({ app }) => new CloseToOpener(app),
 	},
 	{
 		key: 'settingsNav',
 		name: 'Settings navigation',
-		desc: `Back and forward arrows in the settings window's title bar, with hotkeys (Option+← and Option+→) that work only in settings. Arrows show only when settings open in their own window. Remembers the last ${MAX_PAGES} pages.`,
+		desc: `Go back and forward between settings pages with Option+← and Option+→, or title bar arrows when settings open in their own window. Remembers ${MAX_PAGES} pages.`,
 		start: ({ app, settings, commandId }) =>
 			new SettingsNav(
 				app,
@@ -122,12 +122,12 @@ const FEATURES: Feature<Key>[] = [
 			{
 				key: 'settingsNavStopGlide',
 				name: 'Stop sidebar glide',
-				desc: 'Going back or forward stops the sidebar\'s trackpad glide, which would otherwise carry the page\'s entry out of view.',
+				desc: 'Going back or forward stops trackpad scrolling in the sidebar, so the page\'s entry stays in view.',
 			},
 			{
 				key: 'settingsNavRememberScroll',
 				name: 'Remember scroll position',
-				desc: 'Going back or forward returns to where you were on that page. Opening a page from the sidebar still starts at the top.',
+				desc: 'Going back or forward restores the page\'s scroll position. Pages opened from the sidebar start at the top.',
 			},
 		],
 	},

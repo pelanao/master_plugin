@@ -17,13 +17,13 @@ const MATH: Feature<Key>[] = [
 	{
 		key: 'autoFraction',
 		name: 'Auto fraction',
-		desc: 'In math, / turns what\'s before the cursor (or the selection) into a fraction: x/ becomes \\frac{x}{}. Tab then jumps past it.',
+		desc: 'In math, / turns the text before it, or the selection, into a fraction: x/ becomes \\frac{x}{}. Tab jumps past it.',
 		start: ({ addExtension }) => new AutoFraction(addExtension),
 	},
 	{
 		key: 'mathPreview',
 		name: 'Math preview',
-		desc: 'While the cursor is in math, a popup above it shows the equation rendered, with ▶ at the cursor. Not for $$ blocks in Live Preview, which Obsidian renders already.',
+		desc: 'Show the math at the cursor rendered in a popup, with ▶ marking the cursor. Off for $$ blocks in Live Preview, which Obsidian renders.',
 		start: ({ addExtension }) => new MathPreview(addExtension),
 	},
 ];
@@ -32,14 +32,14 @@ const CHEMISTRY: Feature<Key>[] = [
 	{
 		key: 'chemicalFormula',
 		name: 'Toggle chemical formula',
-		desc: 'A command that wraps the selection, or the formula at the cursor, in $\\ce{…}$, or removes the \\ce{…} it is in.',
+		desc: 'Command that wraps the selection or the formula at the cursor in $\\ce{…}$, or unwraps it.',
 		// The command is always registered; it checks this switch.
 		start: () => new Component(),
 		options: [
 			{
 				key: 'stripSubscripts',
 				name: 'Strip subscripts in chemical formulas',
-				desc: 'Turn number subscripts into plain numbers, which \\ce shows as subscripts anyway: C_{40}H_{56}O_2 becomes \\ce{C40H56O2}.',
+				desc: 'Turn number subscripts into plain numbers, which \\ce subscripts anyway: C_{40}H_{56}O_2 becomes \\ce{C40H56O2}.',
 			},
 		],
 	},
