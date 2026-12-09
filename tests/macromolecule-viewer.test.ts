@@ -318,7 +318,7 @@ describe('settings changes reach viewers already on screen', () => {
 		const { mod, row, off } = await setUp();
 		assert.equal(mod.settings.centre, 'atoms');
 		const centre = row('Centre');
-		assert.deepEqual(Object.keys(centre?.dropdowns[0]?.options ?? {}), ['atoms', 'outline']);
+		assert.deepEqual(Object.keys(centre?.dropdowns[0]?.options ?? {}), ['atoms', 'outline', 'sphere']);
 		await centre?.dropdowns[0]?.changed?.('outline');
 		await settle();
 		assert.equal(mod.settings.centre, 'outline');

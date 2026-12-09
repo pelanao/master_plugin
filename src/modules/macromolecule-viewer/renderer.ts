@@ -19,11 +19,12 @@ export const STYLE_NAMES: Record<StructureStyle, string> = {
 };
 
 /** What a structure is centred on, and what it rotates around. */
-export type StructureCentre = 'atoms' | 'outline';
+export type StructureCentre = 'atoms' | 'outline' | 'sphere';
 
 export const CENTRE_NAMES: Record<StructureCentre, string> = {
 	atoms: 'Average atom position',
 	outline: 'Middle of the outline',
+	sphere: 'Middle of the enclosing sphere',
 };
 
 export interface StructureRenderer {

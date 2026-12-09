@@ -147,7 +147,7 @@ export function macromoleculeViewerSettingDefinitions(
 		),
 		settingRow(
 			'Centre',
-			'Average atom position: 3Dmol\'s own; a lopsided structure can look off-centre. Middle of the outline: looks centred, and rotates around that middle, which may have few atoms near it.',
+			'Average atom position: 3Dmol\'s own; a lopsided structure can look off-centre. Middle of the outline: looks centred, and rotates around that middle, which may have few atoms near it. Middle of the enclosing sphere: like the outline, and drawn as large as it can be while never cut off when rotated (Ritter\'s sphere, a few percent larger than the smallest).',
 			(row) =>
 				row.addDropdown((dropdown) =>
 					dropdown

@@ -1,5 +1,6 @@
 import { createViewer, GLModel, GLViewer } from '3dmol';
 import type { StructureCentre, StructureData, StructureFormat, StructureRenderer, StructureStyle } from './renderer';
+import { Ball, distance, enclosingSphereCentre, minus, Point } from './enclosing-sphere';
 import { STYLE_RULES, TRACED_CARTOON } from './threedmol-styles';
 
 /*
@@ -13,13 +14,10 @@ export function createRenderer(container: HTMLElement): StructureRenderer {
 const ZOOM_ANIMATION_MS = 150;
 /** zoomTo's smallest reach from the centre, in Å. */
 const MIN_REACH = 5;
+/** Share of the viewer the structure fills, leaving a margin so perspective doesn't push atoms past the edge. */
+const FIT_MARGIN = 0.9;
 /** 3Dmol's sphere radius for elements missing from its table, in Å. */
 const DEFAULT_RADIUS = 1.5;
-
-type Point = [x: number, y: number, z: number];
-
-const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const distance = (a: Point, b: Point) => Math.hypot(...minus(a, b));
 
 const FORMATS: Record<StructureFormat, string> = { pdb: 'pdb', mmcif: 'cif', bcif: 'bcif', sdf: 'sdf' };
 
@@ -83,8 +81,8 @@ class ThreeDmolRenderer implements StructureRenderer {
 	fit(): void {
 		this.viewer.zoomTo();
 		const { offsetWidth: width, offsetHeight: height } = this.container;
-		let share = Math.min(width, height - 2 * this.covered) / height;
-		const atoms = this.viewer.selectedAtoms({}).map((atom): [Point, number] => [
+		let share = (FIT_MARGIN * Math.min(width, height - 2 * this.covered)) / height;
+		const atoms = this.viewer.selectedAtoms({}).map((atom): Ball => [
 			[atom.x ?? 0, atom.y ?? 0, atom.z ?? 0],
 			(GLModel.vdwRadii as Record<string, number>)[atom.elem ?? ''] ?? DEFAULT_RADIUS,
 		]);
@@ -99,7 +97,7 @@ class ThreeDmolRenderer implements StructureRenderer {
 				}
 				return (min + max) / 2;
 			}) as Point;
-			const centre = this.centre === 'outline' ? outline : average;
+			const centre = { atoms: average, outline, sphere: enclosingSphereCentre(atoms) }[this.centre];
 			const reach = (from: Point, radii: boolean) =>
 				atoms.reduce((most, [point, radius]) => Math.max(most, distance(point, from) + (radii ? radius : 0)), MIN_REACH);
 			const [, , , cameraAt, ...rotation] = this.viewer.getView() as number[];
