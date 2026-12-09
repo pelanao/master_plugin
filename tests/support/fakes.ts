@@ -69,12 +69,6 @@ export function fakeApp(withInternals = true): FakeApp {
 			offref() {},
 			getLeavesOfType: () => [],
 			updateOptions() {},
-			editorSuggest: {
-				suggests: [] as unknown[],
-				removeSuggest(suggest: unknown) {
-					this.suggests = this.suggests.filter((s) => s !== suggest);
-				},
-			},
 		} };
 	if (withInternals) {
 		app.commands = {

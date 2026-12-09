@@ -475,12 +475,6 @@ export class TFile extends TAbstractFile {
 	}
 }
 export class PluginSettingTab {}
-export class EditorSuggest<T> {
-	context: unknown = null;
-	constructor(public app: unknown) {}
-	close(): void {}
-	selectSuggestion(_value: T): void {}
-}
 /** Records its items and where it was shown. */
 export class Menu {
 	static last: Menu | null = null;
@@ -588,11 +582,3 @@ export class SearchComponent {}
 export function prepareSimpleSearch(): () => null {
 	return () => null;
 }
-/** Matches text containing the query, scoring earlier matches higher. */
-export function prepareFuzzySearch(query: string): (text: string) => { score: number; matches: [number, number][] } | null {
-	return (text) => {
-		const at = text.toLowerCase().indexOf(query.toLowerCase());
-		return at < 0 ? null : { score: -at, matches: [[at, at + query.length]] };
-	};
-}
-export function renderMatches(): void {}
