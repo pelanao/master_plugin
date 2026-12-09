@@ -31,8 +31,7 @@ export class MasterSettingTab extends PluginSettingTab {
 
 	getSettingDefinitions(): SettingDefinitionItem[] {
 		const modules = this.plugin.modules;
-		const items: SettingDefinitionItem[] = [
-			settingRow(`Version ${this.plugin.manifest.version}`, '', (row) => row.setHeading()),
+		const general: SettingDefinition[] = [
 			settingRow(
 				'Enable all features',
 				'Turn off to pause every feature without turning off the plugin. Each feature keeps its own setting for when this is back on.',
@@ -55,6 +54,10 @@ export class MasterSettingTab extends PluginSettingTab {
 						}),
 					),
 			),
+		];
+		// The version heads the first group, as Features heads the next.
+		const items: SettingDefinitionItem[] = [
+			{ type: 'group', heading: `Version ${this.plugin.manifest.version}`, items: general },
 		];
 
 		if (modules.all.length === 0) {
