@@ -76,8 +76,9 @@ and `npm create`, which do the same.)
 - Committing, merging, tagging, renaming, deleting or pushing: only when
   the user explicitly asks. The user writes most commit messages; say which
   files belong together and draft a message only if asked.
-- Commits are focused (one logical change) with a meaningful message: what
-  changed, then why.
+- One commit per logical change; small related changes share one. The subject
+  is short and plain and says what changed for the user; add one or two plain
+  lines on why only when it isn't obvious.
 - Work on several features at once is fine, uncommitted side by side.
   When committing, each feature (module) gets its own commits: stage only
   its files (`git add <paths>`, or `git add -p` for a file two features
