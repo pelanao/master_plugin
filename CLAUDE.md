@@ -38,6 +38,10 @@ as 3Dmol's), observers, timers, keymap scopes, waits that may never end
 
 ## Dependencies: check before installing
 
+The only runtime dependency is `3dmol` (Macromolecule viewer), a
+deliberate exception: writing an own molecule renderer isn't worth it.
+Its download code is cut at build time. Add no others.
+
 Before `npm install` of any package or version: its publish date is at
 least 2 weeks old, its maintainer and repo match the known project, it
 has no install scripts (`npm view <pkg>@<ver> scripts`), `npm audit` is
