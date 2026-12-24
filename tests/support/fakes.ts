@@ -64,7 +64,11 @@ export interface FakeApp {
 export function fakeApp(withInternals = true): FakeApp {
 	const commands = new Map<string, { id: string; name: string }>();
 	const ribbonActions = new Set<string>();
-	const app: Record<string, unknown> = { workspace: {
+	const stored = new Map<string, unknown>();
+	const app: Record<string, unknown> = {
+		loadLocalStorage: (key: string) => stored.get(key) ?? null,
+		saveLocalStorage: (key: string, value: unknown) => stored.set(key, value),
+		workspace: {
 			on: () => ({}),
 			offref() {},
 			getLeavesOfType: () => [],

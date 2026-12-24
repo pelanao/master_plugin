@@ -3,6 +3,8 @@ import { redirectAddAlias } from './add-alias';
 
 /** On a view's container while its properties are shown; styles.css shows them. */
 const SHOWN_CLASS = 'master-plugin-show-properties';
+/** Paths of notes whose properties were shown when the plugin unloaded, so a reload keeps them shown. */
+const SHOWN_KEY = 'master-plugin-shown-properties';
 
 /** Obsidian internals the add-alias redirect uses. */
 interface PropertiesView {
@@ -78,9 +80,21 @@ export class PropertiesButton extends Component {
 		return true;
 	}
 
+	/** Show the active note's properties and scroll to them, at the top of the note. */
+	showActive(): void {
+		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+		if (!view) return;
+		this.toggles.get(view)?.show();
+		view.currentMode.applyScroll(0);
+	}
+
 	onload(): void {
 		const { toggles } = this;
+		const toRestore = new Set((this.app.loadLocalStorage(SHOWN_KEY) as string[] | null) ?? []);
+		this.app.saveLocalStorage(SHOWN_KEY, null);
 		this.register(() => {
+			const shown = [...toggles].filter(([, toggle]) => toggle.isShown).flatMap(([view]) => view.file?.path ?? []);
+			this.app.saveLocalStorage(SHOWN_KEY, shown.length ? shown : null);
 			for (const toggle of toggles.values()) toggle.remove();
 		});
 		const syncAll = () => {
@@ -91,7 +105,9 @@ export class PropertiesButton extends Component {
 				let toggle = toggles.get(leaf.view);
 				if (!toggle) toggles.set(leaf.view, (toggle = new PropertiesToggle(leaf.view)));
 				toggle.sync();
+				if (toRestore.has(leaf.view.file?.path ?? '')) toggle.show();
 			}
+			toRestore.clear(); // only the views open when the plugin loads
 			for (const view of toggles.keys()) if (!views.has(view)) toggles.delete(view);
 		};
 		this.register(
@@ -102,8 +118,7 @@ export class PropertiesButton extends Component {
 				const hidden = (this.app.vault as unknown as VaultConfig).getConfig?.('propertiesInDocument') === 'hidden';
 				if (!toggle || !metadataEditor || !hidden || (view.getMode() === 'source' && editMode?.sourceMode)) return false;
 				if (!checking) {
-					toggle.show();
-					view.currentMode.applyScroll(0); // the properties sit at the top of the note
+					this.showActive();
 					metadataEditor.addProperty('aliases');
 				}
 				return true;

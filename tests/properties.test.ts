@@ -1,6 +1,10 @@
+import { FakeObserver } from './support/observer';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { PropertiesToggle } from '../src/modules/properties/button';
+import { MarkdownView } from 'obsidian';
+import { PropertiesButton, PropertiesToggle } from '../src/modules/properties/button';
+import { KeptCheckbox } from '../src/modules/properties/kept-checkbox';
+import { wasFlagged } from '../src/modules/properties/flagged';
 import { redirectAddAlias } from '../src/modules/properties/add-alias';
 
 // The fakes only have the members the code uses.
@@ -77,4 +81,80 @@ test('Add alias goes to the note while it can, and is restored on undo', () => {
 	inNote = true;
 	command.checkCallback(false);
 	assert.deepEqual(calls, ['note', 'sidebar', 'sidebar']);
+});
+
+test('properties shown before a reload are shown again after it', () => {
+	const stored: Record<string, unknown> = {};
+	const views = ['a.md', 'b.md'].map((path) => {
+		const fake = fakeView();
+		fake.view.file = { path };
+		return { ...fake, view: Object.assign(Object.create(MarkdownView.prototype), fake.view) };
+	});
+	const app: Any = {
+		commands: { commands: {} },
+		loadLocalStorage: (key: string) => stored[key] ?? null,
+		saveLocalStorage: (key: string, value: unknown) => (stored[key] = value),
+		workspace: { on: () => ({}), onLayoutReady: (cb: () => void) => cb(), getLeavesOfType: () => views.map(({ view }) => ({ view })) },
+	};
+	const load = () => {
+		const button = new PropertiesButton(app);
+		button.load();
+		return button;
+	};
+	const first = load();
+	views[0]!.click();
+	first.unload();
+	assert.equal(views[0]!.shown(), false, 'unloading hides them');
+	const second = load();
+	assert.deepEqual(views.map((v) => v.shown()), [true, false]);
+	second.unload();
+	load();
+	assert.deepEqual(views.map((v) => v.shown()), [true, false], 'kept over several reloads');
+});
+
+test('the created row gets a kept checkbox that keeps the date, and goes on unload', () => {
+	const checkboxes: Any[] = [];
+	/** A created row as Obsidian draws it; `redraw` replaces it, as Obsidian does on each change. */
+	let row: Any;
+	const redraw = () => {
+		let box: Any = null;
+		row = {
+			querySelector: () => box,
+			createEl: () => {
+				box = { checked: false, listeners: [] as ((e: unknown) => void)[], removed: false };
+				box.addEventListener = (_: string, l: (e: unknown) => void) => box.listeners.push(l);
+				box.remove = () => (box.removed = true);
+				box.click = () => ((box.checked = !box.checked), box.listeners.forEach((l: (e: unknown) => void) => l({ currentTarget: box })));
+				checkboxes.push(box);
+				return box;
+			},
+		};
+	};
+	redraw();
+	const view = Object.assign(Object.create(MarkdownView.prototype), {
+		file: { path: 'a.md' },
+		containerEl: { querySelectorAll: (sel: string) => (sel.includes('created') ? [row] : checkboxes.filter((b) => !b.removed)) },
+	});
+	const stored: Record<string, unknown> = {};
+	const app: Any = {
+		loadLocalStorage: (key: string) => stored[key] ?? null,
+		saveLocalStorage: (key: string, value: unknown) => (stored[key] = JSON.parse(JSON.stringify(value))),
+		metadataCache: { getFileCache: () => ({ frontmatter: { created: '[[2026-01-06]]' } }) },
+		workspace: { containerEl: {}, onLayoutReady: (cb: () => void) => cb(), getLeavesOfType: () => [{ view }] },
+	};
+	const kept = new KeptCheckbox(app);
+	kept.load();
+	assert.equal(checkboxes.length, 1);
+	assert.equal(checkboxes[0].checked, false);
+	checkboxes[0].click();
+	assert.equal(wasFlagged(app, 'a.md', '[[2026-01-06]]'), true, 'ticking keeps the date');
+	redraw();
+	FakeObserver.fire();
+	assert.equal(checkboxes.length, 2, 'added again to the redrawn row');
+	assert.equal(checkboxes[1].checked, true);
+	checkboxes[1].click();
+	assert.equal(wasFlagged(app, 'a.md', '[[2026-01-06]]'), false, 'unticking forgets it');
+	kept.unload();
+	assert.equal(checkboxes.every((b) => b.removed), true, 'removed on unload');
+	assert.equal(FakeObserver.live.size, 0, 'stops watching');
 });

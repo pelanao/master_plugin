@@ -473,3 +473,9 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 .master-plugin-show-properties .markdown-preview-view .metadata-container {
 	display: var(--metadata-display-reading);
 }
+
+/* The kept checkbox at the end of a note's created property row. */
+.metadata-property .master-plugin-kept {
+	align-self: center;
+	margin-inline: var(--size-4-2);
+}

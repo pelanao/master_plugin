@@ -2,7 +2,8 @@ import { Command } from 'obsidian';
 import { Feature, SwitchesModule } from '../switches-module';
 import { ADD_ALIAS_ID } from './add-alias';
 import { PropertiesButton } from './button';
-import { CreatedDate, fillActiveNote, ModifiedDate } from './dater';
+import { CREATED, CreatedDate, fillActiveNote, ModifiedDate } from './dater';
+import { forgetChangedFlag, forgetFlag, moveFlag } from './flagged';
 
 export interface PropertiesSettings {
 	createdDate: boolean;
@@ -13,7 +14,7 @@ const FEATURES: Feature<keyof PropertiesSettings>[] = [
 	{
 		key: 'createdDate',
 		name: 'Created date',
-		desc: 'Add a created property, [[yyyy-mm-dd]], to new notes. Synced notes get their arrival date.',
+		desc: 'Add a created property, [[yyyy-mm-dd]], to new notes. Synced notes get their arrival date. Opening a note warns if its created date is not a date, is in the future, is later than modified, or is later than the file\'s creation date (until you keep it).',
 		start: ({ app }) => new CreatedDate(app),
 	},
 	{
@@ -43,6 +44,11 @@ export class PropertiesModule extends SwitchesModule<PropertiesSettings> {
 	onload(): void {
 		super.onload();
 		this.button = this.addChild(new PropertiesButton(this.app));
+		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => moveFlag(this.app, oldPath, file.path)));
+		this.registerEvent(this.app.vault.on('delete', (file) => forgetFlag(this.app, file.path)));
+		this.registerEvent(
+			this.app.metadataCache.on('changed', (file, _data, cache) => forgetChangedFlag(this.app, file.path, cache.frontmatter?.[CREATED])),
+		);
 	}
 
 	protected defineCommands(): Command[] {
@@ -57,7 +63,11 @@ export class PropertiesModule extends SwitchesModule<PropertiesSettings> {
 				id: 'fill-dates',
 				name: 'Add created and modified dates to current note',
 				// Name kept as released; it now also overwrites a wrong modified date.
-				checkCallback: (checking) => fillActiveNote(this.app, checking),
+				checkCallback: (checking) => {
+					if (!fillActiveNote(this.app, checking)) return false;
+					if (!checking) this.button?.showActive();
+					return true;
+				},
 			},
 		];
 	}

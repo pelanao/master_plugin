@@ -38,6 +38,8 @@ try {
 			// Made by esbuild.config.mjs from the built viewer files; tests pass their own.
 			'viewer-hashes': join(here, 'support', 'viewer-hashes.ts'),
 		},
+		// Bundled CommonJS packages (yaml) require Node's built-ins, which ES modules lack.
+		banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);" },
 		sourcemap: 'inline',
 		logLevel: 'warning',
 	});

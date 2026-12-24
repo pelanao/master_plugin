@@ -7,6 +7,7 @@
  * onunload.
  */
 import { StateField } from '@codemirror/state';
+import { parse } from 'yaml';
 
 export class Component {
 	_loaded = false;
@@ -59,8 +60,20 @@ export class Component {
 
 export class Notice {
 	static shown: string[] = [];
+	static last: Notice | null = null;
+	buttons: { text: string; onClick: () => void }[] = [];
+	/** Shown until `hide`, as if it never timed out. */
+	messageEl = { isConnected: true };
 	constructor(message: string) {
 		Notice.shown.push(message);
+		Notice.last = this;
+	}
+	hide(): void {
+		this.messageEl.isConnected = false;
+	}
+	addButton(text: string, onClick: () => void): this {
+		this.buttons.push({ text, onClick });
+		return this;
 	}
 }
 
@@ -473,8 +486,20 @@ export class TFile extends TAbstractFile {
 	get name(): string {
 		return this.path.split('/').pop() ?? '';
 	}
+	get basename(): string {
+		return this.name.replace(/\.[^.]*$/, '');
+	}
 }
 export class PluginSettingTab {}
+// The yaml package (already installed for linting) stands in for Obsidian's YAML parser.
+export const parseYaml = (text: string): unknown => parse(text);
+/** Like Obsidian's: frontmatter is a leading block between two `---` lines. */
+export function getFrontMatterInfo(content: string) {
+	const match = /^---\r?\n(?:([\s\S]*?)\r?\n)?---(?:\r?\n|$)/.exec(content);
+	if (!match) return { exists: false, frontmatter: '', from: 0, to: 0, contentStart: 0 };
+	const frontmatter = match[1] ?? '';
+	return { exists: true, frontmatter, from: 4, to: 4 + frontmatter.length, contentStart: match[0].length };
+}
 /** Records its items and where it was shown. */
 export class Menu {
 	static last: Menu | null = null;
