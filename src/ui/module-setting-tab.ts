@@ -16,6 +16,11 @@ interface TabInternals {
 	navEl?: HTMLElement;
 }
 
+/** Obsidian 1.16's; it reads a tab's `tabVisibility`, also each time settings open. */
+interface SettingsWindow {
+	refreshTabVisibility?(tab: PluginSettingTab): void;
+}
+
 /** Under commands from outside this plugin, such as Obsidian's save. */
 export const RELATED_DESC =
 	'Not a Master Plugin command: changing its hotkey changes it everywhere.';
@@ -34,6 +39,8 @@ export function moduleTabId(
  */
 export class ModuleSettingTab extends PluginSettingTab {
 	private readonly hotkeys: HotkeyList;
+	/** Read by Obsidian 1.16+: whether this page is listed in the sidebar and in settings search. */
+	readonly tabVisibility = () => this.plugin.modules.isEnabled(this.module);
 
 	constructor(
 		app: App,
@@ -64,13 +71,11 @@ export class ModuleSettingTab extends PluginSettingTab {
 			?.setText(this.module.name);
 	}
 
-	/**
-	 * Show or hide this page's entry in the settings sidebar. The page
-	 * itself stays, so it can still be opened directly and found by
-	 * settings search.
-	 */
-	setSidebarEntryShown(shown: boolean): void {
-		(this as unknown as TabInternals).navEl?.toggle(shown);
+	/** Show or hide this page's sidebar entry to match `tabVisibility`. The page itself can still be opened directly. */
+	refreshSidebarEntry(): void {
+		const { setting } = this.plugin.app as App & { setting?: SettingsWindow };
+		if (setting?.refreshTabVisibility) setting.refreshTabVisibility(this);
+		else (this as unknown as TabInternals).navEl?.toggle(this.tabVisibility());
 	}
 
 	getSettingDefinitions(): SettingDefinitionItem[] {

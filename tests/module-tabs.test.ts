@@ -35,3 +35,14 @@ test('the master switch alone doesn\'t hide entries', async () => {
 	await p.modules.setMasterEnabled(false);
 	assert.equal(tab.navEl.shown, true);
 });
+
+test('Obsidian 1.16 showing every tab again when settings open keeps a switched-off module hidden', async () => {
+	const { p, tab, mod } = setup(false);
+	// As Obsidian 1.16.2 does, for each tab when settings open and when asked to.
+	const refreshTabVisibility = (t: typeof tab) => t.navEl.toggle(t.tabVisibility?.() ?? true);
+	p.app.setting = { refreshTabVisibility };
+	refreshTabVisibility(tab);
+	assert.equal(tab.navEl.shown, false);
+	await p.modules.setEnabled(mod, true);
+	assert.equal(tab.navEl.shown, true, 'at once, with settings open');
+});
