@@ -1,7 +1,5 @@
-import { Command } from 'obsidian';
+import { Command, SettingDefinitionItem } from 'obsidian';
 import { Feature, SwitchesModule } from '../switches-module';
-import { bracesEnter, CodeBlockKey, codeBlockTab } from './code-block-keys';
-import { CodeComments } from './code-comments';
 import { EnterOnSelection } from './enter-selection';
 import { TableBullets } from './table-bullets';
 import { MAX_PAGES, onlyInSettings, SettingsNav } from './settings-nav';
@@ -10,9 +8,6 @@ import { ReopenInPlace } from './tabs';
 import { WordDelete } from './word-delete';
 
 export interface CommandsSettings {
-	codeBlockTab: boolean;
-	bracesAutoIndent: boolean;
-	codeComments: boolean;
 	wordDelete: boolean;
 	wordDeleteRound: boolean;
 	wordDeleteSquare: boolean;
@@ -37,25 +32,7 @@ const WORD_DELETE_BRACKETS: [Key, string][] = [
 	['wordDeleteAngle', '<>'],
 ];
 
-const FEATURES: Feature<Key>[] = [
-	{
-		key: 'codeBlockTab',
-		name: 'Tab in code blocks',
-		desc: 'In code blocks, Tab indents at the cursor, not the whole line. Selected lines indent as usual.',
-		start: ({ app, addExtension }) => new CodeBlockKey(app, addExtension, 'Tab', codeBlockTab),
-	},
-	{
-		key: 'bracesAutoIndent',
-		name: 'Braces auto indent',
-		desc: 'In code blocks, Enter keeps the indent and adds one after {, ( or [, like VS Code.',
-		start: ({ app, addExtension }) => new CodeBlockKey(app, addExtension, 'Enter', bracesEnter),
-	},
-	{
-		key: 'codeComments',
-		name: 'Comments in code blocks',
-		desc: 'In code blocks, Toggle comment uses the block\'s language (//, #, <!-- -->). Unknown languages keep %%.',
-		start: ({ app }) => new CodeComments(app),
-	},
+const EDITING: Feature<Key>[] = [
 	{
 		key: 'wordDelete',
 		name: 'Brackets break delete word',
@@ -80,6 +57,9 @@ const FEATURES: Feature<Key>[] = [
 		desc: 'In table cells, the list commands work and Shift+Enter continues the list.',
 		start: ({ app, addExtension }) => new TableBullets(app, addExtension),
 	},
+];
+
+const TABS: Feature<Key>[] = [
 	{
 		key: 'reopenInPlace',
 		name: 'Reopen tab in place',
@@ -92,6 +72,9 @@ const FEATURES: Feature<Key>[] = [
 		desc: 'Closing a tab opened from another goes back to that tab, as in Chrome. Not if you switched tabs since.',
 		start: ({ app }) => new CloseToOpener(app),
 	},
+];
+
+const SETTINGS_WINDOW: Feature<Key>[] = [
 	{
 		key: 'settingsNav',
 		name: 'Settings navigation',
@@ -125,9 +108,6 @@ export class CommandsModule extends SwitchesModule<CommandsSettings> {
 	readonly icon = 'keyboard';
 	readonly description = 'Small editing and tab improvements, each switched on below.';
 	readonly defaultSettings: CommandsSettings = {
-		codeBlockTab: false,
-		bracesAutoIndent: false,
-		codeComments: false,
 		wordDelete: false,
 		wordDeleteRound: true,
 		wordDeleteSquare: true,
@@ -141,7 +121,15 @@ export class CommandsModule extends SwitchesModule<CommandsSettings> {
 		settingsNavStopGlide: false,
 		settingsNavRememberScroll: false,
 	};
-	protected readonly features = FEATURES;
+	protected readonly features = [...EDITING, ...TABS, ...SETTINGS_WINDOW];
+
+	settingDefinitions(refresh?: () => void): SettingDefinitionItem[] {
+		return [
+			{ type: 'group', heading: 'Editing', items: this.switchRows(EDITING, refresh) },
+			{ type: 'group', heading: 'Tabs', items: this.switchRows(TABS, refresh) },
+			{ type: 'group', heading: 'Settings window', items: this.switchRows(SETTINGS_WINDOW, refresh) },
+		];
+	}
 
 	/** Newline on selected text was saved as `enterOnSelection` at first. */
 	upgradeSettings(saved: Partial<CommandsSettings> & { enterOnSelection?: boolean }): Partial<CommandsSettings> {

@@ -108,9 +108,16 @@ export class ModuleManager {
 		const modules = this.plugin.settings.modules;
 		let state = modules[module.id];
 		if (!state) {
-			state = { enabled: module.enabledByDefault, settings: {} };
+			state = splitState(module, modules) ?? { enabled: module.enabledByDefault, settings: {} };
 			modules[module.id] = state;
 		}
 		return state;
 	}
+}
+
+/** First state of a module split from another: that one's switch, and what it saved of this one's settings. */
+function splitState(module: FeatureModule<object>, modules: Record<string, ModuleState>): ModuleState | undefined {
+	const old = module.splitFrom === undefined ? undefined : modules[module.splitFrom];
+	const settings = Object.entries(old?.settings ?? {}).filter(([key]) => key in module.defaultSettings);
+	return old && settings.length > 0 ? { enabled: old.enabled, settings: Object.fromEntries(settings) } : undefined;
 }

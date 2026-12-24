@@ -34,6 +34,9 @@ export abstract class FeatureModule<
 	/** Default values for this module's own settings. */
 	abstract readonly defaultSettings: S;
 
+	/** Optional: ID of the module this one's settings were part of; its saved ones are used until this module has its own. */
+	readonly splitFrom?: string;
+
 	/**
 	 * Optional: adapt settings saved by an older version of the module,
 	 * before they're merged with the defaults.

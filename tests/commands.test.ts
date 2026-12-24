@@ -4,8 +4,8 @@ import { describe, test } from 'node:test';
 import { ChangeSpec, EditorState, Text, TransactionSpec } from '@codemirror/state';
 import { stringify } from 'yaml';
 import { FakeElement, Hotkey, Notice, Scope, Setting, TFile } from 'obsidian';
-import { bracesEnter, codeBlockTab, inCodeBlock } from '../src/modules/commands/code-block-keys';
-import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/commands/code-comments';
+import { bracesEnter, bracketsEnter, codeBlockTab, inCodeBlock } from '../src/modules/code-blocks/code-block-keys';
+import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/code-blocks/code-comments';
 import { forgetChangedFlag } from '../src/modules/properties/flagged';
 import { CreatedDate, createdFix, createdProblem, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/properties/dater';
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
@@ -348,15 +348,24 @@ describe('tab and enter in code blocks', () => {
 	test('enter outside code blocks is left to Obsidian', () => {
 		assert.equal(enter('- item {|}'), null);
 	});
+
+	test('enter between brackets in other text indents as in code', () => {
+		const brackets = (text: string) => apply(at(text), bracketsEnter(at(text), '\t'));
+		assert.equal(brackets('hello (|)'), 'hello (\n\t|\n)');
+		assert.equal(brackets('\ta [|]'), '\ta [\n\t\t|\n\t]');
+		for (const text of ['hello (|', 'hello (|x)', 'hello (|]', 'hello|', '- a (|)', '1. a (|)', '> a (|)', '---\ntags: [|]\n---\n']) {
+			assert.equal(brackets(text), null, `left to Obsidian: ${text}`);
+		}
+	});
 });
 
 describe('code block switches', () => {
 	test('tab and enter switch on separately', async () => {
 		const fake = fakeApp();
 		const added: unknown[] = [];
-		const p = fakePlugin({ enabled: true, modules: { commands: { enabled: true, settings: {} } } }, fake);
+		const p = fakePlugin({ enabled: true, modules: { 'code-blocks': { enabled: true, settings: {} } } }, fake);
 		p.registerEditorExtension = (list: unknown[]) => added.push(list);
-		const mod = p.modules.all.find((m: { id: string }) => m.id === 'commands');
+		const mod = p.modules.all.find((m: { id: string }) => m.id === 'code-blocks');
 		const toggle = (name: string) => {
 			Setting.drawn.length = 0;
 			drawDefinitions(mod.settingDefinitions());
@@ -368,6 +377,19 @@ describe('code block switches', () => {
 		await toggle('Tab in code blocks')?.changed?.(false);
 		assert.deepEqual([mod.settings.codeBlockTab, mod.settings.bracesAutoIndent], [false, true]);
 		assert.equal((added[0] as unknown[]).length, 1, 'only Enter\'s key is left');
+	});
+
+	test('switches saved while they were on the Commands page are kept', () => {
+		const load = (modules: Record<string, { enabled: boolean; settings: Record<string, unknown> }>) => {
+			const p = fakePlugin({ enabled: false, modules });
+			const mod = p.modules.all.find((m: { id: string }) => m.id === 'code-blocks');
+			return [p.modules.isEnabled(mod), mod.settings];
+		};
+		const off = { codeBlockTab: false, bracesAutoIndent: false, codeComments: false };
+		const commands = { enabled: true, settings: { codeBlockTab: true, wordDelete: true } };
+		assert.deepEqual(load({ commands }), [true, { ...off, codeBlockTab: true }]);
+		assert.deepEqual(load({ commands, 'code-blocks': { enabled: false, settings: {} } }), [false, off], 'its own once it has them');
+		assert.deepEqual(load({}), [false, off], 'off on a new install');
 	});
 });
 

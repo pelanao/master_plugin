@@ -1,6 +1,7 @@
 import { countColumn, EditorSelection, EditorState, Prec, Text, TransactionSpec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
-import { App, Component } from 'obsidian';
+import { App, Component, getFrontMatterInfo } from 'obsidian';
+import { inTable } from '../commands/enter-selection';
 import type { AddExtension } from '../switches-module';
 
 /*
@@ -9,9 +10,11 @@ import type { AddExtension } from '../switches-module';
  * line, and Enter indents as VS Code does:
  * the line's indent is kept, a level is added after an opening bracket,
  * and its closing bracket right after the cursor goes on its own line.
- * Each has its own switch. Outside code blocks, with text
- * selected across lines (or, for Enter, any text selected), or with any
- * cursor outside a code block, the keys do what Obsidian does.
+ * Each has its own switch. With text selected across lines (or, for
+ * Enter, any text selected) or outside code blocks, the keys do what
+ * Obsidian does, but for Enter between a pair of brackets: Obsidian moves
+ * the closing one down without indenting the line between, so it's
+ * indented here as in code.
  */
 
 const FENCE = /^\s*(`{3,}|~{3,})\s*(\S*)/;
@@ -75,7 +78,28 @@ const CLOSING: Record<string, string> = { '{': '}', '(': ')', '[': ']' };
 
 /** Enter: a new line with the same indent, one more after `{`, `(` or `[`, and its closing bracket moved below. Null to leave it to Obsidian. */
 export function bracesEnter(state: EditorState, unit: string): TransactionSpec | null {
-	if (!allInCodeBlocks(state)) return null;
+	return allInCodeBlocks(state) ? indentedNewline(state, unit) : null;
+}
+
+/** Lines Enter continues in its own way: lists and quotes. */
+const LIST_OR_QUOTE = /^\s*(?:[-*+]\s|\d+[.)]\s|>)/;
+
+/** Enter outside code blocks, with every cursor between a pair of brackets: as in code. Null to leave it to Obsidian. */
+export function bracketsEnter(state: EditorState, unit: string): TransactionSpec | null {
+	const between = state.selection.ranges.every(({ empty, head }) => {
+		const line = state.doc.lineAt(head);
+		const closing = CLOSING[line.text.slice(0, head - line.from).trimEnd().slice(-1)];
+		return empty && closing && line.text.slice(head - line.from).trimStart().startsWith(closing) && !LIST_OR_QUOTE.test(line.text);
+	});
+	if (!between || state.selection.ranges.some(({ head }) => head < getFrontMatterInfo(state.doc.toString()).contentStart)) return null;
+	return indentedNewline(state, unit);
+}
+
+export function enterKey(view: EditorView, unit: string): TransactionSpec | null {
+	return bracesEnter(view.state, unit) ?? (inTable(view) ? null : bracketsEnter(view.state, unit));
+}
+
+function indentedNewline(state: EditorState, unit: string): TransactionSpec {
 	return {
 		...state.changeByRange((range) => {
 			const line = state.doc.lineAt(range.head);
@@ -104,9 +128,9 @@ function indentUnit(app: App): string {
 	return (app.vault as unknown as VaultConfig).getConfig?.('useTab') === false ? '    ' : '\t';
 }
 
-type MakeSpec = (state: EditorState, unit: string) => TransactionSpec | null;
+type MakeSpec = (view: EditorView, unit: string) => TransactionSpec | null;
 
-/** One key handled in code blocks while the feature is on. */
+/** One key handled while its feature is on. */
 export class CodeBlockKey extends Component {
 	constructor(
 		private readonly app: App,
@@ -119,7 +143,7 @@ export class CodeBlockKey extends Component {
 
 	onload(): void {
 		const run = (view: EditorView) => {
-			const spec = this.make(view.state, indentUnit(this.app));
+			const spec = this.make(view, indentUnit(this.app));
 			if (spec) view.dispatch(spec);
 			return spec !== null;
 		};
