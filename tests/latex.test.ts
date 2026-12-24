@@ -214,6 +214,28 @@ describe('toggle chemical formula', () => {
 		assert.equal(wrap('|SO_4^{2-}'), '$\\ce{[SO_4^{2-}]}$');
 	});
 
+	test('a cursor takes the charge too, but not a + or - joining formulas', () => {
+		assert.equal(wrap('a H3|O+ b'), 'a $\\ce{[H3O+]}$ b');
+		assert.equal(wrap('H3O+|.'), '$\\ce{[H3O+]}$.');
+		assert.equal(wrap('Cl-|, SO4^2-'), '$\\ce{[Cl-]}$, SO4^2-');
+		assert.equal(wrap('SO|4^2-'), '$\\ce{[SO4^2-]}$');
+		assert.equal(wrap('A|+B'), '$\\ce{[A]}$+B');
+		assert.equal(wrap('A|->B'), '$\\ce{[A]}$->B');
+		assert.equal(wrap('H2|O + H+'), '$\\ce{[H2O]}$ + H+');
+	});
+
+	test('a charged formula is taken whole with the cursor before, anywhere within, or after it, like one without a charge', () => {
+		for (const formula of ['H2O', 'H3O+', 'Cl-', 'SO4^2-']) {
+			for (let at = 0; at <= formula.length; at++) {
+				const text = `${formula.slice(0, at)}|${formula.slice(at)}`;
+				assert.equal(wrap(text), `$\\ce{[${formula}]}$`, text);
+				assert.equal(wrap(`a ${text} b`), `a $\\ce{[${formula}]}$ b`, `${text} between words`);
+				assert.equal(wrap(`$${text}$`).replace(/[[\]|]/g, ''), `$\\ce{${formula}}$`, `${text} in math`);
+				assert.equal(wrap(`$\\ce{${text}}$`), text, `${text} toggled off`);
+			}
+		}
+	});
+
 	test('the selection is wrapped unchanged', () => {
 		assert.equal(wrap('[H_2O]'), '$\\ce{[H_2O]}$');
 	});

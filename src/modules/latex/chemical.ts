@@ -6,7 +6,7 @@ import { mathAt } from './math';
  * Toggle chemical formula, like Obsidian's Toggle inline math: with the
  * selection or cursor in a `\ce{…}`, the `\ce{…}` goes (and its `$…$` too,
  * if that held nothing else); otherwise the selection, or the formula at the
- * cursor (`_{…}` and `^{…}` included), becomes one. A selected `$…$` gets `\ce{…}` inside its marks, text
+ * cursor (`_{…}`, `^{…}` and charges included), becomes one. A selected `$…$` gets `\ce{…}` inside its marks, text
  * already in math gets `\ce{…}` alone, other text `$\ce{…}$`.
  */
 
@@ -83,8 +83,11 @@ function stripSubscripts(formula: string): string {
 	return formula.replace(/_\{(\d+)\}|_(\d)/g, '$1$2');
 }
 
-/** Letters, digits and `_`, with `_{…}` and `^{…}` groups as one piece: `SO_4^{2-}`. */
-const FORMULA = /(?:[_^]\{[^{}\s$]*\}|\w)+/g;
+/**
+ * Letters, digits and `_`, with `_{…}` and `^{…}` groups as one piece: `SO_4^{2-}`.
+ * Then a charge, `H3O+` or `SO4^2-`, unless more follows: `A+B` and `A->B` are two formulas.
+ */
+const FORMULA = /(?:[_^]\{[^{}\s$]*\}|\w)+(?:(?:\^\d*)?[+\-−]+(?![\w+\-−>([{\\]))?/g;
 
 /** The formula holding or touching a cursor at `pos`, or an empty range there if none. */
 function formulaAt(text: string, pos: number): Range {
