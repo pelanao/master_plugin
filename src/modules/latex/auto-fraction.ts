@@ -11,13 +11,14 @@ import { mathAt } from './math';
  * line start or one of `+-=&<>` and tab; bracketed groups count as one, and
  * outer round brackets are dropped: `(a+b)/` → `\frac{a+b}{}`. A space
  * after a Greek letter doesn't end it (`\alpha x/`). With text selected,
- * the selection is the numerator. Not inside `^{…}` or `\pu{…}`.
+ * the selection is the numerator. A sign that starts an exponent is part of
+ * the numerator: `e^{-E/` → `e^{\frac{-E}{|}`. Not inside `\pu{…}`.
  */
 
 const BREAKING = ' $([{\t+-=&<>';
 const GREEK = 'alpha|beta|gamma|Gamma|delta|Delta|epsilon|varepsilon|zeta|eta|theta|Theta|iota|kappa|lambda|Lambda|mu|nu|omicron|xi|Xi|pi|Pi|rho|sigma|Sigma|tau|upsilon|Upsilon|varphi|phi|Phi|chi|psi|Psi|omega|Omega';
 const GREEK_SPACE = new RegExp(`(${GREEK}) (?=[^ ])`, 'g');
-const EXCLUDED = ['^{', '\\pu{'];
+const EXCLUDED = '\\pu{';
 const OPEN: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
 
 /** Index of the bracket opening the one closed at `close` in `text`, or null if none. */
@@ -40,21 +41,22 @@ export function numeratorStart(math: string): number | null {
 			const open = openingBracket(text, i);
 			if (open === null) return null;
 			i = open;
-		} else if (BREAKING.includes(char)) return i + 1;
+		} else if (BREAKING.includes(char)) {
+			const startsExponent = '+-'.includes(char) && text.slice(0, i).endsWith('^{') && i + 1 < text.length;
+			return startsExponent ? i : i + 1;
+		}
 	}
 	return 0;
 }
 
-/** Whether the end of `math` is inside one of the EXCLUDED groups. */
+/** Whether the end of `math` is inside an EXCLUDED group. */
 function inExcluded(math: string): boolean {
-	return EXCLUDED.some((open) => {
-		for (let at = math.indexOf(open); at >= 0; at = math.indexOf(open, at + 1)) {
-			let depth = 1;
-			for (const char of math.slice(at + open.length)) depth += char === '{' ? 1 : char === '}' ? -1 : 0;
-			if (depth > 0) return true;
-		}
-		return false;
-	});
+	for (let at = math.indexOf(EXCLUDED); at >= 0; at = math.indexOf(EXCLUDED, at + 1)) {
+		let depth = 1;
+		for (const char of math.slice(at + EXCLUDED.length)) depth += char === '{' ? 1 : char === '}' ? -1 : 0;
+		if (depth > 0) return true;
+	}
+	return false;
 }
 
 /** Drop round brackets around the whole of `numerator`. */

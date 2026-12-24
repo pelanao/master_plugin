@@ -93,12 +93,19 @@ describe('auto fraction', () => {
 		assert.equal(slash('$()|$'), '$\\frac{|}{}$');
 	});
 
-	test('/ types as usual outside math, at the start of math, or in ^{} and \\pu{}', () => {
+	test('/ types as usual outside math, at the start of math, or in \\pu{}', () => {
 		assert.equal(slash('x|'), null);
 		assert.equal(slash('$a + |$'), null);
-		assert.equal(slash('$e^{x|}$'), null);
 		assert.equal(slash('$\\pu{m|}$'), null);
 		assert.equal(slash('$e^{x} y|$'), '$e^{x} \\frac{y}{|}$');
+	});
+
+	test('in an exponent, the numerator stays within its braces, with a sign that starts it', () => {
+		assert.equal(slash('$x^{a|}$'), '$x^{\\frac{a}{|}}$');
+		assert.equal(slash('$k = Ae^{−E|}$'), '$k = Ae^{\\frac{−E}{|}}$');
+		assert.equal(slash('$k = Ae^{-E|}$'), '$k = Ae^{\\frac{-E}{|}}$');
+		assert.equal(slash('$e^{a-b|}$'), '$e^{a-\\frac{b}{|}}$', 'between terms, a sign still ends it');
+		assert.equal(slash('$e^{-|}$'), null);
 	});
 
 	test('Tab jumps to the next stop, then is left to Obsidian', () => {
