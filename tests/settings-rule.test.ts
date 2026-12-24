@@ -24,6 +24,7 @@ import {
 	DEFAULT_MACROMOLECULE_VIEWER_SETTINGS,
 	macromoleculeViewerSettingDefinitions,
 } from '../src/modules/macromolecule-viewer/settings';
+import { DEFAULT_HTML_WIDGETS_SETTINGS, htmlWidgetsSettingDefinitions } from '../src/modules/html-widgets';
 import { drawDefinitions } from './support/draw-definitions';
 import { shortenTitle } from '../src/modules/fetch-link-title/url';
 import { describeRange, hasTooManyDigits, NumberRange } from '../src/ui/number-input';
@@ -66,6 +67,9 @@ function pages(overrides: Record<string, unknown> = {}): Page[] {
 		),
 		page('Fetch link title', DEFAULT_FETCH_LINK_TITLE_SETTINGS, (s, save) =>
 			drawDefinitions(fetchLinkTitleSettingDefinitions(s, save)),
+		),
+		page('HTML widgets', DEFAULT_HTML_WIDGETS_SETTINGS, (s, save) =>
+			drawDefinitions(htmlWidgetsSettingDefinitions(s, save)),
 		),
 		page('Macromolecule viewer', DEFAULT_MACROMOLECULE_VIEWER_SETTINGS, (s, save) =>
 			drawDefinitions(macromoleculeViewerSettingDefinitions(s, save)),

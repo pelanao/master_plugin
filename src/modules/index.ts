@@ -2,6 +2,7 @@ import { CodeBlocksModule } from './code-blocks';
 import { CommandsModule } from './commands';
 import type { FeatureModuleClass } from './feature-module';
 import { FetchLinkTitleModule } from './fetch-link-title';
+import { HtmlWidgetsModule } from './html-widgets';
 import { LatexModule } from './latex';
 import { MacromoleculeViewerModule } from './macromolecule-viewer';
 import { PropertiesModule } from './properties';
@@ -19,4 +20,5 @@ export const MODULES: FeatureModuleClass[] = [
 	CodeBlocksModule,
 	LatexModule,
 	PropertiesModule,
+	HtmlWidgetsModule,
 ];

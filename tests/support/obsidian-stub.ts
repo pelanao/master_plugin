@@ -316,9 +316,10 @@ export class FakeElement {
 	constructor(cls = '') {
 		for (const c of cls.split(' ').filter(Boolean)) this.classes.add(c);
 	}
-	private child(opts?: string | { cls?: string; text?: string }): FakeElement {
+	private child(opts?: string | { cls?: string; text?: string; attr?: Record<string, string> }): FakeElement {
 		const el = new FakeElement(typeof opts === 'string' ? opts : (opts?.cls ?? ''));
 		el.text = typeof opts === 'string' ? '' : (opts?.text ?? '');
+		if (typeof opts === 'object') Object.assign(el.attrs, opts.attr);
 		el.parent = this;
 		this.children.push(el);
 		return el;

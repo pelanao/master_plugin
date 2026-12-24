@@ -479,3 +479,13 @@ input[type='number'].master-plugin-number-input.master-plugin-invalid:focus-visi
 	align-self: center;
 	margin-inline: var(--size-4-2);
 }
+
+/* HTML widgets: on white like a page in a browser, since widgets often leave their background out. */
+.master-plugin-html-widget {
+	display: block;
+	width: 100%;
+	height: var(--master-plugin-widget-height);
+	border: none;
+	background-color: white;
+	color-scheme: light;
+}
