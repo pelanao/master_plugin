@@ -6,8 +6,8 @@ import { stringify } from 'yaml';
 import { FakeElement, Hotkey, Notice, Scope, Setting, TFile } from 'obsidian';
 import { bracesEnter, bracketsEnter, codeBlockTab, inCodeBlock } from '../src/modules/code-blocks/code-block-keys';
 import { BLOCK_COMMENTS, CodeComments, LINE_COMMENTS, toggleCodeComment } from '../src/modules/code-blocks/code-comments';
-import { forgetChangedFlag } from '../src/modules/properties/flagged';
-import { CreatedDate, createdFix, createdProblem, dateLink, fillActiveNote, isOwnEdit, ModifiedDate } from '../src/modules/properties/dater';
+import { forgetChangedFlag, wasFlagged } from '../src/modules/properties/flagged';
+import { CreatedDate, createdFix, dateLink, fillActiveNote, isOwnEdit, isWrongCreated, ModifiedDate } from '../src/modules/properties/dater';
 import { deleteSelections, inTable, newItemAtSameLevel } from '../src/modules/commands/enter-selection';
 import { cellLineStart, continueCellList, groupLines, listDecorations, listLines, renumberCellLists, toggleCellList, toggleRowList } from '../src/modules/commands/table-bullets';
 import { stopSidebarMomentum } from '../src/ui/open-settings';
@@ -83,49 +83,77 @@ describe('dater', () => {
 
 	test('created: flags dates that are clearly wrong', () => {
 		const today = '[[2026-01-05]]';
-		assert.equal(createdProblem(undefined, undefined, today), null, 'no created');
-		assert.equal(createdProblem('[[2026-01-01]]', '[[2026-01-03]]', today), null);
-		assert.equal(createdProblem('[[2026-01-04]]', 'not a date', today), null, 'unusable modified is ignored');
-		assert.equal(createdProblem('2026-01-01', undefined, today), '"2026-01-01" is not a date written as [[yyyy-mm-dd]].');
-		assert.equal(createdProblem('[[2026-02-30]]', undefined, today), '"[[2026-02-30]]" is not a date written as [[yyyy-mm-dd]].');
-		assert.equal(createdProblem(20260101, undefined, today), '20260101 is not a date written as [[yyyy-mm-dd]].');
-		assert.equal(createdProblem('[[2026-01-06]]', undefined, today), '2026-01-06 is in the future.');
-		assert.equal(createdProblem('[[2026-01-04]]', '[[2026-01-03]]', today), '2026-01-04 is after the last edit, 2026-01-03.');
+		assert.equal(isWrongCreated(undefined, undefined, today), false, 'no created');
+		assert.equal(isWrongCreated('[[2026-01-01]]', '[[2026-01-03]]', today), false);
+		assert.equal(isWrongCreated('[[2026-01-04]]', 'not a date', today), false, 'unusable modified is ignored');
+		assert.equal(isWrongCreated('2026-01-01', undefined, today), true);
+		assert.equal(isWrongCreated('[[2026-02-30]]', undefined, today), true);
+		assert.equal(isWrongCreated(20260101, undefined, today), true);
+		assert.equal(isWrongCreated('[[2026-01-06]]', undefined, today), true);
+		assert.equal(isWrongCreated('[[2026-01-04]]', '[[2026-01-03]]', today), true);
 	});
 
-	test('created: later than the file is flagged until you keep it; earlier is not', () => {
+	test('created: another day than the file is flagged until you keep it', () => {
 		const app = fakeVault();
 		const created = new CreatedDate(app as AnyApp);
 		const file = note('a.md'); // created 2026-01-05
 		app.frontmatter['a.md'] = { created: '[[2026-01-01]]' };
-		const before = Notice.shown.length;
 		created.check(file);
-		assert.equal(Notice.shown.length, before, 'earlier than the file: synced or copied');
+		assert.equal(Notice.shown.at(-1), 'Inconsistent date');
+		Notice.last?.hide();
+		const before = Notice.shown.length;
+		app.frontmatter['a.md'] = { created: '[[2026-01-02]]', modified: '[[2026-01-02]]' };
+		created.check(file);
+		assert.equal(Notice.shown.length, before, 'as the fix sets it for a file older than its own date');
 		app.frontmatter['a.md'] = { created: '[[2026-01-05]]' };
 		created.check(file);
 		assert.equal(Notice.shown.length, before, 'same day');
 		app.frontmatter['a.md'] = { created: '[[2026-01-06]]', modified: '[[2026-01-09]]' };
 		created.check(file);
-		assert.equal(Notice.shown.at(-1), 'Check the created date of a\n2026-01-06 is after the file was created, 2026-01-05.');
-		assert.deepEqual(Notice.last?.buttons.map((b) => b.text), ['Use 2026-01-05', 'Keep 2026-01-06']);
+		assert.equal(Notice.shown.at(-1), 'Inconsistent date');
+		assert.deepEqual(Notice.last?.buttons.map((b) => b.text), ['Keep 2026-01-06', 'Use 2026-01-05']);
 		created.check(file);
 		assert.equal(Notice.shown.length, before + 1, 'not stacked while it is up');
 		Notice.last?.hide();
 		created.check(file);
 		assert.equal(Notice.shown.length, before + 2, 'ignored: flagged again');
-		Notice.last?.buttons[1]?.onClick();
+		Notice.last?.buttons[0]?.onClick();
 		created.check(file);
 		assert.equal(Notice.shown.length, before + 2, 'kept: not again');
 		app.frontmatter['a.md'] = { created: '[[2026-01-07]]', modified: '[[2026-01-09]]' };
 		Notice.last?.hide();
 		created.check(file);
 		assert.equal(Notice.shown.length, before + 3, 'again once the date changes');
-		Notice.last?.buttons[1]?.onClick();
+		Notice.last?.buttons[0]?.onClick();
 		forgetChangedFlag(app as AnyApp, 'a.md', undefined);
 		Notice.last?.hide();
 		created.check(file);
 		assert.equal(Notice.shown.length, before + 4, 'again after created was removed and put back');
 		Notice.last?.hide();
+	});
+
+	test('created: changing it checks it again, in place of the last warning', () => {
+		const app = fakeVault();
+		const created = new CreatedDate(app as AnyApp);
+		const file = note('a.md');
+		const set = (day: string) => {
+			app.frontmatter['a.md'] = { created: `[[${day}]]` };
+			created.changed(file);
+		};
+		app.frontmatter['a.md'] = { created: '[[2026-01-05]]' };
+		created.check(file);
+		const before = Notice.shown.length;
+		set('2026-01-02');
+		const first = Notice.last!;
+		assert.equal(Notice.shown.length, before + 1);
+		set('2026-01-02');
+		assert.equal(Notice.shown.length, before + 1, 'saved with the same date');
+		set('2026-01-03');
+		assert.equal(first.messageEl.isConnected, false);
+		assert.equal(Notice.shown.length, before + 2);
+		set('2026-01-05');
+		assert.equal(Notice.last?.messageEl.isConnected, false, 'gone once right');
+		assert.equal(Notice.shown.length, before + 2);
 	});
 
 	test('created: clear mistakes offer only the fix', () => {
@@ -149,12 +177,14 @@ describe('dater', () => {
 		const created = new CreatedDate(app as AnyApp);
 		app.frontmatter['a.md'] = { created: '[[2999-01-01]]' };
 		created.check(note('a.md'));
-		assert.equal(Notice.shown.at(-1), 'Check the created date of a\n2999-01-01 is in the future.');
+		assert.equal(Notice.shown.at(-1), 'Inconsistent date');
 		const [button] = Notice.last?.buttons ?? [];
 		assert.equal(button?.text, 'Use 2026-01-05');
 		button?.onClick();
 		await Promise.resolve();
 		assert.equal(app.frontmatter['a.md'].created, '[[2026-01-05]]');
+		await new Promise((r) => setTimeout(r));
+		assert.equal(wasFlagged(app as AnyApp, 'a.md', '[[2026-01-05]]'), true, 'kept, as Keep does');
 		Notice.last?.hide();
 	});
 
@@ -200,18 +230,20 @@ describe('dater', () => {
 		fillActiveNote(app as AnyApp, false);
 		await new Promise((r) => setTimeout(r));
 		assert.deepEqual(app.frontmatter['a.md'], { created: '[[2020-01-01]]', modified: '[[2026-02-01]]' });
-		assert.equal(Notice.shown.at(-1), 'Tracking dates.');
+		assert.equal(Notice.shown.at(-1), 'Inconsistent date');
+		Notice.last?.buttons[0]?.onClick();
+		Notice.last?.hide();
 		fillActiveNote(app as AnyApp, false);
 		assert.equal(app.writes, 1, 'dates already right: no write');
 		assert.equal(Notice.shown.at(-1), 'Dates already tracked.');
 		app.frontmatter['a.md']!.created = '[[2026-03-01]]';
 		fillActiveNote(app as AnyApp, false);
-		assert.equal(Notice.shown.at(-1), 'Check the created date of a\n2026-03-01 is after the last edit, 2026-02-01.', 'warns instead');
+		assert.equal(Notice.shown.at(-1), 'Inconsistent date', 'warns instead');
 		Notice.last?.hide();
 		app.frontmatter['a.md'] = { created: '[[2999-01-01]]' };
 		fillActiveNote(app as AnyApp, false);
 		await new Promise((r) => setTimeout(r));
-		assert.equal(Notice.shown.at(-1), 'Check the created date of a\n2999-01-01 is in the future.', 'warns after writing too');
+		assert.equal(Notice.shown.at(-1), 'Inconsistent date', 'warns after writing too');
 		assert.equal(fillActiveNote(fakeVault(null) as AnyApp, true), false, 'no note open');
 	});
 });

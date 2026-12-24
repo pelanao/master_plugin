@@ -3,7 +3,7 @@ import { EditorView } from '@codemirror/view';
 import { App, Component, editorInfoField, Notice, TAbstractFile, TFile } from 'obsidian';
 import type { AddExtension } from '../switches-module';
 import { writeFrontmatter } from './entry-guard';
-import { forgetFlag, rememberFlag, wasFlagged } from './flagged';
+import { rememberFlag, wasFlagged } from './flagged';
 import { KeptCheckbox } from './kept-checkbox';
 
 /*
@@ -39,13 +39,10 @@ function isDateLink(value: unknown): value is string {
 /** `yyyy-mm-dd` of a `[[yyyy-mm-dd]]` link, as the properties panel shows it. */
 const day = (link: string) => link.slice(2, -2);
 
-/** Why `created` is clearly wrong, or null. Dates compare as text since they sort that way. */
-export function createdProblem(created: unknown, modified: unknown, today: string): string | null {
-	if (created == null) return null;
-	if (!isDateLink(created)) return `${JSON.stringify(created)} is not a date written as [[yyyy-mm-dd]].`;
-	if (created > today) return `${day(created)} is in the future.`;
-	if (isDateLink(modified) && created > modified) return `${day(created)} is after the last edit, ${day(modified)}.`;
-	return null;
+/** Whether `created` is clearly wrong: not a date, in the future or after the last edit. Dates compare as text since they sort that way. */
+export function isWrongCreated(created: unknown, modified: unknown, today: string): boolean {
+	if (created == null) return false;
+	return !isDateLink(created) || created > today || (isDateLink(modified) && created > modified);
 }
 
 /**
@@ -59,47 +56,38 @@ export function createdFix(created: unknown, modified: unknown, ctime: number): 
 	return isDateLink(modified) && modified < fromFile ? modified : fromFile;
 }
 
-// Obsidian has had addButton since 1.15, before the API types this plugin builds against.
-type NoticeWithButtons = Notice & { addButton?: (text: string, onClick: () => void) => Notice };
-
-/**
- * Why `file`'s `created` needs a look, or null; `keepable` when you may
- * have meant it: being later than the file's creation date, until you keep it.
- */
-function problemToFlag(app: App, file: TFile, created: unknown, modified: unknown): { problem: string; keepable: boolean } | null {
-	const problem = createdProblem(created, modified, dateLink(Date.now()));
-	if (problem) return { problem, keepable: false };
-	const fileCreated = dateLink(file.stat.ctime);
-	// Earlier than the file is normal: copying and syncing reset the file's date.
-	if (!isDateLink(created) || created <= fileCreated || wasFlagged(app, file.path, created)) return null;
-	return { problem: `${day(created)} is after the file was created, ${day(fileCreated)}.`, keepable: true };
+/** Whether `created` is the file's creation date, or `modified` if that is earlier: what the fix would set. */
+export function matchesFile(file: TFile, created: unknown, modified: unknown): boolean {
+	return isDateLink(created) && created === createdFix(created, modified, file.stat.ctime);
 }
 
 /** Path → the warning shown for it, so the same note's isn't stacked while one is up. */
 const warnings = new Map<string, Notice>();
 
-/** Warns if `file`'s `created` needs a look, with buttons to fix or keep it. Returns whether it warned. */
+/** Warns if `file`'s `created` needs a look, with buttons to keep it, unless it's clearly wrong, or fix it. Returns whether it warned. */
 function warnCreated(app: App, file: TFile, created: unknown, modified: unknown): boolean {
-	const flag = problemToFlag(app, file, created, modified);
-	if (!flag) return false;
+	const keepable = !isWrongCreated(created, modified, dateLink(Date.now()));
+	if (keepable && (created == null || matchesFile(file, created, modified) || wasFlagged(app, file.path, created as string))) return false;
 	if (warnings.get(file.path)?.messageEl.isConnected) return true;
 	const fix = createdFix(created, modified, file.stat.ctime);
-	const notice: NoticeWithButtons = new Notice(`Check the created date of ${file.basename}\n${flag.problem}`, 10_000);
+	const notice = new Notice('Inconsistent date', 10_000);
 	warnings.set(file.path, notice);
-	const keep = () => rememberFlag(app, file.path, created as string);
-	if (!notice.addButton) {
-		// Without buttons there is no way to keep it, so it's flagged once.
-		if (flag.keepable) keep();
-		return true;
-	}
-	notice.addButton(`Use ${day(fix)}`, () => {
+	// Notice.addButton draws text links. A click also closes the notice, as anywhere on it.
+	const buttonsEl = notice.containerEl.createDiv('notice-button-container');
+	const addButton = (text: string, onClick: () => void) => buttonsEl.createEl('button', { text }).addEventListener('click', onClick);
+	if (keepable) addButton(`Keep ${day(created as string)}`, () => rememberFlag(app, file.path, created as string));
+	addButton(`Use ${day(fix)}`, () => {
 		void writeFrontmatter(app, file, [CREATED], (frontmatter) => {
 			frontmatter[CREATED] = fix;
-		});
-		forgetFlag(app, file.path);
+		}).then(() => rememberFlag(app, file.path, fix));
 	});
-	if (flag.keepable) notice.addButton(`Keep ${day(created as string)}`, keep);
 	return true;
+}
+
+/** Warns if `file`'s `created` needs a look. */
+export function checkCreated(app: App, file: TFile): void {
+	const frontmatter = app.metadataCache.getFileCache(file)?.frontmatter;
+	warnCreated(app, file, frontmatter?.[CREATED], frontmatter?.[MODIFIED]);
 }
 
 async function addCreated(app: App, file: TFile): Promise<void> {
@@ -108,8 +96,11 @@ async function addCreated(app: App, file: TFile): Promise<void> {
 	});
 }
 
-/** Notes created from now on get `created`, and opening a note warns if its `created` needs a look. */
+/** Notes created from now on get `created`, and opening a note or changing its `created` warns if that needs a look. */
 export class CreatedDate extends Component {
+	/** The `created` last checked, and its note. */
+	private checked: { path: string; created: unknown } | null = null;
+
 	constructor(private readonly app: App) {
 		super();
 	}
@@ -124,12 +115,26 @@ export class CreatedDate extends Component {
 			}),
 		);
 		this.registerEvent(this.app.workspace.on('file-open', (file) => isNote(file) && this.check(file)));
+		this.registerEvent(
+			this.app.metadataCache.on('changed', (file) => {
+				if (file.path === this.app.workspace.getActiveFile()?.path) this.changed(file);
+			}),
+		);
 		this.addChild(new KeptCheckbox(this.app));
 	}
 
 	check(file: TFile): void {
-		const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
-		warnCreated(this.app, file, frontmatter?.[CREATED], frontmatter?.[MODIFIED]);
+		this.checked = { path: file.path, created: this.app.metadataCache.getFileCache(file)?.frontmatter?.[CREATED] };
+		checkCreated(this.app, file);
+	}
+
+	/** The open note was saved: check a new `created`, in place of any warning about the old one. */
+	changed(file: TFile): void {
+		const created = this.app.metadataCache.getFileCache(file)?.frontmatter?.[CREATED] as unknown;
+		if (this.checked?.path === file.path && this.checked.created === created) return;
+		warnings.get(file.path)?.hide();
+		warnings.delete(file.path);
+		this.check(file);
 	}
 }
 
@@ -188,7 +193,7 @@ export function isOwnEdit(transactions: readonly Transaction[]): boolean {
 
 /**
  * Give the open note `created` if it lacks one, and set `modified`, both
- * from the file's own dates. Warns instead of confirming if `created` is clearly wrong.
+ * from the file's own dates. Warns instead of confirming if `created` needs a look.
  */
 export function fillActiveNote(app: App, checking: boolean): boolean {
 	const file = app.workspace.getActiveFile();

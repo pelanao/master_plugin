@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { getFrontMatterInfo, Notice, TFile } from 'obsidian';
 import { parse, stringify } from 'yaml';
-import { entries, missingEntries, writeFrontmatter } from '../src/modules/properties/entry-guard';
+import { entries, missingEntries, sortProperties, writeFrontmatter } from '../src/modules/properties/entry-guard';
 
 type Frontmatter = Record<string, unknown>;
 
@@ -81,4 +81,17 @@ test('missing entries count repeats', () => {
 
 test('entries list each property, value and nonempty body line', () => {
 	assert.deepEqual(entries('---\ntags: [a]\nmodified: x\n---\none\n\ntwo', ['modified']), ['tags', 'tags: "a"', 'body: one', 'body: two']);
+});
+
+test('created, modified and aliases are put in that order, the others stay where they are', () => {
+	const sorted = (...keys: string[]) => {
+		const frontmatter = Object.fromEntries(keys.map((key) => [key, `${key} value`]));
+		sortProperties(frontmatter);
+		for (const key of keys) assert.equal(frontmatter[key], `${key} value`);
+		return Object.keys(frontmatter);
+	};
+	assert.deepEqual(sorted('created', 'aliases', 'modified'), ['created', 'modified', 'aliases']);
+	assert.deepEqual(sorted('aliases', 'tags', 'modified', 'up', 'created'), ['created', 'tags', 'modified', 'up', 'aliases']);
+	assert.deepEqual(sorted('tags', 'aliases'), ['tags', 'aliases']);
+	assert.deepEqual(sorted(), []);
 });

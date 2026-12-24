@@ -1,7 +1,7 @@
 import type { App } from 'obsidian';
 
 /*
- * Notes whose `created` you chose to keep although it is later than the
+ * Notes whose `created` you chose to keep although it differs from the
  * file's creation date, with the value kept, so it isn't flagged again.
  * Kept in Obsidian's per-vault local storage, as Obsidian keeps its own
  * dismissed warnings, so it stays out of the plugin's settings.

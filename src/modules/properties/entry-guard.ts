@@ -45,7 +45,20 @@ export function missingEntries(before: readonly string[], after: readonly string
 
 const LISTED = 5;
 
-/** `processFrontMatter`, then a warning if it removed anything but `keys`, the properties `change` sets. */
+const ORDER = ['created', 'modified', 'aliases'];
+
+/** Puts the properties in ORDER in that order, in the places they take up now; the others stay where they are. */
+export function sortProperties(frontmatter: Record<string, unknown>): void {
+	const before = { ...frontmatter };
+	const sorted = ORDER.filter((key) => key in before);
+	for (const key of Object.keys(before)) {
+		const next = ORDER.includes(key) ? sorted.shift()! : key;
+		delete frontmatter[next]; // Set again, a key goes last.
+		frontmatter[next] = before[next];
+	}
+}
+
+/** `processFrontMatter`, with the properties sorted, then a warning if it removed anything but `keys`, the properties `change` sets. */
 export async function writeFrontmatter(
 	app: App,
 	file: TFile,
@@ -53,7 +66,10 @@ export async function writeFrontmatter(
 	change: (frontmatter: Record<string, unknown>) => void,
 ): Promise<void> {
 	const before = await app.vault.read(file);
-	await app.fileManager.processFrontMatter(file, change);
+	await app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
+		change(frontmatter);
+		sortProperties(frontmatter);
+	});
 	const missing = missingEntries(entries(before, keys), entries(await app.vault.read(file), keys));
 	if (missing.length === 0) return;
 	const listed = missing.slice(0, LISTED).join('\n') + (missing.length > LISTED ? `\n…and ${missing.length - LISTED} more` : '');

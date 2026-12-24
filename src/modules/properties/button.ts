@@ -1,5 +1,5 @@
 import { App, Component, MarkdownView, setTooltip, TFile } from 'obsidian';
-import { redirectAddAlias } from './add-alias';
+import { afterShowCommands, redirectAddAlias } from './add-alias';
 
 /** On a view's container while its properties are shown; styles.css shows them. */
 const SHOWN_CLASS = 'master-plugin-show-properties';
@@ -28,8 +28,15 @@ export class PropertiesToggle {
 	private file: TFile | null = null;
 	private shown = false;
 
-	constructor(private readonly view: NoteView) {
-		this.button = view.addAction('info', 'Show properties', () => this.setShown(!this.shown));
+	/** `onOpened` runs when you show the properties with the button. */
+	constructor(
+		private readonly view: NoteView,
+		onOpened: (file: TFile) => void,
+	) {
+		this.button = view.addAction('info', 'Show properties', () => {
+			this.setShown(!this.shown);
+			if (this.shown && view.file) onOpened(view.file);
+		});
 	}
 
 	sync(): void {
@@ -67,7 +74,10 @@ export class PropertiesToggle {
 export class PropertiesButton extends Component {
 	private readonly toggles = new Map<MarkdownView, PropertiesToggle>();
 
-	constructor(private readonly app: App) {
+	constructor(
+		private readonly app: App,
+		private readonly onOpened: (file: TFile) => void,
+	) {
 		super();
 	}
 
@@ -103,7 +113,7 @@ export class PropertiesButton extends Component {
 				if (!(leaf.view instanceof MarkdownView)) continue;
 				views.add(leaf.view);
 				let toggle = toggles.get(leaf.view);
-				if (!toggle) toggles.set(leaf.view, (toggle = new PropertiesToggle(leaf.view)));
+				if (!toggle) toggles.set(leaf.view, (toggle = new PropertiesToggle(leaf.view, this.onOpened)));
 				toggle.sync();
 				if (toRestore.has(leaf.view.file?.path ?? '')) toggle.show();
 			}
@@ -122,6 +132,13 @@ export class PropertiesButton extends Component {
 					metadataEditor.addProperty('aliases');
 				}
 				return true;
+			}),
+		);
+		// After the redirect above, so it's undone first.
+		this.register(
+			afterShowCommands(this.app, () => {
+				const file = this.app.workspace.getActiveFile();
+				if (file) this.onOpened(file);
 			}),
 		);
 		this.registerEvent(this.app.workspace.on('layout-change', syncAll));

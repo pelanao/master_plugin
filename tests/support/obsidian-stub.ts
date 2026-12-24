@@ -64,7 +64,7 @@ export class Component {
 export class Notice {
 	static shown: string[] = [];
 	static last: Notice | null = null;
-	buttons: { text: string; onClick: () => void }[] = [];
+	containerEl = new FakeElement();
 	/** Shown until `hide`, as if it never timed out. */
 	messageEl = { isConnected: true };
 	constructor(message: string) {
@@ -74,9 +74,8 @@ export class Notice {
 	hide(): void {
 		this.messageEl.isConnected = false;
 	}
-	addButton(text: string, onClick: () => void): this {
-		this.buttons.push({ text, onClick });
-		return this;
+	get buttons(): { text: string; onClick: () => void }[] {
+		return (this.containerEl.children[0]?.children ?? []).map((el) => ({ text: el.text, onClick: () => el.click({}) }));
 	}
 }
 

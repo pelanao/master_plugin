@@ -2,26 +2,34 @@ import { Command } from 'obsidian';
 import { Feature, SwitchesModule } from '../switches-module';
 import { ADD_ALIAS_ID } from './add-alias';
 import { PropertiesButton } from './button';
-import { CREATED, CreatedDate, fillActiveNote, ModifiedDate } from './dater';
+import { checkCreated, CREATED, CreatedDate, fillActiveNote, ModifiedDate } from './dater';
 import { forgetChangedFlag, forgetFlag, moveFlag } from './flagged';
+import { PropertiesUndo } from './undo';
 
 export interface PropertiesSettings {
 	createdDate: boolean;
 	modifiedDate: boolean;
+	undo: boolean;
 }
 
 const FEATURES: Feature<keyof PropertiesSettings>[] = [
 	{
 		key: 'createdDate',
 		name: 'Created date',
-		desc: 'Add a created property, [[yyyy-mm-dd]], to new notes. Synced notes get their arrival date. Opening a note warns if its created date is not a date, is in the future, is later than modified, or is later than the file\'s creation date (until you keep it).',
+		desc: 'Add a created property, [[yyyy-mm-dd]], to new notes, before modified and aliases. Synced notes get their arrival date. Opening a note, showing its properties or changing its created date warns if that is not a date, is in the future, is later than modified, or is not the day the file was created (until you keep it).',
 		start: ({ app }) => new CreatedDate(app),
 	},
 	{
 		key: 'modifiedDate',
 		name: 'Modified date',
-		desc: 'Set the modified property, [[yyyy-mm-dd]], to today when you edit a note.',
+		desc: 'Set the modified property, [[yyyy-mm-dd]], to today when you edit a note. Writing a date also puts created, modified and aliases in that order.',
 		start: ({ app, addExtension }) => new ModifiedDate(app, addExtension),
+	},
+	{
+		key: 'undo',
+		name: 'Undo and redo',
+		desc: "Cmd/Ctrl+Z and Cmd/Ctrl+Shift+Z (also Ctrl+Y off macOS) work in a note's properties while editing it. They step through the note's own history, so they undo changes to its text too. Typing you haven't saved in a box is undone first.",
+		start: ({ app }) => new PropertiesUndo(app),
 	},
 ];
 
@@ -35,6 +43,7 @@ export class PropertiesModule extends SwitchesModule<PropertiesSettings> {
 	readonly defaultSettings: PropertiesSettings = {
 		createdDate: false,
 		modifiedDate: false,
+		undo: false,
 	};
 	protected readonly features = FEATURES;
 	readonly relatedCommandIds = [ADD_ALIAS_ID];
@@ -43,7 +52,7 @@ export class PropertiesModule extends SwitchesModule<PropertiesSettings> {
 
 	onload(): void {
 		super.onload();
-		this.button = this.addChild(new PropertiesButton(this.app));
+		this.button = this.addChild(new PropertiesButton(this.app, (file) => this.settings.createdDate && checkCreated(this.app, file)));
 		this.registerEvent(this.app.vault.on('rename', (file, oldPath) => moveFlag(this.app, oldPath, file.path)));
 		this.registerEvent(this.app.vault.on('delete', (file) => forgetFlag(this.app, file.path)));
 		this.registerEvent(
