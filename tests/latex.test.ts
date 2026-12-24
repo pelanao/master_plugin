@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { EditorState, Text, TransactionSpec } from '@codemirror/state';
+import { EditorSelection, EditorState, Text, TransactionSpec } from '@codemirror/state';
 import { editorLivePreviewField, livePreview, Setting } from 'obsidian';
 import { autoFraction, nextStop, numeratorStart, tabStops } from '../src/modules/latex/auto-fraction';
 import { toggleChemicalInEditor } from '../src/modules/latex/chemical';
@@ -100,12 +100,58 @@ describe('auto fraction', () => {
 		assert.equal(slash('$e^{x} y|$'), '$e^{x} \\frac{y}{|}$');
 	});
 
+	test('a sign that starts a term goes in the numerator, one between terms does not', () => {
+		assert.equal(slash('$-x|$'), '$\\frac{-x}{|}$');
+		assert.equal(slash('$k = -E|RT$'), '$k = \\frac{-E}{|RT}$');
+		assert.equal(slash('$(-x|)$'), '$(\\frac{-x}{|})$');
+		assert.equal(slash('$-(a+b)|$'), '$\\frac{-(a+b)}{|}$');
+		assert.equal(slash('$a + -b|$'), '$a + \\frac{-b}{|}$');
+		assert.equal(slash('$$a \\\\ -b|$$'), '$$a \\\\ \\frac{-b}{|}$$');
+		assert.equal(slash('$a-b|$'), '$a-\\frac{b}{|}$');
+		assert.equal(slash('$a -b|$'), '$a -\\frac{b}{|}$');
+		assert.equal(slash('$x^{2}-b|$'), '$x^{2}-\\frac{b}{|}$');
+		assert.equal(slash('$-|$'), null);
+	});
+
 	test('in an exponent, the numerator stays within its braces, with a sign that starts it', () => {
 		assert.equal(slash('$x^{a|}$'), '$x^{\\frac{a}{|}}$');
 		assert.equal(slash('$k = Ae^{−E|}$'), '$k = Ae^{\\frac{−E}{|}}$');
 		assert.equal(slash('$k = Ae^{-E|}$'), '$k = Ae^{\\frac{-E}{|}}$');
 		assert.equal(slash('$e^{a-b|}$'), '$e^{a-\\frac{b}{|}}$', 'between terms, a sign still ends it');
 		assert.equal(slash('$e^{-|}$'), null);
+	});
+
+	test('what directly follows the cursor becomes the denominator', () => {
+		assert.equal(slash('$k = Ae^{-E|RT}$'), '$k = Ae^{\\frac{-E}{|RT}}$');
+		assert.equal(slash('$E|RT$'), '$\\frac{E}{|RT}$');
+		assert.equal(slash('$a|(b+c)$'), '$\\frac{a}{|b+c}$', 'outer round brackets go');
+		assert.equal(slash('$a|(b)(c)d$'), '$\\frac{a}{|(b)(c)d}$');
+		assert.equal(slash('$a|b_1c^{x+y} d$'), '$\\frac{a}{|b_1c^{x+y}} d$');
+		assert.equal(slash('$a|2.5.$'), '$\\frac{a}{|2.5}.$');
+		assert.equal(slash('$a|\\pi r + 1$'), '$\\frac{a}{|\\pi r} + 1$');
+		assert.equal(slash('$a|\\pi + 1$'), '$\\frac{a}{|\\pi} + 1$');
+		assert.equal(slash('$a|\\sqrt{x}y$'), '$\\frac{a}{|\\sqrt{x}y}$');
+		assert.equal(slash('$a [b + c]RT$'), '$a \\frac{b + c}{|RT}$', 'after a selection too');
+	});
+
+	test('the denominator stays empty when nothing fitting directly follows', () => {
+		for (const after of [' b', '+b', '-b', '−b', '=b', ', y', ')', '^2', '_1', '(b', '\\right)', '\\cdot b', '\\\\ b', '\\end{x}', '|', '\n$$ b']) {
+			const math = `$$\na${after}`;
+			const s = EditorState.create({ doc: math, selection: { anchor: 4 }, extensions: [tabStops] });
+			assert.equal(show(apply(s, autoFraction)!), `$$\n\\frac{a}{|}${after}`);
+		}
+	});
+
+	test('several cursors each get their own fraction', () => {
+		const extensions = [tabStops, EditorState.allowMultipleSelections.of(true)];
+		const two = (doc: string, a: number, b: number) =>
+			apply(EditorState.create({ doc, selection: EditorSelection.create([EditorSelection.cursor(a), EditorSelection.cursor(b)]), extensions }), autoFraction)!.doc.toString();
+		assert.equal(two('$ab + cd$', 2, 7), '$\\frac{a}{b} + \\frac{c}{d}$');
+		assert.equal(two('$a(b)$', 2, 4), '$\\frac{a}{}(\\frac{b}{})$', 'a cursor inside what follows');
+	});
+
+	test('Tab jumps past a filled denominator', () => {
+		assert.equal(show(apply(apply(state('$E|RT$'), autoFraction)!, nextStop)!), '$\\frac{E}{RT}|$');
 	});
 
 	test('Tab jumps to the next stop, then is left to Obsidian', () => {

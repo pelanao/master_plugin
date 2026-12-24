@@ -17,7 +17,7 @@ const MATH: Feature<Key>[] = [
 	{
 		key: 'autoFraction',
 		name: 'Auto fraction',
-		desc: 'In math, / turns the text before it, or the selection, into a fraction: x/ becomes \\frac{x}{}. Tab jumps past it.',
+		desc: 'In math, / makes a fraction of the text before it, or the selection, and the text right after it: x/y becomes \\frac{x}{y}. Tab jumps past it.',
 		start: ({ addExtension }) => new AutoFraction(addExtension),
 	},
 	{
