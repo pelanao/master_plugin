@@ -2,17 +2,16 @@ import {
 	App,
 	Component,
 	EditableFileView,
-	FileView,
 	Menu,
-	Notice,
 	TFile,
-	View,
 	ViewStateResult,
 	WorkspaceLeaf,
 } from 'obsidian';
+import { registerFileTabs } from '../file-tabs';
+import { addNoteFooter, addNoteLayout } from '../note-layout';
 import { formatOf, readStructure, STRUCTURE_EXTENSIONS } from './block';
 import { LiveViewer, Structure, StructureDrawing } from './drawing';
-import { addNoteFooter, addNoteLayout, LOOK_NAMES, ViewerLook } from './looks';
+import { LOOK_NAMES, ViewerLook } from './looks';
 import { STYLE_NAMES, StructureStyle } from './renderer';
 import {
 	BLOCK_HEIGHT,
@@ -24,8 +23,6 @@ import type { ViewerFiles } from './viewer-files';
 
 export const STRUCTURE_VIEW_TYPE = 'master-plugin-structure';
 const STRUCTURE_ICON = 'dna';
-/** What Obsidian's unknown-view tab shows (checked against 1.15.1). */
-const GHOST_ICON = 'lucide-ghost';
 
 /** The tab menu's section for the looks. */
 const LOOK_SECTION = 'master-plugin-look';
@@ -264,107 +261,20 @@ export class StructureFileView extends EditableFileView implements LiveViewer {
 	}
 }
 
-/** Not in the public typings; what Plugin.registerView and registerExtensions use. */
-interface ViewRegistry {
-	registerView(type: string, create: (leaf: WorkspaceLeaf) => FileView): void;
-	unregisterView(type: string): void;
-	registerExtensions(extensions: string[], type: string): void;
-	unregisterExtensions(extensions: string[]): void;
-}
-
-/*
- * Plugin.registerView and registerExtensions only undo themselves when the
- * whole plugin unloads, and registering a view twice throws. So this calls
- * the same registry (checked against Obsidian 1.15.1) and returns how to
- * undo it, for a setting that can be switched off and on.
- */
 export function registerStructureFileView(
 	app: App,
 	settings: () => MacromoleculeViewerSettings,
 	viewers: Set<LiveViewer>,
 	files: ViewerFiles,
 	setLook: (look: ViewerLook) => Promise<void>,
-	/** When undone: leave the tabs open, for Obsidian to reopen when the view is back. */
 	keepTabs: () => boolean,
 ): () => void {
-	const found = (app as App & { viewRegistry?: Partial<ViewRegistry> })
-		.viewRegistry;
-	if (
-		!found?.registerView ||
-		!found.unregisterView ||
-		!found.registerExtensions ||
-		!found.unregisterExtensions
-	) {
-		new Notice(
-			"Macromolecule viewer: this Obsidian version can't open structure files in a tab.",
-		);
-		return () => {};
-	}
-	const registry = found as ViewRegistry;
-	/*
-	 * Registering rebuilds each loaded structure tab from what it shows now,
-	 * an unknown-view (ghost) tab after Reload; a hidden one becomes an
-	 * unloaded placeholder copying that icon and title. So ghosts show the
-	 * file first, and are left to that rebuild rather than reopened below.
-	 */
-	const rebuiltByObsidian = new WeakSet<View>();
-	for (const leaf of app.workspace.getLeavesOfType(STRUCTURE_VIEW_TYPE)) {
-		const ghost = leaf.view;
-		const file = app.vault.getFileByPath(String(leaf.getViewState().state?.file));
-		if (leaf.isDeferred || ghost.getIcon() !== GHOST_ICON || !file) continue;
-		ghost.getIcon = () => STRUCTURE_ICON;
-		ghost.getDisplayText = () => file.basename;
-		rebuiltByObsidian.add(ghost);
-	}
-	registry.registerView(
-		STRUCTURE_VIEW_TYPE,
-		(leaf) =>
-			new StructureFileView(leaf, settings, viewers, files, setLook),
-	);
-
-	const claimed: string[] = [];
-	const taken: string[] = [];
-	for (const extension of STRUCTURE_EXTENSIONS) {
-		try {
-			registry.registerExtensions([extension], STRUCTURE_VIEW_TYPE);
-			claimed.push(extension);
-		} catch {
-			taken.push(extension); // another plugin or Obsidian opens these already
-		}
-	}
-	if (taken.length > 0) {
-		new Notice(
-			`Macromolecule viewer: ${taken.map((ext) => `.${ext}`).join(', ')} files already open in another view, so they won't open in the 3D viewer.`,
-		);
-	}
-
-	/*
-	 * On Reload, Obsidian rebuilds each structure tab when the view type goes
-	 * and again when it's back; if the first rebuild ends last, the tab is
-	 * left as an unknown-view (ghost) tab. Rebuild any such tab again, as
-	 * Obsidian does: through an empty view, since setting the same type only
-	 * updates the view's state. Icon and title are left out, or a background
-	 * tab would get them (a ghost and the view type) as a placeholder.
-	 */
-	const reopenGhosts = () => {
-		for (const leaf of app.workspace.getLeavesOfType(STRUCTURE_VIEW_TYPE)) {
-			const working = (leaf as WorkspaceLeaf & { working?: boolean }).working;
-			const { view } = leaf;
-			if (view instanceof StructureFileView || leaf.isDeferred || working || rebuiltByObsidian.has(view)) continue;
-			const { type, state } = leaf.getViewState();
-			void (async () => {
-				await leaf.setViewState({ type: 'empty' });
-				await leaf.setViewState({ type, state });
-			})();
-		}
-	};
-	const layoutChange = app.workspace.on('layout-change', reopenGhosts);
-	reopenGhosts();
-
-	return () => {
-		app.workspace.offref(layoutChange);
-		registry.unregisterExtensions(claimed);
-		if (!keepTabs()) app.workspace.detachLeavesOfType(STRUCTURE_VIEW_TYPE);
-		registry.unregisterView(STRUCTURE_VIEW_TYPE);
-	};
+	return registerFileTabs(app, {
+		module: 'Macromolecule viewer',
+		type: STRUCTURE_VIEW_TYPE,
+		icon: STRUCTURE_ICON,
+		extensions: STRUCTURE_EXTENSIONS,
+		create: (leaf) => new StructureFileView(leaf, settings, viewers, files, setLook),
+		keepTabs,
+	});
 }

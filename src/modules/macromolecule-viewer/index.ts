@@ -1,9 +1,9 @@
 import type { Command, SettingDefinitionItem } from 'obsidian';
 import { FeatureModule } from '../feature-module';
+import { registerEmbeds } from '../file-embeds';
 import { addEditorExtension } from '../plugin-parts';
-import { BlockOptions, StructureBlock } from './block';
+import { BlockOptions, STRUCTURE_EXTENSIONS, StructureBlock } from './block';
 import type { LiveViewer } from './drawing';
-import { registerEmbeds } from './embed';
 import { StructureEmbeds } from './embed-command';
 import { registerStructureFileView, StructureFileView } from './file-view';
 import type { ViewerLook } from './looks';
@@ -60,8 +60,11 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 				const added = addEditorExtension(this.plugin, extension);
 				return () => added.remove();
 			},
-			(el, options, sourcePath) =>
-				this.newViewer(el, options, sourcePath),
+			{
+				extensions: STRUCTURE_EXTENSIONS,
+				hostClass: 'master-plugin-molecule-embed',
+				create: (el, file, sourcePath) => this.newViewer(el, { file: file.path }, sourcePath),
+			},
 		),
 	);
 
@@ -72,17 +75,11 @@ export class MacromoleculeViewerModule extends FeatureModule<MacromoleculeViewer
 		this.syncSwitches();
 	}
 
-	/**
-	 * Like Obsidian for its plugins' views (checked against 1.15.1): when the
-	 * plugin unloads but isn't turned off by the user (Reload, quitting),
-	 * structure tabs stay open, and Obsidian reopens them once the view is
-	 * registered again. Switching the module off closes them.
-	 */
+	/** Structure tabs stay open on Reload. Switching the module off closes them. */
 	onunload(): void {
 		this.structureEmbeds?.unload();
 		this.structureEmbeds = null;
-		const userDisabled = (this.plugin as { _userDisabled?: boolean })._userDisabled === true;
-		this.keepTabs = this.plugin.modules.isRunning(this) && !userDisabled;
+		this.keepTabs = this.pluginReloads();
 		this.running = false;
 		this.syncSwitches();
 		for (const viewer of [...this.viewers]) {

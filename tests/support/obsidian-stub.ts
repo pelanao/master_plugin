@@ -52,6 +52,9 @@ export class Component {
 	register(cb: () => void): void {
 		this._events.push(cb);
 	}
+	registerDomEvent(el: FakeElement, type: string, listener: (evt: unknown) => void): void {
+		el.addEventListener(type, listener);
+	}
 	/** Like Obsidian: the event is detached on unload (here through the fake ref's `off`). */
 	registerEvent(ref?: { off?(): void }): void {
 		if (ref?.off) this.register(() => ref.off?.());
@@ -299,6 +302,9 @@ export class FakeElement {
 	text = '';
 	readonly classes = new Set<string>();
 	hidden = false;
+	/** Its window and document, for listeners only. */
+	readonly win = { addEventListener() {} };
+	readonly doc = { addEventListener() {} };
 	parent: FakeElement | null = null;
 	/** Laid out at a fixed size unless a test changes it. */
 	offsetWidth = 600;
@@ -366,6 +372,9 @@ export class FakeElement {
 	get isConnected(): boolean {
 		return this.parent ? this.parent.isConnected : this.isPageRoot;
 	}
+	setAttribute(name: string, value: string): void {
+		this.attrs[name] = value;
+	}
 	getAttribute(name: string): string | null {
 		return this.attrs[name] ?? null;
 	}
@@ -384,6 +393,9 @@ export class FakeElement {
 	}
 	toggle(show: boolean): void {
 		this.hidden = !show;
+	}
+	toggleVisibility(visible: boolean): void {
+		this.style.visibility = visible ? '' : 'hidden';
 	}
 	setCssProps(props: Record<string, string>): void {
 		Object.assign(this.style, props);
@@ -445,6 +457,17 @@ export class FileView extends Component {
 export class EditableFileView extends FileView {
 	async onOpen(): Promise<void> {}
 	onPaneMenu(): void {}
+}
+/** Like Obsidian 1.16.2's: `data` is the text last loaded or typed. */
+export class TextFileView extends EditableFileView {
+	data = '';
+	saveRequests = 0;
+	requestSave = (): void => void this.saveRequests++;
+	async setState(): Promise<void> {}
+	getState(): Record<string, unknown> {
+		return { file: 'x' };
+	}
+	async onRename(): Promise<void> {}
 }
 export class MarkdownRenderChild extends Component {
 	constructor(public containerEl: unknown) {

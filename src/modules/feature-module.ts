@@ -77,6 +77,17 @@ export abstract class FeatureModule<
 		}
 	}
 
+	/**
+	 * While unloading: whether the plugin unloads without the user turning it
+	 * off (Reload, quitting). Like Obsidian for its plugins' views (checked
+	 * against 1.15.1), a module's tabs then stay open, and Obsidian reopens
+	 * them once the view is registered again.
+	 */
+	protected pluginReloads(): boolean {
+		const userDisabled = (this.plugin as { _userDisabled?: boolean })._userDisabled === true;
+		return this.plugin.modules.isRunning(this) && !userDisabled;
+	}
+
 	/** Persist `this.settings`. */
 	protected async saveSettings(): Promise<void> {
 		await this.plugin.modules.saveModuleSettings(this);

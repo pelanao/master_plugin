@@ -1,11 +1,13 @@
-import { MarkdownPreviewRenderer, MarkdownRenderChild, SettingDefinitionItem } from 'obsidian';
+import { App, MarkdownRenderChild, Platform, SettingDefinitionItem, TFile } from 'obsidian';
 import { setUpNumberInput } from '../../ui/number-input';
 import { settingRow } from '../../ui/setting-definitions';
 import { FeatureModule } from '../feature-module';
-import { SANDBOX, sandboxedDocument } from './sandbox';
-
-/** Language of the code blocks shown as widgets. */
-const LANGUAGE = 'html-widget';
+import { registerEmbeds } from '../file-embeds';
+import { registerFileTabs } from '../file-tabs';
+import { addEditorExtension } from '../plugin-parts';
+import { HTML_EXTENSIONS, HTML_ICON, HTML_VIEW_TYPE, HtmlFileView } from './file-view';
+import { pastePage } from './paste';
+import { addFrame, sandboxedDocument } from './sandbox';
 
 export interface HtmlWidgetsSettings {
 	height: number;
@@ -15,7 +17,7 @@ export const DEFAULT_HTML_WIDGETS_SETTINGS: HtmlWidgetsSettings = { height: 500 
 
 export function htmlWidgetsSettingDefinitions(settings: HtmlWidgetsSettings, save: () => Promise<void>): SettingDefinitionItem[] {
 	return [
-		settingRow('Widget height', 'Height of every widget, in pixels. Taller widgets scroll.', (row) =>
+		settingRow('Widget height', 'Height of every widget, in pixels. Widgets too big for their space are rearranged and shrunk to fit.', (row) =>
 			row.addText((text) =>
 				setUpNumberInput(row, text, { min: 50, max: 2000, decimals: 0, digits: 4 }, () => settings.height, async (value) => {
 					settings.height = value;
@@ -26,45 +28,54 @@ export function htmlWidgetsSettingDefinitions(settings: HtmlWidgetsSettings, sav
 	];
 }
 
-type ShowBlock = Parameters<typeof MarkdownPreviewRenderer.createCodeBlockPostProcessor>[1];
-
-/** Live Preview's side of code blocks; not in Obsidian's public typings (checked against 1.16.2). */
-const livePreview = MarkdownPreviewRenderer as unknown as {
-	registerCodeBlockPostProcessor(language: string, show: ShowBlock): void;
-	unregisterCodeBlockPostProcessor(language: string): void;
-};
-
-/** Runs the HTML in `html-widget` code blocks, cut off from the vault and the network (see sandbox.ts). */
+/** Runs embedded HTML files, cut off from the vault and the network (see sandbox.ts), and opens them in a tab to preview and edit. */
 export class HtmlWidgetsModule extends FeatureModule<HtmlWidgetsSettings> {
 	readonly id = 'html-widgets';
 	readonly name = 'HTML widgets';
-	readonly icon = 'app-window';
+	readonly icon = HTML_ICON;
 	readonly description =
-		`Run HTML pasted in a code block that starts with \`\`\`${LANGUAGE}, scripts included, without access to your vault or files. Requests to the internet are blocked, so anything a widget loads from there is missing. A faulty script can still freeze Obsidian: paste only HTML you trust.`;
+		`Run HTML files embedded in notes, like ![[file.html]], scripts included, without access to your vault or files. Pasting a whole HTML page into a note saves it as a file, where your attachments go, and embeds it. Opening an HTML file shows its preview, with a button to edit its code. While editing, hold ${Platform.isMacOS ? 'Cmd' : 'Ctrl'} and scroll to move the whole tab, down to its backlinks. Requests to the internet are blocked, so anything a widget loads from there is missing. A faulty script can still freeze Obsidian: use only HTML you trust.`;
 	readonly defaultSettings = DEFAULT_HTML_WIDGETS_SETTINGS;
 
 	/** Widgets in notes, removed when the module turns off. */
 	private readonly widgets = new Set<Widget>();
 
 	onload(): void {
-		const show: ShowBlock = (html, el, ctx) => {
-			const widget = new Widget(el, html, this.settings.height);
-			widget.register(() => this.widgets.delete(widget));
-			this.widgets.add(widget);
-			ctx.addChild(widget);
-		};
-		// What Plugin.registerMarkdownCodeBlockProcessor does, which can't be undone before the plugin unloads.
-		const processor = MarkdownPreviewRenderer.createCodeBlockPostProcessor(LANGUAGE, show);
-		const redrawNotes = () => this.app.workspace.trigger('post-processor-change');
 		this.register(() => {
-			livePreview.unregisterCodeBlockPostProcessor(LANGUAGE);
-			MarkdownPreviewRenderer.unregisterPostProcessor(processor);
 			for (const widget of [...this.widgets]) widget.unload();
-			redrawNotes();
 		});
-		MarkdownPreviewRenderer.registerPostProcessor(processor);
-		livePreview.registerCodeBlockPostProcessor(LANGUAGE, show);
-		redrawNotes();
+		this.register(
+			registerFileTabs(this.app, {
+				module: this.name,
+				type: HTML_VIEW_TYPE,
+				icon: HTML_ICON,
+				extensions: HTML_EXTENSIONS,
+				create: (leaf) => new HtmlFileView(leaf),
+				keepTabs: () => this.pluginReloads(),
+			}),
+		);
+		this.register(
+			registerEmbeds(
+				this.app,
+				(extension) => {
+					const added = addEditorExtension(this.plugin, extension);
+					return () => added.remove();
+				},
+				{
+					extensions: HTML_EXTENSIONS,
+					hostClass: 'master-plugin-html-embed',
+					create: (el, file) => {
+						const widget = new Widget(el, this.app, file, this.settings.height);
+						widget.register(() => this.widgets.delete(widget));
+						this.widgets.add(widget);
+						return widget;
+					},
+				},
+			),
+		);
+		this.registerEvent(
+			this.app.workspace.on('editor-paste', (evt, editor, info) => pastePage(this.app, evt, editor, info.file?.path ?? '')),
+		);
 	}
 
 	settingDefinitions(): SettingDefinitionItem[] {
@@ -75,31 +86,33 @@ export class HtmlWidgetsModule extends FeatureModule<HtmlWidgetsSettings> {
 	}
 }
 
+/** Runs `file` in `containerEl`, again each time the file changes. */
 class Widget extends MarkdownRenderChild {
 	private frameEl: HTMLElement | null = null;
 
 	constructor(
 		containerEl: HTMLElement,
-		private readonly html: string,
+		private readonly app: App,
+		private readonly file: TFile,
 		private height: number,
 	) {
 		super(containerEl);
 	}
 
 	onload(): void {
-		this.frameEl = this.containerEl.createEl('iframe', {
-			cls: 'master-plugin-html-widget',
-			attr: { sandbox: SANDBOX, srcdoc: sandboxedDocument(this.html) },
-		});
+		this.frameEl = addFrame(this.containerEl, this);
 		this.setHeight(this.height);
-	}
-
-	onunload(): void {
-		this.frameEl?.remove(); // Stops its scripts.
+		this.registerEvent(this.app.vault.on('modify', (file) => file === this.file && void this.run()));
+		void this.run();
 	}
 
 	setHeight(height: number): void {
 		this.height = height;
 		this.frameEl?.setCssProps({ '--master-plugin-widget-height': `${height}px` });
+	}
+
+	private async run(): Promise<void> {
+		const html = await this.app.vault.cachedRead(this.file);
+		this.frameEl?.setAttribute('srcdoc', sandboxedDocument(html));
 	}
 }

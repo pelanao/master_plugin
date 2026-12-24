@@ -9,20 +9,26 @@ import {
 	MarkdownRenderChild,
 	TFile,
 } from 'obsidian';
-import { BlockOptions, formatOf } from './block';
-import { embedDroppedStructures } from './drop-embed';
+import { embedDropped } from './drop-embed';
 
-/** An unloaded viewer drawing `options.file` in `el`; the caller loads and unloads it. */
-export type CreateEmbedViewer = (el: HTMLElement, options: BlockOptions, sourcePath: string) => MarkdownRenderChild;
+/** Files whose embeds a module draws itself. */
+export interface EmbedKind {
+	/** Lowercase. */
+	extensions: string[];
+	/** On the element a viewer goes in, for styles.css. */
+	hostClass: string;
+	/** An unloaded viewer drawing `file` in `el`; the caller loads and unloads it. */
+	create(el: HTMLElement, file: TFile, sourcePath: string): MarkdownRenderChild;
+}
 
 /** Obsidian's classes for an embed of a file type it can't show; taken off while a viewer replaces it. */
 const GENERIC_EMBED = ['file-embed', 'mod-generic'];
 
-/** The structure file `embedEl` (an `.internal-embed`) shows, if it shows one. */
-export function embeddedStructure(app: App, embedEl: HTMLElement, sourcePath: string): TFile | null {
+/** The file of this kind `embedEl` (an `.internal-embed`) shows, if it shows one. */
+function embeddedFile(app: App, { extensions }: EmbedKind, embedEl: HTMLElement, sourcePath: string): TFile | null {
 	const src = embedEl.getAttribute('src');
 	const file = src ? app.metadataCache.getFirstLinkpathDest(getLinkpath(src), sourcePath) : null;
-	return file && formatOf(file) ? file : null;
+	return file && extensions.includes(file.extension.toLowerCase()) ? file : null;
 }
 
 /**
@@ -30,14 +36,14 @@ export function embeddedStructure(app: App, embedEl: HTMLElement, sourcePath: st
  * the embed, Obsidian would open the file or, in Live Preview, select the
  * embed's text (it skips `.interactive-child`).
  */
-function viewerHost(embedEl: HTMLElement): HTMLElement {
-	const hostEl = embedEl.createDiv('master-plugin-molecule-embed interactive-child');
+function viewerHost(embedEl: HTMLElement, { hostClass }: EmbedKind): HTMLElement {
+	const hostEl = embedEl.createDiv(`${hostClass} interactive-child`);
 	hostEl.addEventListener('click', (evt) => evt.stopPropagation());
 	return hostEl;
 }
 
 /**
- * `![[file.pdb]]` embeds (and .ent, .cif, .mmcif, .bcif, .sdf) draw a viewer, in
+ * `![[file.pdb]]` embeds, for each of the kind's extensions, draw a viewer, in
  * reading view and Live Preview, with public API only, and dropping such a
  * file into a note embeds it. Returns how to undo it, which puts
  * Obsidian's own embeds back.
@@ -45,22 +51,22 @@ function viewerHost(embedEl: HTMLElement): HTMLElement {
 export function registerEmbeds(
 	app: App,
 	addEditorExtension: (extension: Extension) => () => void,
-	create: CreateEmbedViewer,
+	kind: EmbedKind,
 ): () => void {
 	// Obsidian runs post-processors before it loads a section's embeds, and skips those marked is-loaded.
 	const postProcessor: MarkdownPostProcessor = (el, ctx) => {
 		for (const embedEl of el.findAll('.internal-embed')) {
-			const file = embeddedStructure(app, embedEl, ctx.sourcePath);
+			const file = embeddedFile(app, kind, embedEl, ctx.sourcePath);
 			if (!file || embedEl.hasClass('is-loaded')) continue;
 			embedEl.addClass('is-loaded');
 			embedEl.empty(); // the link text Obsidian shows until it loads the embed, which it now won't
-			ctx.addChild(create(viewerHost(embedEl), { file: file.path }, ctx.sourcePath));
+			ctx.addChild(kind.create(viewerHost(embedEl, kind), file, ctx.sourcePath));
 		}
 	};
 	MarkdownPreviewRenderer.registerPostProcessor(postProcessor);
 	const removeExtension = addEditorExtension([
-		ViewPlugin.define((view) => new LivePreviewEmbeds(app, view, create)),
-		embedDroppedStructures(),
+		ViewPlugin.define((view) => new LivePreviewEmbeds(app, view, kind)),
+		embedDropped(kind.extensions),
 	]);
 	app.workspace.trigger('post-processor-change');
 	return () => {
@@ -72,7 +78,7 @@ export function registerEmbeds(
 
 /**
  * In Live Preview, Obsidian draws an embed it can't show as a file name
- * box. Once one for a structure file is on the page, this puts a viewer in
+ * box. Once one for a file of this kind is on the page, this puts a viewer in
  * its place; the viewer goes when the embed leaves the page (an edit, or
  * scrolled far away) or this goes, which puts the box back.
  */
@@ -84,7 +90,7 @@ export class LivePreviewEmbeds implements PluginValue {
 	constructor(
 		private readonly app: App,
 		private readonly view: EditorView,
-		private readonly create: CreateEmbedViewer,
+		private readonly kind: EmbedKind,
 	) {
 		this.observer.observe(view.contentDOM, { childList: true, subtree: true });
 		this.refresh();
@@ -113,11 +119,11 @@ export class LivePreviewEmbeds implements PluginValue {
 		const sourcePath = this.view.state.field(editorInfoField, false)?.file?.path ?? '';
 		for (const embedEl of this.view.contentDOM.findAll('.internal-embed')) {
 			if (!GENERIC_EMBED.every((cls) => embedEl.hasClass(cls))) continue;
-			const file = embeddedStructure(this.app, embedEl, sourcePath);
+			const file = embeddedFile(this.app, this.kind, embedEl, sourcePath);
 			if (!file) continue;
 			embedEl.removeClass(...GENERIC_EMBED);
-			const hostEl = viewerHost(embedEl);
-			const viewer = this.create(hostEl, { file: file.path }, sourcePath);
+			const hostEl = viewerHost(embedEl, this.kind);
+			const viewer = this.kind.create(hostEl, file, sourcePath);
 			this.viewers.set(embedEl, { hostEl, viewer });
 			viewer.load();
 		}

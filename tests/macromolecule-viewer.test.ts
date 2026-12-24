@@ -792,7 +792,7 @@ describe('viewer looks', () => {
 	}
 
 	test('every look frames the viewer like a PDF, with the toolbar', async () => {
-		const framed = [['master-plugin-molecule-frame mod-pdf'], ['master-plugin-molecule-toolbar', 'master-plugin-molecule-viewer']];
+		const framed = [['master-plugin-frame mod-pdf'], ['master-plugin-toolbar', 'master-plugin-molecule-viewer']];
 		for (const look of ['pdf', 'note'] as const) assert.deepEqual(await drawn(look), framed, look);
 	});
 
@@ -880,7 +880,7 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		const classes = () => el.children.map((c) => [...c.classes].join(' '));
 		const footer = 'markdown-source-view cm-s-obsidian mod-cm6 is-live-preview';
 		assert.deepEqual(classes(), ['master-plugin-molecule-page', footer]);
-		assert.deepEqual(el.children[0]!.children.map((c) => [...c.classes].join(' ')), ['master-plugin-molecule-frame mod-pdf']);
+		assert.deepEqual(el.children[0]!.children.map((c) => [...c.classes].join(' ')), ['master-plugin-frame mod-pdf']);
 		await view.onLoadFile(pdb as never);
 		assert.deepEqual(classes(), ['master-plugin-molecule-page', footer], 'not doubled');
 	});
@@ -947,7 +947,7 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		const all = (e: FakeElement): FakeElement[] => [e, ...e.children.flatMap(all)];
 		assert.ok(all(el).some((e) => e.hasClass('master-plugin-molecule-viewer')));
 		assert.equal(all(el).some((e) => e.hasClass('loader-spinner')), false, 'gone once drawn');
-		assert.deepEqual(all(el).filter((e) => e.hasClass('master-plugin-molecule-toolbar-title')).map((e) => e.text), [view.file!.name], 'the file name in the toolbar, as in an embed');
+		assert.deepEqual(all(el).filter((e) => e.hasClass('master-plugin-toolbar-title')).map((e) => e.text), [view.file!.name], 'the file name in the toolbar, as in an embed');
 	});
 
 	test('says why a structure couldn\'t be shown', async () => {
@@ -956,7 +956,7 @@ describe("the structure tab is laid out like Obsidian's PDF view", () => {
 		});
 		const page = el.children[0]!;
 		const frame = page.children[0]!;
-		assert.ok(frame.hasClass('master-plugin-molecule-frame'), 'in the page, above the footer: the viewer stays, with the toolbar');
+		assert.ok(frame.hasClass('master-plugin-frame'), 'in the page, above the footer: the viewer stays, with the toolbar');
 		const viewer = frame.children.find((c) => c.hasClass('master-plugin-molecule-viewer'));
 		assert.deepEqual(viewer?.children.map((c) => [[...c.classes].join(' '), c.text]), [['master-plugin-molecule-error', "Couldn't show the structure: Error: broken"]], 'the message in place of the spinner');
 	});

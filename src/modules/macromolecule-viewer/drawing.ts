@@ -96,7 +96,7 @@ export class StructureDrawing implements ToolbarControls {
 	/** The frame, holding the toolbar and the element the viewer draws in, which shows a loading spinner. */
 	private addFrame(): { frameEl: HTMLElement; toolbarEl: HTMLElement; viewerEl: HTMLElement; spinnerEl: HTMLElement } {
 		// Every look frames it like a PDF, with the toolbar.
-		const frameEl = (this.frameEl = this.el.createDiv('master-plugin-molecule-frame mod-pdf'));
+		const frameEl = (this.frameEl = this.el.createDiv('master-plugin-frame mod-pdf'));
 		const { toolbarEl, titleEl } = addPdfToolbar(frameEl, this, this.inTab);
 		this.titleEl = titleEl;
 		if (this.title) titleEl.setText(this.title);

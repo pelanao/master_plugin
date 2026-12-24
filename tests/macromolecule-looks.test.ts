@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { Component, FakeElement, Menu } from 'obsidian';
 import { StructureDrawing } from '../src/modules/macromolecule-viewer/drawing';
-import { addNoteLayout, addPdfToolbar } from '../src/modules/macromolecule-viewer/looks';
+import { addPdfToolbar } from '../src/modules/macromolecule-viewer/looks';
+import { addNoteLayout } from '../src/modules/note-layout';
 
 const classesOf = (el: FakeElement) => el.children.map((c) => [...c.classes].join(' '));
 
@@ -41,7 +42,7 @@ describe('viewer looks', () => {
 		const el = new FakeElement();
 		addPdfToolbar(el as never, noZoom, false);
 		assert.deepEqual(classesOf(el.children[0]!), ['pdf-toolbar']);
-		assert.deepEqual(classesOf(el.children[0]!.children[0]!), ['pdf-toolbar-left', 'master-plugin-molecule-toolbar-title']);
+		assert.deepEqual(classesOf(el.children[0]!.children[0]!), ['pdf-toolbar-left', 'master-plugin-toolbar-title']);
 	});
 
 	test('in a tab the chevron collapses the bar to a chevron in the same place, which brings it back', () => {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { FakeElement, MarkdownPreviewRenderer, MarkdownRenderChild } from 'obsidian';
-import { LivePreviewEmbeds, registerEmbeds } from '../src/modules/macromolecule-viewer/embed';
+import { LivePreviewEmbeds, registerEmbeds } from '../src/modules/file-embeds';
+import { STRUCTURE_EXTENSIONS } from '../src/modules/macromolecule-viewer/block';
 import { addEditorExtension } from '../src/modules/plugin-parts';
 import { fakeApp, fakePlugin } from './support/fakes';
 
@@ -44,20 +45,20 @@ function embed(parent: FakeElement, src: string, livePreview = false): FakeEleme
 
 /** A viewer that records what it was made for and whether it's loaded. */
 function recorder() {
-	const made: { el: FakeElement; path: string; options: object; sourcePath: string; viewer: MarkdownRenderChild }[] = [];
-	const create = (el: HTMLElement, options: { file: string }, sourcePath: string) => {
+	const made: { el: FakeElement; path: string; sourcePath: string; viewer: MarkdownRenderChild }[] = [];
+	const create = (el: HTMLElement, file: { path: string }, sourcePath: string) => {
 		const viewer = new MarkdownRenderChild(el);
-		made.push({ el: el as unknown as FakeElement, path: options.file, options, sourcePath, viewer });
+		made.push({ el: el as unknown as FakeElement, path: file.path, sourcePath, viewer });
 		return viewer;
 	};
-	return { made, create };
+	return { made, kind: { extensions: STRUCTURE_EXTENSIONS, hostClass: 'master-plugin-molecule-embed', create } as never };
 }
 
 describe('structure embeds in reading view', () => {
 	test('a structure file embed gets a viewer; Obsidian then skips it', () => {
-		const { made, create } = recorder();
+		const { made, kind } = recorder();
 		const before = new Set(MarkdownPreviewRenderer.postProcessors);
-		const undo = registerEmbeds(app as never, () => () => {}, create as never);
+		const undo = registerEmbeds(app as never, () => () => {}, kind);
 		const [postProcessor] = [...MarkdownPreviewRenderer.postProcessors].filter((p) => !before.has(p));
 		const section = new FakeElement();
 		const pdb = embed(section, 'sh2.pdb#chain');
@@ -69,7 +70,6 @@ describe('structure embeds in reading view', () => {
 			addChild: (c: unknown) => children.push(c),
 		});
 		assert.deepEqual(made.map((m) => [m.path, m.sourcePath]), [['proteins/sh2.pdb', 'note.md']]);
-		assert.deepEqual(made[0]?.options, { file: 'proteins/sh2.pdb' });
 		assert.ok(pdb.hasClass('is-loaded'));
 		assert.deepEqual(pdb.children, [made[0]?.el], 'the link text is gone, the viewer in its place');
 		assert.equal(png.hasClass('is-loaded'), false, 'other embeds are left to Obsidian');
@@ -92,11 +92,11 @@ describe('structure embeds in Live Preview', () => {
 	}
 
 	test("takes over Obsidian's file name box for a structure file, and gives it back", () => {
-		const { made, create } = recorder();
+		const { made, kind } = recorder();
 		const { contentDOM, view } = editor();
 		const pdb = embed(contentDOM, 'sh2.pdb', true);
 		const png = embed(contentDOM, 'photo.png', true);
-		const embeds = new LivePreviewEmbeds(app as never, view as never, create as never);
+		const embeds = new LivePreviewEmbeds(app as never, view as never, kind);
 		assert.deepEqual(made.map((m) => [m.path, m.sourcePath, m.viewer._loaded]), [['proteins/sh2.pdb', 'note.md', true]]);
 		assert.equal(pdb.hasClass('file-embed'), false, 'no longer styled as a file name box');
 		assert.ok(png.hasClass('file-embed'));
@@ -110,10 +110,10 @@ describe('structure embeds in Live Preview', () => {
 	});
 
 	test('an embed the editor drops frees its viewer; a new one gets one', () => {
-		const { made, create } = recorder();
+		const { made, kind } = recorder();
 		const { contentDOM, view } = editor();
 		const first = embed(contentDOM, 'sh2.pdb', true);
-		const embeds = new LivePreviewEmbeds(app as never, view as never, create as never);
+		const embeds = new LivePreviewEmbeds(app as never, view as never, kind);
 		first.remove();
 		embed(contentDOM, 'sh2.pdb', true);
 		pageChanged();
@@ -122,10 +122,10 @@ describe('structure embeds in Live Preview', () => {
 		assert.deepEqual(made.map((m) => m.viewer._loaded), [false, false]);
 	});
 	test('an embed the editor takes off the page and puts back gets a viewer again', () => {
-		const { made, create } = recorder();
+		const { made, kind } = recorder();
 		const { contentDOM, view } = editor();
 		const pdb = embed(contentDOM, 'sh2.pdb', true);
-		const embeds = new LivePreviewEmbeds(app as never, view as never, create as never);
+		const embeds = new LivePreviewEmbeds(app as never, view as never, kind);
 		pdb.remove();
 		pageChanged();
 		contentDOM.prepend(pdb);
